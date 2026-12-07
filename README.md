@@ -34,16 +34,21 @@ yarn install
 yarn start      # démarre Expo, puis scanne le QR code avec Expo Go
 ```
 
+```bash
+yarn install   # installe Jest et la Testing Library
+yarn test      # lance les tests (q pour quitter)
+```
+
 Le téléphone et l'ordinateur doivent être sur le **même réseau Wi-Fi**. Pour que l'app joigne le backend, voir [docs/backend.md](docs/backend.md).
 
 ## Documentation
 
-| Document | Contenu |
-|---|---|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow Git, branches, pull requests, conventions de l'équipe |
-| [docs/architecture.md](docs/architecture.md) | Organisation des dossiers, navigation, store Redux |
-| [docs/backend.md](docs/backend.md) | Comment l'app appelle l'API (URL, token, upload) |
-| [docs/decisions.md](docs/decisions.md) | Choix techniques et leurs raisons |
+| Document                                     | Contenu                                                        |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| [CONTRIBUTING.md](CONTRIBUTING.md)           | Workflow Git, branches, pull requests, conventions de l'équipe |
+| [docs/architecture.md](docs/architecture.md) | Organisation des dossiers, navigation, store Redux             |
+| [docs/backend.md](docs/backend.md)           | Comment l'app appelle l'API (URL, token, upload)               |
+| [docs/decisions.md](docs/decisions.md)       | Choix techniques et leurs raisons                              |
 
 La liste des routes de l'API est dans la doc du backend : [docs/api.md](https://github.com/yo-ggs/backend-myevent/blob/main/docs/api.md).
 
