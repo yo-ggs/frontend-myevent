@@ -140,6 +140,15 @@ Besoin Commande
 
 ### git stash puis git stash pop # Mettre de côté du travail non commité
 
+## Lancer les tests
+
+Après avoir récupéré le code (`git pull`) :
+
+```bash
+yarn install   # installe Jest et la Testing Library
+yarn test      # lance les tests (q pour quitter)
+```
+
 À configurer une fois sur GitHub (recommandé)
 Dans le dépôt, va dans Settings → Branches → Add branch protection rule sur main :
 
