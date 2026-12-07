@@ -1,5 +1,6 @@
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { finishOnboarding } from "../../reducers/app";
+import { UserState } from "../../reducers/user";
 import { useNavigation } from "@react-navigation/native";
 import { AppText, Button, Screen } from "../../components/ui";
 
@@ -7,9 +8,11 @@ import { AppText, Button, Screen } from "../../components/ui";
 export default function OnBoarding1() {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  // Fin de l'onboarding : Accueil si connecté, sinon Explorer
   const finish = () => {
     dispatch(finishOnboarding());
-    navigation.reset({ index: 0, routes: [{ name: "Explore" }] });
+    navigation.reset({ index: 0, routes: token ? [{ name: "Tabs", params: { screen: "Home" } }] : [{ name: "Explore" }] });
   };
 
   return (

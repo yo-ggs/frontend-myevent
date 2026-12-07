@@ -2,6 +2,7 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
 import { AppState } from '../reducers/app';
+import { UserState } from '../reducers/user';
 import { colors } from '../styles/theme';
 import { RootStackParams } from './types';
 import MainTabs from './MainTabs';
@@ -26,10 +27,13 @@ const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: c
 // Plus tard : afficher les groupes selon le token Redux (connecté / pas connecté).
 export default function RootNavigator() {
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
+  // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  const initialRoute = token ? "Tabs" : onboardingDone ? "Explore" : "OnBoarding1";
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator initialRouteName={onboardingDone ? "Explore" : "OnBoarding1"} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         {/* Sans compte */}
         <Stack.Screen name="Explore" component={ExploreScreen} />
         <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />

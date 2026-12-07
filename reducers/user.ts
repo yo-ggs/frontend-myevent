@@ -1,18 +1,29 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export type UserState = {
   value: {
+    token: string | null;
     email: string | null;
+    firstname: string | null;
+    lastname: string | null;
+    onboardingDone: boolean;
     photos: string[];
   };
 };
 
 const initialState: UserState = {
-  value: { email: null, photos: [] },
+  value: {
+    token: null,
+    email: null,
+    firstname: null,
+    lastname: null,
+    onboardingDone: false,
+    photos: [],
+  },
 };
 
 export const userSlice = createSlice({
-  name: "user",
+  name: 'user',
   initialState,
   reducers: {
     updateEmail: (state, action: PayloadAction<string>) => {
@@ -26,8 +37,28 @@ export const userSlice = createSlice({
         (data) => data !== action.payload,
       );
     },
+    login: (
+      state,
+      action: PayloadAction<{
+        token: string;
+        email: string;
+        firstname: string;
+        lastname: string;
+        onboardingDone: boolean;
+      }>,
+    ) => {
+      state.value.token = action.payload.token;
+      state.value.email = action.payload.email;
+      state.value.firstname = action.payload.firstname;
+      state.value.lastname = action.payload.lastname;
+      state.value.onboardingDone = action.payload.onboardingDone;
+    },
+    logout: (state) => {
+      state.value = initialState.value;
+    },
   },
 });
 
-export const { updateEmail, addPhoto, removePhoto } = userSlice.actions;
+export const { login, logout, updateEmail, addPhoto, removePhoto } =
+  userSlice.actions;
 export default userSlice.reducer;
