@@ -1,0 +1,21 @@
+import { FontAwesome } from '@expo/vector-icons';
+import { colors } from '../../theme/tokens';
+
+// Noms des icônes du UI kit Figma → glyphes FontAwesome (@expo/vector-icons, fourni avec Expo).
+export type IconName =
+  | 'home' | 'compass' | 'create' | 'calendar' | 'bell' | 'user' | 'search' | 'plus' | 'back' | 'pin' | 'clock'
+  | 'heart' | 'message' | 'chat' | 'image' | 'lock' | 'globe' | 'edit' | 'check' | 'x' | 'send' | 'settings'
+  | 'eye' | 'link' | 'euro' | 'ticket' | 'users' | 'logout' | 'shield' | 'filter' | 'map' | 'list';
+
+const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
+  home: 'home', compass: 'compass', create: 'plus-square-o', calendar: 'calendar', bell: 'bell-o', user: 'user-o',
+  search: 'search', plus: 'plus', back: 'chevron-left', pin: 'map-marker', clock: 'clock-o', heart: 'heart-o',
+  message: 'comment-o', chat: 'comments-o', image: 'image', lock: 'lock', globe: 'globe', edit: 'pencil',
+  check: 'check', x: 'times', send: 'send', settings: 'cog', eye: 'eye', link: 'link', euro: 'euro',
+  ticket: 'ticket', users: 'users', logout: 'sign-out', shield: 'shield', filter: 'sliders', map: 'map-o', list: 'list',
+};
+
+// Usage : <Icon name="search" size={20} color={colors.rose} />
+export default function Icon({ name, size = 20, color = colors.text }: { name: IconName; size?: number; color?: string }) {
+  return <FontAwesome name={GLYPHS[name]} size={size} color={color} />;
+}
