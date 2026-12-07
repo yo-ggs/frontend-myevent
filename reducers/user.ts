@@ -1,14 +1,32 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+
+type UserProfile = {
+  id: string;
+  firstname: string;
+  lastname: string;
+  email: string;
+  avatar: {
+    url: string;
+    publicId: string;
+  };
+};
 
 export type UserState = {
   value: {
     email: string | null;
     photos: string[];
+    profile: UserProfile | null;
+    token: string | null;
   };
 };
 
 const initialState: UserState = {
-  value: { email: null, photos: [] },
+  value: {
+    email: null,
+    photos: [],
+    profile: null,
+    token: null,
+  },
 };
 
 export const userSlice = createSlice({
@@ -23,11 +41,22 @@ export const userSlice = createSlice({
     },
     removePhoto: (state, action: PayloadAction<string>) => {
       state.value.photos = state.value.photos.filter(
-        (data) => data !== action.payload,
+        (photo) => photo !== action.payload,
       );
+    },
+    saveSession: (
+      state,
+      action: PayloadAction<{ user: UserProfile; token: string }>,
+    ) => {
+      const { user, token } = action.payload;
+      state.value.profile = user;
+      state.value.email = user.email;
+      state.value.token = token;
     },
   },
 });
 
-export const { updateEmail, addPhoto, removePhoto } = userSlice.actions;
+export const { updateEmail, addPhoto, removePhoto, saveSession } =
+  userSlice.actions;
+
 export default userSlice.reducer;
