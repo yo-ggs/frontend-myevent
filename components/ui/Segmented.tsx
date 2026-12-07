@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Chip from './Chip';
 import Glass from './Glass';
-import { radius } from '../../theme/tokens';
+import { radius } from '../../styles/theme';
 
 // Sélecteur à 2 ou 3 options (Liste / Carte, En personne / Virtuel).
 export default function Segmented<T extends string>({ options, value, onChange, stretch }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; stretch?: boolean }) {

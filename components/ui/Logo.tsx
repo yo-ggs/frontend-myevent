@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import AppText from './AppText';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../styles/theme';
 
 // Symbole myEvent : soleil rose qui se couche sur l'horizon.
 export function LogoMark({ size = 36, light }: { size?: number; light?: boolean }) {

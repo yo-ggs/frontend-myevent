@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import AppText from './AppText';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../styles/theme';
 
 export default function Badge({ label, variant = 'soft' }: { label: string; variant?: 'soft' | 'rose' | 'neutral' }) {
   const bg = variant === 'rose' ? colors.rose : variant === 'neutral' ? colors.subtle : colors.roseSoft;

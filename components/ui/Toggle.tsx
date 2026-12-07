@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../styles/theme';
 
 // Interrupteur oui / non.
 export default function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {

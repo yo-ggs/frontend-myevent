@@ -2,7 +2,7 @@ import { Image, View } from 'react-native';
 import AppText from './AppText';
 import Prune from './Prune';
 import Glass from './Glass';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../styles/theme';
 
 // Avatar rond : photo si disponible, sinon initiales sur rose / prune / verre.
 export default function Avatar({ name, uri, size = 40, color = 'rose' }: { name: string; uri?: string; size?: number; color?: 'rose' | 'prune' | 'verre' }) {

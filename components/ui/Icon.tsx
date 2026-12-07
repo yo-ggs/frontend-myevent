@@ -1,5 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../styles/theme';
 
 // Noms des icônes du UI kit Figma → glyphes FontAwesome (@expo/vector-icons, fourni avec Expo).
 export type IconName =

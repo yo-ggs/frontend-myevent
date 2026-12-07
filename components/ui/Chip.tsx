@@ -1,7 +1,7 @@
 import { Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import AppText from './AppText';
 import Glass from './Glass';
-import { colors, radius } from '../../theme/tokens';
+import { colors, radius } from '../../styles/theme';
 
 // Chip / filtre / onglet en pilule. Actif : rose. Inactif : verre.
 export default function Chip({ label, active, onPress, style, flat }: { label: string; active?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle>; flat?: boolean }) {

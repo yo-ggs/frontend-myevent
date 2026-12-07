@@ -1,5 +1,5 @@
 import { Text, TextProps } from 'react-native';
-import { type } from '../../theme/tokens';
+import { type } from '../../styles/theme';
 
 type Variant = keyof typeof type;
 

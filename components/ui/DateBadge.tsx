@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import AppText from './AppText';
 import Prune from './Prune';
-import { colors, radius } from '../../theme/tokens';
+import { colors, radius } from '../../styles/theme';
 
 const MONTHS = ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
 

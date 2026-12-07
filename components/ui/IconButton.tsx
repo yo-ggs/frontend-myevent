@@ -1,7 +1,7 @@
 import { Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import Glass from './Glass';
 import Icon, { IconName } from './Icon';
-import { colors, radius } from '../../theme/tokens';
+import { colors, radius } from '../../styles/theme';
 
 // Bouton carré 44 px avec une icône (retour, réglages, calendrier…).
 export default function IconButton({ icon, onPress, variant = 'verre', size = 44, label, style }: {

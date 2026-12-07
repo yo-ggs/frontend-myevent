@@ -2,7 +2,7 @@ import { ComponentRef, forwardRef } from 'react';
 import { Pressable, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import Glass from './Glass';
 import Icon, { IconName } from './Icon';
-import { colors, fonts, radius } from '../../theme/tokens';
+import { colors, fonts, radius } from '../../styles/theme';
 
 type Props = TextInputProps & {
   icon?: IconName;

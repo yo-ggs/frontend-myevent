@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } 
 import AppText from './AppText';
 import Glass from './Glass';
 import Icon, { IconName } from './Icon';
-import { colors, radius } from '../../theme/tokens';
+import { colors, radius } from '../../styles/theme';
 
 type Props = {
   label: string;

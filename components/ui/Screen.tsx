@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleProp, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, TAB_BAR_SPACE } from '../../theme/tokens';
+import { colors, TAB_BAR_SPACE } from '../../styles/theme';
 
 // Conteneur commun à tous les écrans : fond, marges, défilement, espace pour la barre du bas.
 export default function Screen({ children, scroll = true, withTabBar, gap = 14, style, footer }: {

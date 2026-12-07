@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { StyleProp, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { gradients, radius } from '../../theme/tokens';
+import { gradients, radius } from '../../styles/theme';
 
 // Bloc fort « dégradé prune » (prochain event, couvertures, stats).
 export default function Prune({ children, style, rounded = radius.xl }: { children?: ReactNode; style?: StyleProp<ViewStyle>; rounded?: number }) {
