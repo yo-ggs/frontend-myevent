@@ -1,4 +1,4 @@
-Inititalisation du backend :
+Inititalisation du frontend :
 
 A été fait :
 
