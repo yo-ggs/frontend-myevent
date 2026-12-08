@@ -33,6 +33,7 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -175,7 +176,9 @@ export default function SignUpScreen() {
                   accessibilityLabel="Mot de passe"
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
+                  actionIcon="eye"
+                  onAction={() => setShowPassword((visible) => !visible)}
                 />
 
                 <Button
