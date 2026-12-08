@@ -29,7 +29,7 @@ const renderScreen = async () => {
 };
 
 const fillAndSubmit = async (email: string, password: string) => {
-  await fireEvent.changeText(screen.getByPlaceholderText("Email"), email);
+  await fireEvent.changeText(screen.getByPlaceholderText("Adresse email"), email);
   await fireEvent.changeText(screen.getByPlaceholderText("Mot de passe"), password);
   await fireEvent.press(screen.getByRole("button", { name: "Se connecter" }));
 };
@@ -49,7 +49,7 @@ test("bons identifiants + onboarding fait → enregistre le user et ouvre l'Accu
 
   await fillAndSubmit("alice@test.fr", "motdepasse");
 
-  await screen.findByPlaceholderText("Email"); // laisse le fetch se terminer
+  await screen.findByPlaceholderText("Adresse email"); // laisse le fetch se terminer
   expect(store.getState().user.value.token).toBe("abc123");
   expect(store.getState().user.value.profile?.firstname).toBe("Alice");
   expect(mockNavigation.reset).toHaveBeenCalledWith({
@@ -68,7 +68,7 @@ test("bons identifiants + onboarding pas fait → ouvre l'onboarding", async () 
 
   await fillAndSubmit("alice@test.fr", "motdepasse");
 
-  await screen.findByPlaceholderText("Email");
+  await screen.findByPlaceholderText("Adresse email");
   expect(mockNavigation.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: "OnBoarding1" }] });
 });
 
@@ -89,14 +89,14 @@ test("email non validé (403) → envoie vers l'écran de validation", async () 
 
   await fillAndSubmit("alice@test.fr", "motdepasse");
 
-  await screen.findByPlaceholderText("Email");
+  await screen.findByPlaceholderText("Adresse email");
   expect(mockNavigation.navigate).toHaveBeenCalledWith("VerifyEmail", { email: "alice@test.fr" });
 });
 
 test("lien « Créer mon compte » → écran d'inscription", async () => {
   await renderScreen();
 
-  await fireEvent.press(screen.getByRole("button", { name: "Créer mon compte" }));
+  await fireEvent.press(screen.getByRole("link", { name: "Créer mon compte" }));
 
   expect(mockNavigation.navigate).toHaveBeenCalledWith("SignUp");
 });
