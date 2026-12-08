@@ -18,9 +18,7 @@ export type RootStackParams = {
   SignUp: undefined;
   VerifyEmail: { email: string };
   // Première connexion
-  OnBoarding1: undefined;
-  OnBoarding2: undefined;
-  OnBoarding3: undefined;
+  Onboarding: undefined; // les 3 pages défilent dans un seul écran
   // Connecté
   TabNavigator: NavigatorScreenParams<TabParams> | undefined;
   EventDetail: { eventId: string };

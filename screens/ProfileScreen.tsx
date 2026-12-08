@@ -21,7 +21,7 @@ export default function ProfileScreen() {
       {/* Pour le développement : à retirer avant la démo */}
       <Button label="Revoir l’onboarding" variant="verre" onPress={() => {
           dispatch(resetOnboarding());
-          navigation.reset({ index: 0, routes: [{ name: "OnBoarding1" }] });
+          navigation.reset({ index: 0, routes: [{ name: "Onboarding" }] });
         }} />
     </Screen>
   );

@@ -34,7 +34,7 @@ export default function VerifyEmailScreen() {
 
     // Polling : toutes les 3 secondes, demande au backend (GET /users/me) si le compte est validé.
     // Dès que l'utilisateur a cliqué sur le lien de l'e-mail, isVerified passe à true
-    // et l'app enchaîne toute seule sur l'onboarding.
+    // et l'app enchaîne toute seule sur l'Accueil (l'onboarding, lui, ne s'affiche qu'à la première ouverture).
     useEffect(() => {
         const interval = setInterval(async () => {
             try {
@@ -44,7 +44,7 @@ export default function VerifyEmailScreen() {
                 const data = await response.json();
                 if (data.result && data.user.isVerified) {
                     clearInterval(interval); // on arrête de vérifier
-                    navigation.navigate("OnBoarding1" as never);
+                    navigation.reset({ index: 0, routes: [{ name: "TabNavigator", params: { screen: "Home" } }] });
                 }
             } catch (error) {
                 // Serveur injoignable : on réessaiera au prochain tour

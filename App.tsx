@@ -22,9 +22,7 @@ import ExploreMapScreen from "./screens/explore/ExploreMapScreen";
 import LoginScreen from "./screens/auth/LoginScreen";
 import SignUpScreen from "./screens/auth/SignUpScreen";
 import VerifyEmailScreen from "./screens/auth/VerifyEmailScreen";
-import OnBoarding1 from "./screens/onboarding/OnBoarding1";
-import OnBoarding2 from "./screens/onboarding/OnBoarding2";
-import OnBoarding3 from "./screens/onboarding/OnBoarding3";
+import OnboardingScreen from "./screens/onboarding/OnboardingScreen";
 import HomeScreen from "./screens/HomeScreen";
 import CreateEventScreen from "./screens/event/CreateEventScreen";
 import NotificationsScreen from "./screens/NotificationsScreen";
@@ -86,15 +84,13 @@ export const StackNavigator = () => {
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
   // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
-  const initialRoute = token ? "TabNavigator" : onboardingDone ? "Explore" : "OnBoarding1";
+  const initialRoute = token ? "TabNavigator" : onboardingDone ? "Explore" : "Onboarding";
 
   return (
     <NavigationContainer theme={theme}>
       <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
         {/* Tout premier lancement */}
-        <Stack.Screen name="OnBoarding1" component={OnBoarding1} />
-        <Stack.Screen name="OnBoarding2" component={OnBoarding2} />
-        <Stack.Screen name="OnBoarding3" component={OnBoarding3} />
+        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         {/* Sans compte */}
         <Stack.Screen name="Explore" component={ExploreScreen} />
         <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />

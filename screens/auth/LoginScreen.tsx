@@ -47,14 +47,12 @@ export default function LoginScreen() {
       if (data.result) {
         dispatch(saveSession({ user: data.user, token: data.token }));
         setPassword('');
-        if (data.user.onboardingDone) {
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
-          });
-        } else {
-          navigation.reset({ index: 0, routes: [{ name: 'OnBoarding1' }] });
-        }
+        // Connexion réussie : toujours l'Accueil.
+        // L'onboarding ne dépend pas du compte : il ne s'affiche qu'à la première ouverture de l'app (reducers/app.ts).
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
+        });
       } else if (response.status === 403) {
         navigation.navigate('VerifyEmail', { email: email.trim() });
       } else {
