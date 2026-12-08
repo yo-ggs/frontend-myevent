@@ -39,7 +39,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test("bons identifiants + onboarding fait → enregistre le user et ouvre l'Accueil", async () => {
+test("bons identifiants → enregistre le user et ouvre l'Accueil", async () => {
   mockFetch(200, {
     result: true,
     token: "abc123",
@@ -58,7 +58,7 @@ test("bons identifiants + onboarding fait → enregistre le user et ouvre l'Accu
   });
 });
 
-test("bons identifiants + onboarding pas fait → ouvre l'onboarding", async () => {
+test("connexion avec onboardingDone false côté backend → ouvre quand même l'Accueil (pas l'onboarding)", async () => {
   mockFetch(200, {
     result: true,
     token: "abc123",
@@ -69,7 +69,10 @@ test("bons identifiants + onboarding pas fait → ouvre l'onboarding", async () 
   await fillAndSubmit("alice@test.fr", "motdepasse");
 
   await screen.findByPlaceholderText("Email");
-  expect(mockNavigation.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: "OnBoarding1" }] });
+  expect(mockNavigation.reset).toHaveBeenCalledWith({
+    index: 0,
+    routes: [{ name: "TabNavigator", params: { screen: "Home" } }],
+  });
 });
 
 test("mauvais identifiants → affiche l'erreur du backend", async () => {
