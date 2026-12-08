@@ -5,10 +5,11 @@ type UserProfile = {
   firstname: string;
   lastname: string;
   email: string;
-  avatar: {
+  avatar?: {
     url: string;
     publicId: string;
   };
+  onboardingDone?: boolean; // renvoyé par /users/signin : onboarding ou Accueil
 };
 
 export type UserState = {
@@ -44,6 +45,7 @@ export const userSlice = createSlice({
         (photo) => photo !== action.payload,
       );
     },
+    // Après une inscription (signup) ou une connexion (signin) : même format de réponse
     saveSession: (
       state,
       action: PayloadAction<{ user: UserProfile; token: string }>,
@@ -53,10 +55,14 @@ export const userSlice = createSlice({
       state.value.email = user.email;
       state.value.token = token;
     },
+    // Déconnexion : on efface tout (redux-persist enregistre aussitôt l'état vide)
+    logout: (state) => {
+      state.value = initialState.value;
+    },
   },
 });
 
-export const { updateEmail, addPhoto, removePhoto, saveSession } =
+export const { updateEmail, addPhoto, removePhoto, saveSession, logout } =
   userSlice.actions;
 
 export default userSlice.reducer;

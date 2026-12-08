@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react-native';
-import App from '../App';
+import { render, screen } from "@testing-library/react-native";
+import App from "../App";
 
-test("affiche le texte d'accueil", async () => {
+// Au tout premier lancement, l'app ouvre l'onboarding (onboardingDone = false)
+test("ouvre l'onboarding au premier lancement", async () => {
   await render(<App />);
-  expect(await screen.findByText(/Open up App/)).toBeOnTheScreen();
+  expect(await screen.findByText("Passer")).toBeOnTheScreen();
 });
