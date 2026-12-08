@@ -96,3 +96,33 @@ const data = await response.json(); // { result: true, media: { url, publicId, .
 ## Connexion
 
 Uniquement par **email + mot de passe**. Pas de connexion Google (voir [decisions.md](decisions.md)).
+
+## Validation de l'adresse e-mail
+
+Après l'inscription, l'écran `screens/auth/VerifyEmailScreen.tsx` attend que l'utilisateur clique sur le lien reçu par e-mail.
+
+**Le clic se fait dans le navigateur, pas dans l'app** : le backend passe `isVerified` à `true`, mais rien ne prévient l'app. L'écran fait donc du **polling** : toutes les 3 secondes (`POLLING_DELAY_MS`), un `useEffect` appelle `GET /users/me` avec le token, et dès que `user.isVerified` vaut `true`, il arrête le compteur et navigue vers `OnBoarding1`.
+
+```tsx
+useEffect(() => {
+  const interval = setInterval(async () => {
+    const response = await fetch(`${BACKEND_URL}/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await response.json();
+    if (data.result && data.user.isVerified) {
+      clearInterval(interval);
+      navigation.navigate("OnBoarding1");
+    }
+  }, 3000);
+
+  // Indispensable : arrête le compteur quand on quitte l'écran
+  return () => clearInterval(interval);
+}, [token]);
+```
+
+Le bouton « Renvoyer l'e-mail » appelle `POST /users/resend-email` avec le même token : un nouveau lien est envoyé et l'ancien ne fonctionne plus.
+
+Pour vérifier que le polling tourne, regarde le terminal du backend : une ligne `GET /users/me 200` doit s'afficher toutes les 3 secondes, puis s'arrêter après la validation.
+
+⚠️ Le lien de l'e-mail est construit avec la variable `BACKEND_URL` du **backend**. En local, elle doit contenir l'IP de l'ordinateur (la même que `EXPO_PUBLIC_BACKEND_URL`), sinon le lien ne s'ouvre pas sur le téléphone.

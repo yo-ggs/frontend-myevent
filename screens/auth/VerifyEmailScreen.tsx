@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import {
+    Alert,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -11,6 +12,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText, Button, Field, LogoMark } from "../../components/ui";
 import { colors, fonts, space } from "../../styles/theme";
+import { useSelector } from "react-redux";
+import type { UserState } from "../../reducers/user";
+
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+// Intervalle entre deux vérifications de isVerified auprès du backend
+const POLLING_DELAY_MS = 3000;
 
 type VerifyEmailRoute = RouteProp<
     { VerifyEmail: { email: string } },
@@ -22,8 +29,47 @@ export default function VerifyEmailScreen() {
     const route = useRoute<VerifyEmailRoute>();
     const [email, setEmail] = useState(route.params?.email ?? "");
 
-    const handleResend = () => {
-        // TODO : appeler la route backend de renvoi de l'e-mail de validation
+    // Token de connexion enregistré au signup (reducers/user)
+    const token = useSelector((state: { user: UserState }) => state.user.value.token);
+
+    // Polling : toutes les 3 secondes, demande au backend (GET /users/me) si le compte est validé.
+    // Dès que l'utilisateur a cliqué sur le lien de l'e-mail, isVerified passe à true
+    // et l'app enchaîne toute seule sur l'onboarding.
+    useEffect(() => {
+        const interval = setInterval(async () => {
+            try {
+                const response = await fetch(`${BACKEND_URL}/users/me`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                const data = await response.json();
+                if (data.result && data.user.isVerified) {
+                    clearInterval(interval); // on arrête de vérifier
+                    navigation.navigate("OnBoarding1" as never);
+                }
+            } catch (error) {
+                // Serveur injoignable : on réessaiera au prochain tour
+            }
+        }, POLLING_DELAY_MS);
+
+        // Nettoyage : arrête le compteur quand on quitte l'écran
+        return () => clearInterval(interval);
+    }, [token]);
+
+    // Renvoie un nouvel e-mail (POST /users/resend-email) : l'ancien lien ne fonctionne plus
+    const handleResend = async () => {
+        try {
+            const response = await fetch(`${BACKEND_URL}/users/resend-email`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await response.json();
+            Alert.alert(
+                "E-mail",
+                data.result ? "Un nouveau lien t'a été envoyé." : data.error,
+            );
+        } catch (error) {
+            Alert.alert("Erreur", "Impossible de joindre le serveur.");
+        }
     };
 
     return (

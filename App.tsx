@@ -42,6 +42,7 @@ import { persistStore, persistReducer } from "redux-persist";
 import { PersistGate } from "redux-persist/integration/react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "./reducers/app";
+import { UserState } from "./reducers/user";
 
 const reducers = combineReducers({
   user: require("./reducers/user").default,
@@ -80,13 +81,16 @@ const TabNavigator = () => {
 
 // La pile d'écrans. Elle est dans sa propre fonction car elle lit Redux (useSelector),
 // et useSelector ne marche qu'à l'intérieur du <Provider> qui est dans App.
-const StackNavigator = () => {
+export const StackNavigator = () => {
   // L'onboarding ne s'ouvre qu'au tout premier lancement, compte ou pas (sauvegardé par redux-persist)
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
+  // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  const initialRoute = token ? "TabNavigator" : onboardingDone ? "Explore" : "OnBoarding1";
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator initialRouteName={onboardingDone ? "Explore" : "OnBoarding1"} screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+      <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
         {/* Tout premier lancement */}
         <Stack.Screen name="OnBoarding1" component={OnBoarding1} />
         <Stack.Screen name="OnBoarding2" component={OnBoarding2} />

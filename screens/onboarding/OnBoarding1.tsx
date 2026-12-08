@@ -1,7 +1,8 @@
 import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { finishOnboarding } from "../../reducers/app";
+import { UserState } from "../../reducers/user";
 import OnboardingLayout from "../../components/OnboardingLayout";
 import { AppText, Chip, Prune } from "../../components/ui";
 import { colors } from "../../styles/theme";
@@ -10,11 +11,17 @@ import { colors } from "../../styles/theme";
 export default function OnBoarding1() {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   // Passer : on ne reverra plus l'onboarding, on ouvre Explore
   const finish = () => {
     dispatch(finishOnboarding());
-    navigation.reset({ index: 0, routes: [{ name: "Explore" }] });
+    // Connecté (après un signin) : Accueil. Sinon : Explore
+    if (token) {
+      navigation.reset({ index: 0, routes: [{ name: "TabNavigator", params: { screen: "Home" } }] });
+    } else {
+      navigation.reset({ index: 0, routes: [{ name: "Explore" }] });
+    }
   };
 
   return (
