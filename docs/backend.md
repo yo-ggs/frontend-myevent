@@ -16,7 +16,26 @@ Pour trouver ton IP :
 
 Le téléphone et l'ordinateur doivent être sur le **même réseau Wi-Fi**.
 
-> **À faire** (carte Trello « Mise en place technique ») : définir où l'app lit cette adresse. Chaque membre de l'équipe a une IP différente, il faut donc éviter qu'elle soit écrite en dur dans un fichier commité.
+### Où mettre cette adresse : le fichier `.env`
+
+Chaque membre de l'équipe a une IP différente, donc l'adresse n'est **jamais écrite en dur** dans le code. Elle se trouve dans un fichier `.env` à la racine du projet, qui n'est pas commité (il est dans le `.gitignore`).
+
+1. Copie le modèle : `cp .env.example .env`
+2. Dans `.env`, remplace l'IP par la tienne :
+
+   ```
+   EXPO_PUBLIC_BACKEND_URL=http://192.168.1.12:3000
+   ```
+
+3. Relance Expo en vidant le cache : `yarn start --clear` (Expo ne lit le `.env` qu'au démarrage)
+
+Dans le code, on lit la variable en haut du fichier :
+
+```js
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+```
+
+> Le préfixe `EXPO_PUBLIC_` est obligatoire : c'est grâce à lui qu'Expo injecte la variable dans l'app. Pas besoin du package `dotenv`, Expo lit le `.env` tout seul.
 
 ## Format des réponses
 
