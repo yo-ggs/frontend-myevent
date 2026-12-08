@@ -9,6 +9,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { AppText, Button, Field, Screen } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
 
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
 export default function SignUpScreen() {
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -43,7 +45,7 @@ export default function SignUpScreen() {
       formData.append('password', password);
       formData.append('photo', new File(photo.uri));
 
-      const response = await fetch('http://192.168.1.163:3000/users/signup', {
+      const response = await fetch(`${BACKEND_URL}/users/signup`, {
         method: 'POST',
         body: formData,
       });
