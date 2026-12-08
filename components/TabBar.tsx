@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Icon, Prune } from '../components/ui';
-import { IconName } from '../components/ui/Icon';
+import { AppText, Icon, Prune } from './ui';
+import { IconName } from './ui/Icon';
 import { colors, radius } from '../styles/theme';
 
 const ICONS: Record<string, IconName> = { Home: 'home', ExploreTab: 'compass', Create: 'create', Notifications: 'bell', Profile: 'user' };

@@ -22,7 +22,7 @@ export type RootStackParams = {
   OnBoarding2: undefined;
   OnBoarding3: undefined;
   // Connecté
-  Tabs: NavigatorScreenParams<TabParams> | undefined;
+  TabNavigator: NavigatorScreenParams<TabParams> | undefined;
   EventDetail: { eventId: string };
   Chat: { eventId: string };
   MyEvent: { eventId: string };

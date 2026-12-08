@@ -2,19 +2,46 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-// navigation + UI kit
+// navigation
 
-import RootNavigator from "./navigation/RootNavigator";
+import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { RootStackParams, TabParams } from "./types/navigation";
+import TabBar from "./components/TabBar";
+
+// UI kit
+
 import { useAppFonts } from "./styles/fonts";
 import { colors } from "./styles/theme";
+
+// screens
+
+import ExploreScreen from "./screens/explore/ExploreScreen";
+import ExploreMapScreen from "./screens/explore/ExploreMapScreen";
+import LoginScreen from "./screens/auth/LoginScreen";
+import SignUpScreen from "./screens/auth/SignUpScreen";
+import VerifyEmailScreen from "./screens/auth/VerifyEmailScreen";
+import OnBoarding1 from "./screens/onboarding/OnBoarding1";
+import OnBoarding2 from "./screens/onboarding/OnBoarding2";
+import OnBoarding3 from "./screens/onboarding/OnBoarding3";
+import HomeScreen from "./screens/HomeScreen";
+import CreateEventScreen from "./screens/event/CreateEventScreen";
+import NotificationsScreen from "./screens/NotificationsScreen";
+import ProfileScreen from "./screens/ProfileScreen";
+import EventDetailScreen from "./screens/event/EventDetailScreen";
+import ChatScreen from "./screens/event/ChatScreen";
+import MyEventScreen from "./screens/event/MyEventScreen";
+import InviteScreen from "./screens/event/InviteScreen";
 
 // redux
 
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import { Provider } from "react-redux";
+import { Provider, useSelector } from "react-redux";
 import { persistStore, persistReducer } from "redux-persist";
 import { PersistGate } from "redux-persist/integration/react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AppState } from "./reducers/app";
 
 const reducers = combineReducers({
   user: require("./reducers/user").default,
@@ -29,6 +56,57 @@ const store = configureStore({
 });
 
 const persistor = persistStore(store);
+
+// navigation
+
+const Stack = createNativeStackNavigator<RootStackParams>();
+const Tab = createBottomTabNavigator<TabParams>();
+
+// Fond de navigation = couleur de page du Figma (évite un flash blanc pendant les transitions)
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.page, primary: colors.rose } };
+
+// Les 5 onglets du bas, dessinés par TabBar (barre prune du Figma)
+const TabNavigator = () => {
+  return (
+    <Tab.Navigator initialRouteName="Home" tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: "Accueil" }} />
+      <Tab.Screen name="ExploreTab" component={ExploreScreen} options={{ title: "Explorer" }} />
+      <Tab.Screen name="Create" component={CreateEventScreen} options={{ title: "Créer" }} />
+      <Tab.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifs" }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: "Profil" }} />
+    </Tab.Navigator>
+  );
+};
+
+// La pile d'écrans. Elle est dans sa propre fonction car elle lit Redux (useSelector),
+// et useSelector ne marche qu'à l'intérieur du <Provider> qui est dans App.
+const StackNavigator = () => {
+  // L'onboarding ne s'ouvre qu'au tout premier lancement, compte ou pas (sauvegardé par redux-persist)
+  const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
+
+  return (
+    <NavigationContainer theme={theme}>
+      <Stack.Navigator initialRouteName={onboardingDone ? "Explore" : "OnBoarding1"} screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+        {/* Tout premier lancement */}
+        <Stack.Screen name="OnBoarding1" component={OnBoarding1} />
+        <Stack.Screen name="OnBoarding2" component={OnBoarding2} />
+        <Stack.Screen name="OnBoarding3" component={OnBoarding3} />
+        {/* Sans compte */}
+        <Stack.Screen name="Explore" component={ExploreScreen} />
+        <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />
+        <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "fade" }} />
+        <Stack.Screen name="SignUp" component={SignUpScreen} />
+        <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+        {/* Connecté */}
+        <Stack.Screen name="TabNavigator" component={TabNavigator} />
+        <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="MyEvent" component={MyEventScreen} />
+        <Stack.Screen name="Invite" component={InviteScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+};
 
 export default function App() {
   const fontsLoaded = useAppFonts();
@@ -45,7 +123,7 @@ export default function App() {
       <PersistGate loading={null} persistor={persistor}>
         <SafeAreaProvider>
           <StatusBar style="dark" />
-          <RootNavigator />
+          <StackNavigator />
         </SafeAreaProvider>
       </PersistGate>
     </Provider>
