@@ -3,6 +3,8 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
+import { fetch } from 'expo/fetch';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import {
@@ -96,6 +98,9 @@ export default function CreateEventScreen() {
     if (format === 'inPerson' && !place.trim())
       return setError('Ajoute l’adresse du lieu.');
 
+    if (!BACKEND_URL?.trim()) return setError('Adresse du backend manquante.');
+    if (!token) return setError('Connecte-toi pour créer un événement.');
+
     setLoading(true);
     try {
       // 2. Formulaire multipart, comme attendu par POST /events
@@ -126,10 +131,13 @@ export default function CreateEventScreen() {
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
-      const data = await response.json();
 
-      // Adresse introuvable, champ refusé… : on affiche le message du backend
-      if (!data.result) return setError(data.error ?? 'Création impossible.');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.result) {
+        return setError(
+          data?.error ?? `Création impossible (HTTP ${response.status}).`,
+        );
+      }
 
       // 5. Redirection vers la page de l'event créé
       navigation.navigate('MyEvent', { eventId: data.event._id });
