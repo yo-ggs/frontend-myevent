@@ -31,12 +31,29 @@ jest.mock('@react-native-community/datetimepicker', () => {
   );
 });
 
-// Fausse réponse de POST /api/events
+// L'écran utilise le fetch d'expo/fetch : on le remplace par un faux
+const mockFetch = jest.fn();
+jest.mock('expo/fetch', () => ({
+  fetch: (...args: unknown[]) => mockFetch(...args),
+}));
+
+// La photo est envoyée avec File (expo-file-system) : faux fichier qui garde son uri
+jest.mock('expo-file-system', () => ({
+  File: class {
+    uri: string;
+    constructor(uri: string) {
+      this.uri = uri;
+    }
+  },
+}));
+
+// Fausse réponse de POST /events
 const mockBackend = (response: { status: number; body: object }) =>
-  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+  mockFetch.mockResolvedValue({
+    ok: response.status >= 200 && response.status < 300,
     status: response.status,
     json: async () => response.body,
-  } as Response);
+  });
 
 // ---------- Outils ----------
 
@@ -76,9 +93,9 @@ const chooseType = (label: string) => fireEvent.press(screen.getByText(label));
 const submit = () =>
   fireEvent.press(screen.getByRole('button', { name: 'Créer un événement' }));
 
-// Récupère les champs du formulaire envoyé à POST /api/events
+// Récupère les champs du formulaire envoyé à POST /events
 const sentFields = () => {
-  const call = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
+  const call = mockFetch.mock.calls.find(([url]) =>
     String(url).endsWith('/events'),
   );
   const body = call[1].body;
@@ -94,6 +111,7 @@ const sentFields = () => {
 afterEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
+  mockFetch.mockReset();
 });
 
 // ---------- Affichage ----------

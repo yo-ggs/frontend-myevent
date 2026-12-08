@@ -103,29 +103,23 @@ export default function CreateEventScreen() {
 
     setLoading(true);
     try {
-      // 2. Formulaire multipart, comme attendu par POST /events
+      // Le backend géocode l’adresse et envoie la couverture à Cloudinary.
       const formData = new FormData();
       formData.append('title', title.trim());
-      formData.append('date', date.toISOString()); // date + heure
       formData.append('type', type);
+      formData.append('date', date.toISOString());
       formData.append('format', format);
-      if (format === 'inPerson') {
-        formData.append('address', place.trim()); // le backend trouve les coordonnées
-      } else {
-        formData.append('onlineUrl', place.trim());
-      }
       formData.append('visibility', visibility);
       formData.append('showGuestList', String(showGuestList));
+      formData.append(
+        format === 'inPerson' ? 'address' : 'onlineUrl',
+        place.trim(),
+      );
+
       if (photo) {
-        // 3. Photo (facultative) : envoyée dans le même formulaire
-        formData.append('coverImage', {
-          uri: photo.uri,
-          name: 'cover.jpg',
-          type: photo.mimeType ?? 'image/jpeg',
-        } as any);
+        formData.append('coverImage', new File(photo.uri));
       }
 
-      // 4. Création de l'event (pas de "Content-Type" : fetch le calcule pour un formulaire)
       const response = await fetch(`${BACKEND_URL}/events`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
