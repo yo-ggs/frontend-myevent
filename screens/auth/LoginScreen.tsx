@@ -147,27 +147,7 @@ export default function LoginScreen() {
                   disabled={!canSubmit}
                 />
 
-                <AppText variant='small' style={styles.secondaryLeft}>
-                  ou
-                </AppText>
-
                 {/* Connexion Google : pas encore branchée côté backend */}
-                <Pressable
-                  accessibilityRole='button'
-                  style={({ pressed }) => [
-                    styles.googleButton,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                  onPress={() =>
-                    Alert.alert('Connexion Google', 'Bientôt disponible.')
-                  }
-                >
-                  <FontAwesome name='google' size={16} color={colors.white} />
-                  <AppText variant='button' style={styles.white}>
-                    Continuer avec Google
-                  </AppText>
-                </Pressable>
-
                 <View style={styles.signupRow}>
                   <AppText variant='small' style={styles.secondary}>
                     Vous n'avez pas de compte ?
