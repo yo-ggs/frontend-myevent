@@ -26,6 +26,7 @@ L'application est testée et présentée uniquement dans **Expo Go** (pas de bui
 git clone https://github.com/yo-ggs/frontend-myevent.git
 cd frontend-myevent
 yarn install
+cp .env.example .env   # puis mets l'IP de ton ordinateur dedans (voir docs/backend.md)
 ```
 
 ## Lancer l'application

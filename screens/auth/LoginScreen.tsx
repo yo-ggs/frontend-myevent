@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { useDispatch } from "react-redux";
 import { AppText, Button, Field, Screen } from "../../components/ui";
-import { login } from "../../reducers/user";
+import { saveSession } from "../../reducers/user";
 import { colors } from "../../styles/theme";
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -33,12 +33,12 @@ export default function LoginScreen() {
 
       if (data.result) {
         // Succès : on enregistre le user et son token (persistés par redux-persist)
-        dispatch(login({ token: data.token, ...data.user, onboardingDone: Boolean(data.user.onboardingDone) }));
+        dispatch(saveSession({ user: data.user, token: data.token }));
         setPassword("");
         // Redirection : onboarding si pas encore fait, sinon Accueil.
         // reset() vide l'historique : « retour » ne ramène pas à l'écran de connexion.
         if (data.user.onboardingDone) {
-          navigation.reset({ index: 0, routes: [{ name: "Tabs", params: { screen: "Home" } }] });
+          navigation.reset({ index: 0, routes: [{ name: "TabNavigator", params: { screen: "Home" } }] });
         } else {
           navigation.reset({ index: 0, routes: [{ name: "OnBoarding1" }] });
         }

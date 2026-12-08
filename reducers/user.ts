@@ -1,29 +1,37 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+
+type UserProfile = {
+  id: string;
+  firstname: string;
+  lastname: string;
+  email: string;
+  avatar?: {
+    url: string;
+    publicId: string;
+  };
+  onboardingDone?: boolean; // renvoyé par /users/signin : onboarding ou Accueil
+};
 
 export type UserState = {
   value: {
-    token: string | null;
     email: string | null;
-    firstname: string | null;
-    lastname: string | null;
-    onboardingDone: boolean;
     photos: string[];
+    profile: UserProfile | null;
+    token: string | null;
   };
 };
 
 const initialState: UserState = {
   value: {
-    token: null,
     email: null,
-    firstname: null,
-    lastname: null,
-    onboardingDone: false,
     photos: [],
+    profile: null,
+    token: null,
   },
 };
 
 export const userSlice = createSlice({
-  name: 'user',
+  name: "user",
   initialState,
   reducers: {
     updateEmail: (state, action: PayloadAction<string>) => {
@@ -34,31 +42,27 @@ export const userSlice = createSlice({
     },
     removePhoto: (state, action: PayloadAction<string>) => {
       state.value.photos = state.value.photos.filter(
-        (data) => data !== action.payload,
+        (photo) => photo !== action.payload,
       );
     },
-    login: (
+    // Après une inscription (signup) ou une connexion (signin) : même format de réponse
+    saveSession: (
       state,
-      action: PayloadAction<{
-        token: string;
-        email: string;
-        firstname: string;
-        lastname: string;
-        onboardingDone: boolean;
-      }>,
+      action: PayloadAction<{ user: UserProfile; token: string }>,
     ) => {
-      state.value.token = action.payload.token;
-      state.value.email = action.payload.email;
-      state.value.firstname = action.payload.firstname;
-      state.value.lastname = action.payload.lastname;
-      state.value.onboardingDone = action.payload.onboardingDone;
+      const { user, token } = action.payload;
+      state.value.profile = user;
+      state.value.email = user.email;
+      state.value.token = token;
     },
+    // Déconnexion : on efface tout (redux-persist enregistre aussitôt l'état vide)
     logout: (state) => {
       state.value = initialState.value;
     },
   },
 });
 
-export const { login, logout, updateEmail, addPhoto, removePhoto } =
+export const { updateEmail, addPhoto, removePhoto, saveSession, logout } =
   userSlice.actions;
+
 export default userSlice.reducer;

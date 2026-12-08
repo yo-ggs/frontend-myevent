@@ -51,10 +51,10 @@ test("bons identifiants + onboarding fait → enregistre le user et ouvre l'Accu
 
   await screen.findByPlaceholderText("Email"); // laisse le fetch se terminer
   expect(store.getState().user.value.token).toBe("abc123");
-  expect(store.getState().user.value.firstname).toBe("Alice");
+  expect(store.getState().user.value.profile?.firstname).toBe("Alice");
   expect(mockNavigation.reset).toHaveBeenCalledWith({
     index: 0,
-    routes: [{ name: "Tabs", params: { screen: "Home" } }],
+    routes: [{ name: "TabNavigator", params: { screen: "Home" } }],
   });
 });
 

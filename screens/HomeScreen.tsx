@@ -8,8 +8,8 @@ export default function HomeScreen() {
   return (
     <Screen withTabBar style={{ flexGrow: 1, justifyContent: "center" }}>
       <AppText variant="titleL" style={{ textAlign: "center" }}>HomeScreen</AppText>
-      <Button label="Rechercher un event" variant="verre" onPress={() => navigation.navigate("Tabs", { screen: "ExploreTab" })} />
-      <Button label="Créer nouvel event" onPress={() => navigation.navigate("Tabs", { screen: "Create" })} />
+      <Button label="Rechercher un event" variant="verre" onPress={() => navigation.navigate("TabNavigator", { screen: "ExploreTab" })} />
+      <Button label="Créer nouvel event" onPress={() => navigation.navigate("TabNavigator", { screen: "Create" })} />
       <Button label="Mon prochain event" variant="plein" onPress={() => navigation.navigate("EventDetail", { eventId: "e1" })} />
     </Screen>
   );
