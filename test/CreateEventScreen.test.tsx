@@ -13,12 +13,6 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
 }));
 
-// Faux géocodage : adresse → coordonnées
-const mockGeocode = jest.fn();
-jest.mock('expo-location', () => ({
-  geocodeAsync: (address: string) => mockGeocode(address),
-}));
-
 // Fausse galerie photo
 const mockPickImage = jest.fn();
 jest.mock('expo-image-picker', () => ({
@@ -37,27 +31,12 @@ jest.mock('@react-native-community/datetimepicker', () => {
   );
 });
 
-// Fausses réponses du backend, selon l'URL appelée
-const mockBackend = (eventsResponse: { status: number; body: object }) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    if (String(url).endsWith('/api/upload')) {
-      return {
-        status: 200,
-        json: async () => ({
-          result: true,
-          media: {
-            url: 'https://res.cloudinary.com/x/cover.jpg',
-            publicId: 'myevent/events/cover',
-            resourceType: 'image',
-          },
-        }),
-      } as Response;
-    }
-    return {
-      status: eventsResponse.status,
-      json: async () => eventsResponse.body,
-    } as Response;
-  });
+// Fausse réponse de POST /api/events
+const mockBackend = (response: { status: number; body: object }) =>
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    status: response.status,
+    json: async () => response.body,
+  } as Response);
 
 // ---------- Outils ----------
 
@@ -97,12 +76,19 @@ const chooseType = (label: string) => fireEvent.press(screen.getByText(label));
 const submit = () =>
   fireEvent.press(screen.getByRole('button', { name: 'Créer un événement' }));
 
-// Récupère le body JSON envoyé à POST /events
-const sentEvent = () => {
+// Récupère les champs du formulaire envoyé à POST /api/events
+const sentFields = () => {
   const call = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
     String(url).endsWith('/events'),
   );
-  return { options: call[1], body: JSON.parse(call[1].body) };
+  const body = call[1].body;
+  const entries =
+    typeof body.getParts === 'function'
+      ? body
+          .getParts()
+          .map((part: any) => [part.fieldName, part.string ?? part]) // FormData de React Native
+      : Array.from(body.entries());
+  return { options: call[1], fields: Object.fromEntries(entries) };
 };
 
 afterEach(() => {
@@ -188,9 +174,14 @@ test('virtuel sans lien valide → erreur', async () => {
   ).toBeOnTheScreen();
 });
 
-test('en personne, adresse introuvable → erreur', async () => {
-  mockGeocode.mockResolvedValue([]); // aucune coordonnée trouvée
-  mockBackend({ status: 200, body: {} });
+test('adresse introuvable → message du backend affiché', async () => {
+  mockBackend({
+    status: 400,
+    body: {
+      result: false,
+      error: 'Adresse introuvable. Vérifie la rue et le code postal.',
+    },
+  });
   await renderScreen();
 
   await typeTitle('Apéro');
@@ -203,16 +194,18 @@ test('en personne, adresse introuvable → erreur', async () => {
   await submit();
 
   expect(
-    await screen.findByText('Adresse introuvable. Vérifie le lieu.'),
+    await screen.findByText(
+      'Adresse introuvable. Vérifie la rue et le code postal.',
+    ),
   ).toBeOnTheScreen();
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
 });
 
 // ---------- Création ----------
 
-test("création en personne → bon body, token envoyé, redirection vers l'event", async () => {
-  mockGeocode.mockResolvedValue([{ latitude: 48.85, longitude: 2.35 }]);
+test("création en personne → bons champs, token envoyé, redirection vers l'event", async () => {
   mockBackend({
-    status: 200,
+    status: 201,
     body: { result: true, event: { _id: 'evt123' } },
   });
   await renderScreen();
@@ -226,32 +219,28 @@ test("création en personne → bon body, token envoyé, redirection vers l'even
   );
   await submit();
 
-  await screen.findByPlaceholderText('Nom de l’event…'); // laisse les appels se terminer
-  const { options, body } = sentEvent();
+  await screen.findByPlaceholderText('Nom de l’event…'); // laisse l'appel se terminer
+  const { options, fields } = sentFields();
   expect(options.method).toBe('POST');
   expect(options.headers.Authorization).toBe('Bearer token-alice');
-  expect(body).toMatchObject({
+  expect(fields).toMatchObject({
     title: 'Apéro de fin de formation',
     type: 'apero',
     format: 'inPerson',
+    address: '1 rue de Rivoli, Paris',
     visibility: 'private', // valeur par défaut de la maquette
-    showGuestList: true, // valeur par défaut de la maquette
-    location: {
-      address: '1 rue de Rivoli, Paris',
-      type: 'Point',
-      coordinates: [2.35, 48.85],
-    },
+    showGuestList: 'true', // valeur par défaut de la maquette
   });
-  expect(new Date(body.date)).toEqual(new Date(2030, 0, 15, 19, 30));
-  expect(body.onlineUrl).toBeUndefined();
+  expect(new Date(fields.date)).toEqual(new Date(2030, 0, 15, 19, 30));
+  expect(fields.onlineUrl).toBeUndefined();
   expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
     eventId: 'evt123',
   });
 });
 
-test('création virtuelle → onlineUrl envoyé, pas de location', async () => {
+test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
   mockBackend({
-    status: 200,
+    status: 201,
     body: { result: true, event: { _id: 'evt456' } },
   });
   await renderScreen();
@@ -268,27 +257,25 @@ test('création virtuelle → onlineUrl envoyé, pas de location', async () => {
   await submit();
 
   await screen.findByPlaceholderText('Nom de l’event…');
-  const { body } = sentEvent();
-  expect(body).toMatchObject({
+  const { fields } = sentFields();
+  expect(fields).toMatchObject({
     format: 'virtual',
     onlineUrl: 'https://meet.example.com/abc',
     visibility: 'public',
   });
-  expect(body.location).toBeUndefined();
-  expect(mockGeocode).not.toHaveBeenCalled();
+  expect(fields.address).toBeUndefined();
   expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
     eventId: 'evt456',
   });
 });
 
-test("avec photo → upload d'abord, puis coverImage dans l'event", async () => {
+test('avec photo → le fichier part dans le même formulaire (coverImage)', async () => {
   mockPickImage.mockResolvedValue({
     canceled: false,
     assets: [{ uri: 'file:///cover.jpg', mimeType: 'image/jpeg' }],
   });
-  mockGeocode.mockResolvedValue([{ latitude: 48.85, longitude: 2.35 }]);
   const fetchSpy = mockBackend({
-    status: 200,
+    status: 201,
     body: { result: true, event: { _id: 'evt789' } },
   });
   await renderScreen();
@@ -304,19 +291,14 @@ test("avec photo → upload d'abord, puis coverImage dans l'event", async () => 
   await submit();
 
   await screen.findByPlaceholderText('Nom de l’event…');
-  const urls = fetchSpy.mock.calls.map(([url]) => String(url));
-  expect(urls[0]).toMatch(/\/api\/upload$/); // la photo part en premier
-  expect(urls[1]).toMatch(/\/events$/);
-  expect(sentEvent().body.coverImage).toMatchObject({
-    url: 'https://res.cloudinary.com/x/cover.jpg',
-  });
+  expect(fetchSpy).toHaveBeenCalledTimes(1); // un seul appel : plus de /api/upload séparé
+  expect(sentFields().fields.coverImage).toBeDefined();
 });
 
 test("le backend refuse → message d'erreur, pas de redirection", async () => {
-  mockGeocode.mockResolvedValue([{ latitude: 48.85, longitude: 2.35 }]);
   mockBackend({
-    status: 404,
-    body: { result: false, error: 'Création impossible.' },
+    status: 500,
+    body: { result: false, error: 'Impossible de créer l’événement.' },
   });
   await renderScreen();
 
@@ -329,6 +311,8 @@ test("le backend refuse → message d'erreur, pas de redirection", async () => {
   );
   await submit();
 
-  expect(await screen.findByText('Création impossible.')).toBeOnTheScreen();
+  expect(
+    await screen.findByText('Impossible de créer l’événement.'),
+  ).toBeOnTheScreen();
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
 });

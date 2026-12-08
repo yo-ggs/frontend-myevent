@@ -3,7 +3,6 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import {
@@ -75,23 +74,6 @@ export default function CreateEventScreen() {
     else setTime(selected);
   };
 
-  // Envoie la photo à /api/upload et renvoie l'objet media (url, publicId…)
-  const uploadPhoto = async (asset: ImagePicker.ImagePickerAsset) => {
-    const formData = new FormData();
-    formData.append('file', {
-      uri: asset.uri,
-      name: 'cover.jpg',
-      type: asset.mimeType ?? 'image/jpeg',
-    } as any);
-    formData.append('folder', 'events');
-    const response = await fetch(`${BACKEND_URL}/api/upload`, {
-      method: 'POST',
-      body: formData,
-    });
-    const data = await response.json();
-    return data.result ? data.media : null;
-  };
-
   const handleCreate = async () => {
     setError('');
 
@@ -116,47 +98,37 @@ export default function CreateEventScreen() {
 
     setLoading(true);
     try {
-      // 2. En personne : adresse → coordonnées [longitude, latitude]
-      let location;
+      // 2. Formulaire multipart, comme attendu par POST /events
+      const formData = new FormData();
+      formData.append('title', title.trim());
+      formData.append('date', date.toISOString()); // date + heure
+      formData.append('type', type);
+      formData.append('format', format);
       if (format === 'inPerson') {
-        const results = await Location.geocodeAsync(place.trim());
-        if (results.length === 0)
-          return setError('Adresse introuvable. Vérifie le lieu.');
-        location = {
-          address: place.trim(),
-          type: 'Point',
-          coordinates: [results[0].longitude, results[0].latitude],
-        };
+        formData.append('address', place.trim()); // le backend trouve les coordonnées
+      } else {
+        formData.append('onlineUrl', place.trim());
       }
-
-      // 3. Photo (facultative) : envoyée en premier
-      let coverImage;
+      formData.append('visibility', visibility);
+      formData.append('showGuestList', String(showGuestList));
       if (photo) {
-        coverImage = await uploadPhoto(photo);
-        if (!coverImage) return setError('La photo n’a pas pu être envoyée.');
+        // 3. Photo (facultative) : envoyée dans le même formulaire
+        formData.append('coverImage', {
+          uri: photo.uri,
+          name: 'cover.jpg',
+          type: photo.mimeType ?? 'image/jpeg',
+        } as any);
       }
 
-      // 4. Création de l'event
+      // 4. Création de l'event (pas de "Content-Type" : fetch le calcule pour un formulaire)
       const response = await fetch(`${BACKEND_URL}/events`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: title.trim(),
-          type,
-          date,
-          format,
-          visibility,
-          showGuestList,
-          ...(location && { location }), // en personne uniquement
-          ...(format === 'virtual' && { onlineUrl: place.trim() }), // virtuel uniquement
-          ...(coverImage && { coverImage }),
-        }),
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
       });
       const data = await response.json();
 
+      // Adresse introuvable, champ refusé… : on affiche le message du backend
       if (!data.result) return setError(data.error ?? 'Création impossible.');
 
       // 5. Redirection vers la page de l'event créé
