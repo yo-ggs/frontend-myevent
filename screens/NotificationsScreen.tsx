@@ -39,14 +39,22 @@ function notificationTitle(item: Notification) {
   const event = item.event?.title ?? 'un événement';
 
   switch (item.type) {
-    case 'invitation': return `${name || 'Quelqu’un'} t’invite à ${event}`;
-    case 'joined': return `${name || 'Un participant'} a rejoint ${event}`;
-    case 'reminder': return `Rappel · ${event}`;
-    case 'message': return `Nouveau message · ${event}`;
+    case 'invitation':
+      return `${name || 'Quelqu’un'} t’invite à ${event}`;
+    case 'joined':
+      return `${name || 'Un participant'} a rejoint ${event}`;
+    case 'reminder':
+      return `Rappel · ${event}`;
+    case 'message':
+      return `Nouveau message · ${event}`;
   }
 }
 
-async function request<T>(token: string | null, path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  token: string | null,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
   if (!BACKEND_URL?.trim()) throw new Error('Adresse du backend manquante.');
   if (!token) throw new Error('Connecte-toi pour voir tes notifications.');
 
@@ -72,30 +80,39 @@ export default function NotificationsScreen() {
   const [error, setError] = useState('');
   const pendingAction = useRef(false);
 
-  const loadNotifications = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await request<{ notifications: Notification[] }>(token, '/notifications', { signal });
-      if (!signal?.aborted) setItems(data.notifications);
-    } catch (error) {
-      if (!signal?.aborted) {
-        setError(error instanceof Error ? error.message : 'Impossible de charger les notifications.');
+  const loadNotifications = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError('');
+      try {
+        const data = await request<{ notifications: Notification[] }>(token, '/notifications', {
+          signal,
+        });
+        if (!signal?.aborted) setItems(data.notifications);
+      } catch (error) {
+        if (!signal?.aborted) {
+          setError(
+            error instanceof Error ? error.message : 'Impossible de charger les notifications.',
+          );
+        }
+      } finally {
+        if (!signal?.aborted) setLoading(false);
       }
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [token]);
+    },
+    [token],
+  );
 
-  useFocusEffect(useCallback(() => {
-    const controller = new AbortController();
-    setItems([]);
-    void loadNotifications(controller.signal);
-    return () => controller.abort();
-  }, [loadNotifications]));
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      setItems([]);
+      void loadNotifications(controller.signal);
+      return () => controller.abort();
+    }, [loadNotifications]),
+  );
 
-  const visibleItems = items.filter((item) =>
-    filter === 'all' || (filter === 'seen' ? item.isRead : !item.isRead),
+  const visibleItems = items.filter(
+    (item) => filter === 'all' || (filter === 'seen' ? item.isRead : !item.isRead),
   );
 
   async function runAction(action: () => Promise<void>) {
@@ -115,9 +132,9 @@ export default function NotificationsScreen() {
     return runAction(async () => {
       const path = id ? `/notifications/${encodeURIComponent(id)}/read` : '/notifications/read-all';
       await request(token, path, { method: 'PATCH' });
-      setItems((current) => current.map((item) =>
-        !id || item._id === id ? { ...item, isRead: true } : item,
-      ));
+      setItems((current) =>
+        current.map((item) => (!id || item._id === id ? { ...item, isRead: true } : item)),
+      );
     });
   }
 
@@ -128,11 +145,13 @@ export default function NotificationsScreen() {
         `/events/${encodeURIComponent(eventId)}/participation`,
         { method: 'PUT', body: JSON.stringify({ status }) },
       );
-      setItems((current) => current.map((item) =>
-        item.type === 'invitation' && item.event?._id === eventId
-          ? { ...item, participationStatus: data.participant.status }
-          : item,
-      ));
+      setItems((current) =>
+        current.map((item) =>
+          item.type === 'invitation' && item.event?._id === eventId
+            ? { ...item, participationStatus: data.participant.status }
+            : item,
+        ),
+      );
     });
   }
 
@@ -140,27 +159,36 @@ export default function NotificationsScreen() {
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
         <AppText variant="titleL">Notifs</AppText>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={() => markSeen()}
-        >
-          <AppText variant="small" style={styles.markAll}>Tout marquer vu</AppText>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => markSeen()}>
+          <AppText variant="small" style={styles.markAll}>
+            Tout marquer vu
+          </AppText>
         </Pressable>
       </View>
 
       {loading && <AppText variant="small">Chargement des notifications…</AppText>}
-      {!!error && <AppText style={styles.empty} accessibilityRole="alert">{error}</AppText>}
+      {!!error && (
+        <AppText style={styles.empty} accessibilityRole="alert">
+          {error}
+        </AppText>
+      )}
 
       <View style={styles.filters}>
         {filters.map(({ value, label }) => (
-          <Chip key={value} label={label} active={filter === value} onPress={() => setFilter(value)} />
+          <Chip
+            key={value}
+            label={label}
+            active={filter === value}
+            onPress={() => setFilter(value)}
+          />
         ))}
       </View>
 
       {!loading && !error && visibleItems.length === 0 && (
         <AppText style={styles.empty}>
-          {filter === 'new' ? 'Aucune nouvelle notification.' : 'Aucune notification dans cette liste.'}
+          {filter === 'new'
+            ? 'Aucune nouvelle notification.'
+            : 'Aucune notification dans cette liste.'}
         </AppText>
       )}
 
@@ -175,12 +203,24 @@ export default function NotificationsScreen() {
             </View>
 
             <View style={styles.message}>
-              <AppText variant="small" style={styles.title}>{title}</AppText>
+              <AppText variant="small" style={styles.title}>
+                {title}
+              </AppText>
               <AppText variant="micro">{new Date(item.createdAt).toLocaleString('fr-FR')}</AppText>
               {item.type === 'invitation' && eventId && reply === 'invited' && (
                 <View style={styles.actions}>
-                  <Button size="S" variant="plein" label="Accepter" onPress={() => replyToInvitation(eventId, 'accepted')} />
-                  <Button size="S" variant="verre" label="Refuser" onPress={() => replyToInvitation(eventId, 'declined')} />
+                  <Button
+                    size="S"
+                    variant="plein"
+                    label="Accepter"
+                    onPress={() => replyToInvitation(eventId, 'accepted')}
+                  />
+                  <Button
+                    size="S"
+                    variant="verre"
+                    label="Refuser"
+                    onPress={() => replyToInvitation(eventId, 'declined')}
+                  />
                 </View>
               )}
               {(reply === 'accepted' || reply === 'declined') && (
@@ -209,9 +249,13 @@ export default function NotificationsScreen() {
         );
 
         return !item.isRead ? (
-          <Glass key={item._id} rounded={radius.m} style={styles.card}>{card}</Glass>
+          <Glass key={item._id} rounded={radius.m} style={styles.card}>
+            {card}
+          </Glass>
         ) : (
-          <View key={item._id} style={[styles.card, styles.seenCard]}>{card}</View>
+          <View key={item._id} style={[styles.card, styles.seenCard]}>
+            {card}
+          </View>
         );
       })}
     </Screen>
@@ -219,18 +263,43 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.s },
+  heading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: space.s,
+  },
   markAll: { color: '#A81858' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   card: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s, padding: space.m },
-  seenCard: { backgroundColor: colors.subtle, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radius.m },
-  symbol: { width: 36, height: 36, borderRadius: radius.s, backgroundColor: colors.roseSoft, alignItems: 'center', justifyContent: 'center' },
+  seenCard: {
+    backgroundColor: colors.subtle,
+    borderColor: colors.glassBorder,
+    borderWidth: 1,
+    borderRadius: radius.m,
+  },
+  symbol: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.s,
+    backgroundColor: colors.roseSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   message: { flex: 1, gap: space.xs },
   title: { fontFamily: 'BodyMedium' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   reply: { color: '#71214D' },
   readAction: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
   dot: { backgroundColor: colors.rose, width: 7, height: 7, borderRadius: 4, marginTop: space.xs },
-  seen: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.subtle, borderRadius: radius.s },
+  seen: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.subtle,
+    borderRadius: radius.s,
+  },
   empty: { paddingVertical: space.xl, textAlign: 'center', color: colors.textSecondary },
 });

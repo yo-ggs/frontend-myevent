@@ -1,4 +1,4 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 type UserProfile = {
   id: string;
@@ -31,7 +31,7 @@ const initialState: UserState = {
 };
 
 export const userSlice = createSlice({
-  name: "user",
+  name: 'user',
   initialState,
   reducers: {
     updateEmail: (state, action: PayloadAction<string>) => {
@@ -41,15 +41,10 @@ export const userSlice = createSlice({
       state.value.photos.push(action.payload);
     },
     removePhoto: (state, action: PayloadAction<string>) => {
-      state.value.photos = state.value.photos.filter(
-        (photo) => photo !== action.payload,
-      );
+      state.value.photos = state.value.photos.filter((photo) => photo !== action.payload);
     },
     // Après une inscription (signup) ou une connexion (signin) : même format de réponse
-    saveSession: (
-      state,
-      action: PayloadAction<{ user: UserProfile; token: string }>,
-    ) => {
+    saveSession: (state, action: PayloadAction<{ user: UserProfile; token: string }>) => {
       const { user, token } = action.payload;
       state.value.profile = user;
       state.value.email = user.email;
@@ -62,7 +57,6 @@ export const userSlice = createSlice({
   },
 });
 
-export const { updateEmail, addPhoto, removePhoto, saveSession, logout } =
-  userSlice.actions;
+export const { updateEmail, addPhoto, removePhoto, saveSession, logout } = userSlice.actions;
 
 export default userSlice.reducer;

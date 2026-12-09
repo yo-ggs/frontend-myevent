@@ -69,7 +69,7 @@ export default function LoginScreen() {
     <ImageBackground
       source={require('../../assets/background.png')}
       style={styles.fullScreen}
-      resizeMode='cover'
+      resizeMode="cover"
     >
       <LinearGradient
         colors={['#27173588', '#361C408F', '#1C1022F5']}
@@ -84,62 +84,62 @@ export default function LoginScreen() {
             <ScrollView
               style={styles.fullScreen}
               contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps='handled'
+              keyboardShouldPersistTaps="handled"
             >
               {/* Marque */}
               <View style={styles.brand}>
                 <LogoMark size={52} />
-                <AppText variant='titleXL' style={styles.white}>
+                <AppText variant="titleXL" style={styles.white}>
                   myEvent
                 </AppText>
-                <AppText variant='small' style={styles.secondary}>
+                <AppText variant="small" style={styles.secondary}>
                   Toutes tes soirées, au même endroit.
                 </AppText>
               </View>
 
               {/* Formulaire */}
               <View style={styles.form}>
-                <AppText variant='titleL' style={styles.white}>
+                <AppText variant="titleL" style={styles.white}>
                   Se connecter
                 </AppText>
 
                 <Field
                   onDark
                   containerStyle={styles.field}
-                  placeholder='Adresse email'
-                  accessibilityLabel='Adresse email'
+                  placeholder="Adresse email"
+                  accessibilityLabel="Adresse email"
                   value={email}
                   onChangeText={setEmail}
-                  keyboardType='email-address'
-                  autoCapitalize='none'
+                  keyboardType="email-address"
+                  autoCapitalize="none"
                   autoCorrect={false}
-                  autoComplete='email'
-                  textContentType='emailAddress'
-                  returnKeyType='next'
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  returnKeyType="next"
                 />
                 <Field
                   onDark
                   containerStyle={styles.field}
-                  placeholder='Mot de passe'
-                  accessibilityLabel='Mot de passe'
+                  placeholder="Mot de passe"
+                  accessibilityLabel="Mot de passe"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
-                  autoCapitalize='none'
-                  textContentType='password'
-                  returnKeyType='go'
+                  autoCapitalize="none"
+                  textContentType="password"
+                  returnKeyType="go"
                   onSubmitEditing={() => canSubmit && handleLogin()}
                 />
 
                 {error !== '' && (
-                  <AppText variant='small' style={styles.error}>
+                  <AppText variant="small" style={styles.error}>
                     {error}
                   </AppText>
                 )}
 
                 <Button
-                  label='Se connecter'
-                  variant='principal'
+                  label="Se connecter"
+                  variant="principal"
                   onPress={handleLogin}
                   loading={loading}
                   disabled={!canSubmit}
@@ -147,15 +147,15 @@ export default function LoginScreen() {
 
                 {/* Connexion Google : pas encore branchée côté backend */}
                 <View style={styles.signupRow}>
-                  <AppText variant='small' style={styles.secondary}>
+                  <AppText variant="small" style={styles.secondary}>
                     Vous n'avez pas de compte ?
                   </AppText>
                   <Pressable
-                    accessibilityRole='link'
+                    accessibilityRole="link"
                     hitSlop={8}
                     onPress={() => navigation.navigate('SignUp')}
                   >
-                    <AppText variant='small' style={styles.link}>
+                    <AppText variant="small" style={styles.link}>
                       Créer mon compte
                     </AppText>
                   </Pressable>

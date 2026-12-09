@@ -1,9 +1,9 @@
-import { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import { AppText, Avatar } from "./ui";
+import { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { AppText, Avatar } from './ui';
 
 // Les avatars sans photo alternent rose / prune / verre, comme dans la maquette
-const PALETTE = ["rose", "prune", "verre"] as const;
+const PALETTE = ['rose', 'prune', 'verre'] as const;
 
 // Hauteur d'une ligne : avatar 40 px + 2 × 8 px de marge (sert à limiter la hauteur des listes)
 export const USER_ROW_HEIGHT = 56;
@@ -25,11 +25,7 @@ export default function UserRow({
   const name = `${firstname} ${lastname}`; // toujours dans cet ordre : prénom puis nom
   return (
     <View style={styles.row}>
-      <Avatar
-        name={name}
-        uri={avatarUrl}
-        color={PALETTE[index % PALETTE.length]}
-      />
+      <Avatar name={name} uri={avatarUrl} color={PALETTE[index % PALETTE.length]} />
       <AppText variant="cardTitle" style={styles.name} numberOfLines={1}>
         {name}
       </AppText>
@@ -41,8 +37,8 @@ export default function UserRow({
 const styles = StyleSheet.create({
   row: {
     height: USER_ROW_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     paddingHorizontal: 14,
   },

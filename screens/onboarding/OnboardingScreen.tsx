@@ -1,14 +1,20 @@
-import { useRef, useState } from "react";
-import { FlatList, NativeScrollEvent, NativeSyntheticEvent, useWindowDimensions, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { useDispatch } from "react-redux";
-import { finishOnboarding } from "../../reducers/app";
-import { AppText, Button, Logo } from "../../components/ui";
-import { colors } from "../../styles/theme";
-import OnBoarding1 from "./OnBoarding1";
-import OnBoarding2 from "./OnBoarding2";
-import OnBoarding3 from "./OnBoarding3";
+import { useRef, useState } from 'react';
+import {
+  FlatList,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { useDispatch } from 'react-redux';
+import { finishOnboarding } from '../../reducers/app';
+import { AppText, Button, Logo } from '../../components/ui';
+import { colors } from '../../styles/theme';
+import OnBoarding1 from './OnBoarding1';
+import OnBoarding2 from './OnBoarding2';
+import OnBoarding3 from './OnBoarding3';
 
 // Les 3 pages, dans l'ordre
 const SLIDES = [OnBoarding1, OnBoarding2, OnBoarding3];
@@ -26,7 +32,7 @@ export default function OnboardingScreen() {
   // Passer / Commencer : l'onboarding est marqué comme vu (sauvegardé par redux-persist), puis Explore
   const finish = () => {
     dispatch(finishOnboarding());
-    navigation.reset({ index: 0, routes: [{ name: "Explore" }] });
+    navigation.reset({ index: 0, routes: [{ name: 'Explore' }] });
   };
 
   // Bouton : page suivante, ou fin sur la dernière page
@@ -44,7 +50,17 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.page }}>
       {/* En-tête : logo + Passer (absent sur la dernière page) */}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16, minHeight: 56 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingHorizontal: 20,
+          paddingTop: 8,
+          paddingBottom: 16,
+          minHeight: 56,
+        }}
+      >
         <Logo size={20} />
         {!isLast && (
           <AppText variant="button" onPress={finish} accessibilityRole="button">
@@ -70,12 +86,20 @@ export default function OnboardingScreen() {
 
       {/* Points de progression + bouton */}
       <View style={{ paddingHorizontal: 20, paddingBottom: 16, gap: 18 }}>
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
           {SLIDES.map((_, i) => (
-            <View key={i} style={{ width: i === index ? 26 : 8, height: 8, borderRadius: 4, backgroundColor: i === index ? colors.rose : colors.divider }} />
+            <View
+              key={i}
+              style={{
+                width: i === index ? 26 : 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: i === index ? colors.rose : colors.divider,
+              }}
+            />
           ))}
         </View>
-        <Button label={isLast ? "Commencer" : "Continuer"} onPress={next} />
+        <Button label={isLast ? 'Commencer' : 'Continuer'} onPress={next} />
       </View>
     </SafeAreaView>
   );

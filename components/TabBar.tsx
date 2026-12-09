@@ -7,7 +7,13 @@ import { IconName } from './ui/Icon';
 import { TabParams } from '../types/navigation';
 import { colors, radius } from '../styles/theme';
 
-const ICONS: Record<string, IconName> = { Home: 'home', ExploreTab: 'compass', Create: 'create', Notifications: 'bell', Profile: 'user' };
+const ICONS: Record<string, IconName> = {
+  Home: 'home',
+  ExploreTab: 'compass',
+  Create: 'create',
+  Notifications: 'bell',
+  Profile: 'user',
+};
 
 // Les 5 onglets, dans l'ordre (mêmes titres que TabNavigator dans App.tsx)
 const TABS: { name: keyof TabParams; title: string }[] = [
@@ -38,7 +44,9 @@ function TabBarView({ items }: { items: Item[] }) {
               style={styles.item}
             >
               <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
-              <AppText variant="micro" style={{ color }}>{item.label}</AppText>
+              <AppText variant="micro" style={{ color }}>
+                {item.label}
+              </AppText>
             </Pressable>
           );
         })}
@@ -82,6 +90,12 @@ export function StaticTabBar() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12 },
-  bar: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8 },
+  bar: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 8,
+  },
   item: { alignItems: 'center', gap: 3, minWidth: 56, paddingVertical: 6 },
 });

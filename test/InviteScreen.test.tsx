@@ -69,14 +69,21 @@ const sendButton = () => button(/Envoyer les invitations/);
 
 // Récupère l'appel à POST /events/evt1/invite
 const inviteCall = () =>
-  (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith('/events/evt1/invite'));
+  (globalThis.fetch as jest.Mock).mock.calls.find(([url]) =>
+    String(url).endsWith('/events/evt1/invite'),
+  );
 
 // Récupère l'appel à GET /users/search (le 1er appel est maintenant GET /participants)
 const searchCall = () =>
   (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).includes('/users/search'));
 
 beforeEach(() => {
-  mockParams = { eventId: 'evt1', title: 'Rooftop d’hiver', visibility: 'private', inviteToken: 'tok123' };
+  mockParams = {
+    eventId: 'evt1',
+    title: 'Rooftop d’hiver',
+    visibility: 'private',
+    inviteToken: 'tok123',
+  };
 });
 
 afterEach(() => {
@@ -106,7 +113,9 @@ test('Copier → copie le lien complet', async () => {
 
 test('Partager → ouvre le partage du téléphone avec le lien', async () => {
   mockBackend();
-  const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  const shareSpy = jest
+    .spyOn(Share, 'share')
+    .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
   await renderScreen();
 
   await fireEvent.press(button(/Partager le lien/));
@@ -171,7 +180,11 @@ test('affiche le prénom puis le nom', async () => {
 });
 
 test('10 résultats au maximum', async () => {
-  const many = Array.from({ length: 12 }, (_, i) => ({ _id: `u${i}`, firstname: 'Bob', lastname: `Martin${i}` }));
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    _id: `u${i}`,
+    firstname: 'Bob',
+    lastname: `Martin${i}`,
+  }));
   mockBackend(undefined, [BOB, ...many]);
   await renderScreen();
 
@@ -258,13 +271,18 @@ test('à l’ouverture : les personnes déjà invitées en base sont en « Invit
   await renderScreen();
   await search('ma');
 
-  expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toMatch(/\/events\/evt1\/participants$/);
+  expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toMatch(
+    /\/events\/evt1\/participants$/,
+  );
   expect(button(/Invité/)).toBeDisabled();
   expect(buttons(/Ajouter/)).toHaveLength(1); // seule Béa reste à ajouter
 });
 
 test("le backend refuse (guest) → message d'erreur, la liste est gardée", async () => {
-  mockBackend({ result: false, error: "Seuls l'organisateur, les admins et les éditeurs peuvent inviter." });
+  mockBackend({
+    result: false,
+    error: "Seuls l'organisateur, les admins et les éditeurs peuvent inviter.",
+  });
   await renderScreen();
   await search('ma');
 

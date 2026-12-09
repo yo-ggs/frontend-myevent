@@ -3,7 +3,16 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 
-import { AppText, Badge, Button, DateBadge, Glass, LogoMark, Prune, Screen } from '../components/ui';
+import {
+  AppText,
+  Badge,
+  Button,
+  DateBadge,
+  Glass,
+  LogoMark,
+  Prune,
+  Screen,
+} from '../components/ui';
 import type { UserState } from '../reducers/user';
 import { colors, radius, space } from '../styles/theme';
 
@@ -20,10 +29,16 @@ type MyEvent = {
 };
 
 const todayFormat = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'long', day: 'numeric', month: 'long',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
 });
 const eventFormat = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
 });
 
 function eventTime(event: MyEvent) {
@@ -45,43 +60,49 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useFocusEffect(useCallback(() => {
-    const controller = new AbortController();
-    setNow(Date.now());
-    const clock = setInterval(() => setNow(Date.now()), 1000);
-    setLoading(true);
-    setError('');
-    setEvents([]);
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      setNow(Date.now());
+      const clock = setInterval(() => setNow(Date.now()), 1000);
+      setLoading(true);
+      setError('');
+      setEvents([]);
 
-    async function loadEvents() {
-      try {
-        if (!BACKEND_URL) throw new Error('Adresse du backend manquante.');
-        if (!token) throw new Error('Connecte-toi pour voir tes événements.');
+      async function loadEvents() {
+        try {
+          if (!BACKEND_URL) throw new Error('Adresse du backend manquante.');
+          if (!token) throw new Error('Connecte-toi pour voir tes événements.');
 
-        const response = await fetch(`${BACKEND_URL}/events/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !data?.result || !Array.isArray(data.events)) {
-          throw new Error(data?.error ?? `Impossible de charger tes événements (HTTP ${response.status}).`);
+          const response = await fetch(`${BACKEND_URL}/events/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: controller.signal,
+          });
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !data?.result || !Array.isArray(data.events)) {
+            throw new Error(
+              data?.error ?? `Impossible de charger tes événements (HTTP ${response.status}).`,
+            );
+          }
+          if (!controller.signal.aborted) setEvents(data.events);
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            setError(
+              error instanceof Error ? error.message : 'Impossible de charger tes événements.',
+            );
+          }
+        } finally {
+          if (!controller.signal.aborted) setLoading(false);
         }
-        if (!controller.signal.aborted) setEvents(data.events);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setError(error instanceof Error ? error.message : 'Impossible de charger tes événements.');
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
       }
-    }
 
-    void loadEvents();
-    return () => {
-      controller.abort();
-      clearInterval(clock);
-    };
-  }, [token]));
+      void loadEvents();
+      return () => {
+        controller.abort();
+        clearInterval(clock);
+      };
+    }, [token]),
+  );
 
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
   const nextEvent = events.find((event) => eventTime(event) > now);
@@ -105,7 +126,9 @@ export default function HomeScreen() {
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
         <View style={styles.greeting}>
-          <AppText variant="small" style={styles.muted}>{today.charAt(0).toUpperCase() + today.slice(1)}</AppText>
+          <AppText variant="small" style={styles.muted}>
+            {today.charAt(0).toUpperCase() + today.slice(1)}
+          </AppText>
           <AppText variant="titleXL">{firstname ? `Salut ${firstname}` : 'Salut !'}</AppText>
         </View>
         <LogoMark size={34} />
@@ -137,20 +160,38 @@ export default function HomeScreen() {
             />
             <View style={styles.hero}>
               <View style={styles.sectionHeading}>
-                <AppText variant="label" style={styles.onPruneSecondary}>Prochain event</AppText>
-                <Badge label={millisecondsLeft < DAY ? 'Moins de 24 h' : `J−${Math.ceil(millisecondsLeft / DAY)}`} variant="rose" />
+                <AppText variant="label" style={styles.onPruneSecondary}>
+                  Prochain event
+                </AppText>
+                <Badge
+                  label={
+                    millisecondsLeft < DAY
+                      ? 'Moins de 24 h'
+                      : `J−${Math.ceil(millisecondsLeft / DAY)}`
+                  }
+                  variant="rose"
+                />
               </View>
-              <AppText variant="titleL" style={styles.onPrune}>{nextEvent.title}</AppText>
+              <AppText variant="titleL" style={styles.onPrune}>
+                {nextEvent.title}
+              </AppText>
               <AppText variant="small" style={styles.onPruneSecondary}>
                 {eventFormat.format(eventTime(nextEvent))} · {eventPlace(nextEvent)}
               </AppText>
               <View style={styles.countdown}>
                 {countdown.map(({ label, value }) => (
                   <View key={label} style={styles.countdownCell}>
-                    <AppText variant="titleM" style={styles.digits} adjustsFontSizeToFit numberOfLines={1}>
+                    <AppText
+                      variant="titleM"
+                      style={styles.digits}
+                      adjustsFontSizeToFit
+                      numberOfLines={1}
+                    >
                       {String(value).padStart(2, '0')}
                     </AppText>
-                    <AppText variant="micro" style={styles.onPruneSecondary}>{label}</AppText>
+                    <AppText variant="micro" style={styles.onPruneSecondary}>
+                      {label}
+                    </AppText>
                   </View>
                 ))}
               </View>
@@ -162,20 +203,37 @@ export default function HomeScreen() {
       <View style={styles.sectionHeading}>
         <AppText variant="label">Je participe</AppText>
         {otherEvents.length > 2 && (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAll }} hitSlop={8} onPress={() => setShowAll((value) => !value)}>
-            <AppText variant="small" style={styles.more}>{showAll ? 'Voir moins' : 'Tout voir'}</AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showAll }}
+            hitSlop={8}
+            onPress={() => setShowAll((value) => !value)}
+          >
+            <AppText variant="small" style={styles.more}>
+              {showAll ? 'Voir moins' : 'Tout voir'}
+            </AppText>
           </Pressable>
         )}
       </View>
 
       {!loading && !error && otherEvents.length === 0 && (
-        <AppText style={styles.muted}>{nextEvent ? 'Aucun autre événement pour le moment.' : 'Tu ne participes à aucun événement pour le moment.'}</AppText>
+        <AppText style={styles.muted}>
+          {nextEvent
+            ? 'Aucun autre événement pour le moment.'
+            : 'Tu ne participes à aucun événement pour le moment.'}
+        </AppText>
       )}
 
       {(showAll ? otherEvents : otherEvents.slice(0, 2)).map((event, index) => {
-        const organiser = [event.organiser?.firstname, event.organiser?.lastname].filter(Boolean).join(' ');
+        const organiser = [event.organiser?.firstname, event.organiser?.lastname]
+          .filter(Boolean)
+          .join(' ');
         return (
-          <Pressable key={event._id} accessibilityRole="button" onPress={() => openEvent(event._id)}>
+          <Pressable
+            key={event._id}
+            accessibilityRole="button"
+            onPress={() => openEvent(event._id)}
+          >
             <Glass rounded={radius.l} style={styles.eventRow}>
               {event.date && Number.isFinite(eventTime(event)) && (
                 <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
@@ -183,7 +241,8 @@ export default function HomeScreen() {
               <View style={styles.eventText}>
                 <AppText variant="cardTitle">{event.title}</AppText>
                 <AppText variant="small" style={styles.muted}>
-                  {eventPlace(event)}{organiser ? ` · par ${organiser}` : ''}
+                  {eventPlace(event)}
+                  {organiser ? ` · par ${organiser}` : ''}
                 </AppText>
               </View>
             </Glass>
@@ -195,16 +254,34 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m, paddingVertical: space.s },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.m,
+    paddingVertical: space.s,
+  },
   greeting: { flex: 1, gap: space.xs },
   muted: { color: colors.textSecondary },
-  sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s },
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
+  },
   heroImage: { position: 'absolute', width: '100%', height: '100%', opacity: 0.26 },
   hero: { padding: space.l, gap: space.s },
   onPrune: { color: colors.onPrune },
   onPruneSecondary: { color: colors.onPruneSecondary },
   countdown: { flexDirection: 'row', gap: space.xs, marginTop: space.xs },
-  countdownCell: { flex: 1, minWidth: 0, borderRadius: radius.s, paddingVertical: space.s, alignItems: 'center', backgroundColor: colors.pruneCell },
+  countdownCell: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: radius.s,
+    paddingVertical: space.s,
+    alignItems: 'center',
+    backgroundColor: colors.pruneCell,
+  },
   digits: { color: colors.rose, paddingHorizontal: space.xs },
   more: { color: '#A81858' },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },

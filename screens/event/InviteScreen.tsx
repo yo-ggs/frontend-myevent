@@ -1,26 +1,18 @@
-import { useEffect, useState } from "react";
-import { ScrollView, Share, StyleSheet, View } from "react-native";
-import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
-import { useSelector } from "react-redux";
-import * as Clipboard from "expo-clipboard";
+import { useEffect, useState } from 'react';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
+import * as Clipboard from 'expo-clipboard';
 
-import {
-  AppText,
-  Button,
-  Field,
-  Glass,
-  Header,
-  Screen,
-  SearchBar,
-} from "../../components/ui";
-import UserRow, { USER_ROW_HEIGHT } from "../../components/UserRow";
-import { UserState } from "../../reducers/user";
-import { RootStackParams } from "../../types/navigation";
-import { colors, radius } from "../../styles/theme";
+import { AppText, Button, Field, Glass, Header, Screen, SearchBar } from '../../components/ui';
+import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
+import { UserState } from '../../reducers/user';
+import { RootStackParams } from '../../types/navigation';
+import { colors, radius } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 // Adresse de base des liens d'invitation (à confirmer quand le backend gérera les liens)
-const INVITE_BASE_URL = "https://myevent.app/i/";
+const INVITE_BASE_URL = 'https://myevent.app/i/';
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
 const MAX_RESULTS = 10;
 const VISIBLE_RESULTS = 5;
@@ -38,25 +30,23 @@ type FoundUser = {
 export default function InviteScreen() {
   const navigation = useNavigation();
   const { eventId, title, visibility, inviteToken } =
-    useRoute<RouteProp<RootStackParams, "Invite">>().params;
-  const token = useSelector(
-    (state: { user: UserState }) => state.user.value.token,
-  );
+    useRoute<RouteProp<RootStackParams, 'Invite'>>().params;
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [results, setResults] = useState<FoundUser[]>([]); // résultats de la recherche en cours
   const [toInvite, setToInvite] = useState<FoundUser[]>([]); // « Liste d'invitation à envoyer »
   const [sentIds, setSentIds] = useState<string[]>([]); // déjà invités (envoyés pendant cette visite)
   const [copied, setCopied] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const inviteLink = inviteToken ? `${INVITE_BASE_URL}${inviteToken}` : null;
   const subtitle = title
-    ? [title, visibility && (visibility === "private" ? "privé" : "public")]
+    ? [title, visibility && (visibility === 'private' ? 'privé' : 'public')]
         .filter(Boolean)
-        .join(" · ")
+        .join(' · ')
     : undefined;
 
   // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend
@@ -70,22 +60,19 @@ export default function InviteScreen() {
     let cancelled = false; // ignore la réponse si l'utilisateur a retapé entre-temps
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(
-          `${BACKEND_URL}/users/search?q=${encodeURIComponent(q)}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
+        const response = await fetch(`${BACKEND_URL}/users/search?q=${encodeURIComponent(q)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         const data = await response.json();
         if (cancelled) return;
         if (data.result) {
           setResults(data.users.slice(0, MAX_RESULTS)); // le backend en renvoie déjà 10 max : sécurité
-          setError("");
+          setError('');
         } else {
-          setError(data.error ?? "Recherche impossible.");
+          setError(data.error ?? 'Recherche impossible.');
         }
       } catch {
-        if (!cancelled) setError("Recherche impossible. Vérifie ta connexion.");
+        if (!cancelled) setError('Recherche impossible. Vérifie ta connexion.');
       }
     }, 300);
 
@@ -100,15 +87,12 @@ export default function InviteScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const response = await fetch(
-          `${BACKEND_URL}/events/${eventId}/participants`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const response = await fetch(`${BACKEND_URL}/events/${eventId}/participants`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         const data = await response.json();
         if (cancelled || !data.result) return;
-        const ids: string[] = data.participants.map(
-          (p: { user: { _id: string } }) => p.user._id,
-        );
+        const ids: string[] = data.participants.map((p: { user: { _id: string } }) => p.user._id);
         // on fusionne : ne pas effacer ceux envoyés pendant que la liste chargeait
         setSentIds((prev) => [...new Set([...prev, ...ids])]);
       } catch {
@@ -134,20 +118,18 @@ export default function InviteScreen() {
     if (!inviteLink) return;
     try {
       await Share.share({
-        message: `Rejoins « ${title ?? "mon event"} » sur myEvent : ${inviteLink}`,
+        message: `Rejoins « ${title ?? 'mon event'} » sur myEvent : ${inviteLink}`,
       });
     } catch {
-      setError("Partage impossible.");
+      setError('Partage impossible.');
     }
   };
 
   // ---------- Liste d'invitation ----------
 
   const add = (user: FoundUser) => {
-    setMessage("");
-    setToInvite((list) =>
-      list.some((u) => u._id === user._id) ? list : [...list, user],
-    );
+    setMessage('');
+    setToInvite((list) => (list.some((u) => u._id === user._id) ? list : [...list, user]));
   };
 
   const remove = (id: string) => {
@@ -155,42 +137,33 @@ export default function InviteScreen() {
   };
 
   const sendInvitations = async () => {
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     setLoading(true);
     try {
       const response = await fetch(`${BACKEND_URL}/events/${eventId}/invite`, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ userIds: toInvite.map((u) => u._id) }),
       });
       const data = await response.json();
-      if (!data.result)
-        return setError(data.error ?? "Invitations impossibles.");
+      if (!data.result) return setError(data.error ?? 'Invitations impossibles.');
 
-      setSentIds((ids) => [
-        ...ids,
-        ...data.invited,
-        ...data.alreadyParticipants,
-      ]);
+      setSentIds((ids) => [...ids, ...data.invited, ...data.alreadyParticipants]);
       setToInvite([]);
 
       const count = data.invited.length;
       let text =
-        count > 1
-          ? `${count} invitations envoyées.`
-          : count === 1
-            ? "1 invitation envoyée."
-            : "";
+        count > 1 ? `${count} invitations envoyées.` : count === 1 ? '1 invitation envoyée.' : '';
       if (data.alreadyParticipants.length > 0) {
-        text += `${text ? " " : ""}${data.alreadyParticipants.length} déjà invité(s).`;
+        text += `${text ? ' ' : ''}${data.alreadyParticipants.length} déjà invité(s).`;
       }
       setMessage(text);
     } catch {
-      setError("Invitations impossibles. Vérifie ta connexion.");
+      setError('Invitations impossibles. Vérifie ta connexion.');
     } finally {
       setLoading(false);
     }
@@ -200,15 +173,7 @@ export default function InviteScreen() {
   const resultAction = (user: FoundUser) => {
     if (sentIds.includes(user._id)) {
       // opacity: 1 → garde le rose plein de la maquette malgré disabled
-      return (
-        <Button
-          size="S"
-          icon="check"
-          label="Invité"
-          disabled
-          style={{ opacity: 1 }}
-        />
-      );
+      return <Button size="S" icon="check" label="Invité" disabled style={{ opacity: 1 }} />;
     }
     if (toInvite.some((u) => u._id === user._id)) {
       return (
@@ -222,13 +187,7 @@ export default function InviteScreen() {
       );
     }
     return (
-      <Button
-        size="S"
-        variant="plein"
-        icon="plus"
-        label="Ajouter"
-        onPress={() => add(user)}
-      />
+      <Button size="S" variant="plein" icon="plus" label="Ajouter" onPress={() => add(user)} />
     );
   };
 
@@ -238,12 +197,7 @@ export default function InviteScreen() {
         title="Inviter"
         subtitle={subtitle}
         right={
-          <Button
-            size="S"
-            variant="verre"
-            label="Terminé"
-            onPress={() => navigation.goBack()}
-          />
+          <Button size="S" variant="verre" label="Terminé" onPress={() => navigation.goBack()} />
         }
       />
 
@@ -252,16 +206,12 @@ export default function InviteScreen() {
       <View style={styles.linkRow}>
         <Field
           icon="link"
-          value={
-            inviteLink
-              ? inviteLink.replace(/^https?:\/\//, "")
-              : "Lien bientôt disponible"
-          }
+          value={inviteLink ? inviteLink.replace(/^https?:\/\//, '') : 'Lien bientôt disponible'}
           editable={false}
           containerStyle={{ flex: 1 }}
         />
         <Button
-          label={copied ? "Copié" : "Copier"}
+          label={copied ? 'Copié' : 'Copier'}
           onPress={copyLink}
           disabled={!inviteLink}
           style={styles.copy}
@@ -277,11 +227,7 @@ export default function InviteScreen() {
       {/* Recherche */}
       <AppText variant="label">Ajouter à la liste d’invitation</AppText>
       <Glass rounded={radius.l}>
-        <SearchBar
-          placeholder="Chercher un nom…"
-          value={query}
-          onChangeText={setQuery}
-        />
+        <SearchBar placeholder="Chercher un nom…" value={query} onChangeText={setQuery} />
         {/* 5 lignes visibles, les suivantes en faisant défiler */}
         <ScrollView
           style={{
@@ -291,7 +237,7 @@ export default function InviteScreen() {
           nestedScrollEnabled // Android : sinon la liste ne défile pas dans l'écran qui défile déjà
           keyboardShouldPersistTaps="handled" // « Ajouter » marche du premier coup, même clavier ouvert
         >
-          {query.trim() !== "" && results.length === 0 && error === "" && (
+          {query.trim() !== '' && results.length === 0 && error === '' && (
             <AppText variant="small" style={styles.hint}>
               Aucun résultat.
             </AppText>
@@ -336,12 +282,12 @@ export default function InviteScreen() {
         </>
       )}
 
-      {message !== "" && (
+      {message !== '' && (
         <AppText variant="small" style={styles.hint}>
           {message}
         </AppText>
       )}
-      {error !== "" && (
+      {error !== '' && (
         <AppText variant="small" style={styles.error}>
           {error}
         </AppText>
@@ -359,13 +305,13 @@ export default function InviteScreen() {
 }
 
 const styles = StyleSheet.create({
-  linkRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   copy: { minWidth: 100 },
   list: { paddingVertical: LIST_PADDING },
   hint: {
     color: colors.textSecondary,
-    textAlign: "center",
+    textAlign: 'center',
     paddingVertical: 8,
   },
-  error: { color: colors.rose, textAlign: "center" },
+  error: { color: colors.rose, textAlign: 'center' },
 });
