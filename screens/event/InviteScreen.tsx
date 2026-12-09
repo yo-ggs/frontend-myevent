@@ -95,6 +95,31 @@ export default function InviteScreen() {
     };
   }, [query, token]);
 
+  // À l'ouverture : les personnes déjà invitées (en base) s'affichent en « Invité »
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(
+          `${BACKEND_URL}/events/${eventId}/participants`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const data = await response.json();
+        if (cancelled || !data.result) return;
+        const ids: string[] = data.participants.map(
+          (p: { user: { _id: string } }) => p.user._id,
+        );
+        // on fusionne : ne pas effacer ceux envoyés pendant que la liste chargeait
+        setSentIds((prev) => [...new Set([...prev, ...ids])]);
+      } catch {
+        // sans la liste, l'écran marche quand même : « Invité » apparaîtra après l'envoi
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, token]);
+
   // ---------- Lien d'invitation ----------
 
   const copyLink = async () => {
