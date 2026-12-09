@@ -38,6 +38,26 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Décision** : le store Redux est sauvegardé dans le téléphone avec `redux-persist`, dans `AsyncStorage` (le stockage clé-valeur de React Native, inclus dans Expo Go).
 - **Conséquence** : le token et les infos de l'utilisateur survivent au redémarrage. Le `serializableCheck` de Redux Toolkit est désactivé, car redux-persist dispatche des actions qu'il refuserait.
 
+## Partager le lien d'invitation avec le partage du téléphone
+
+- **Contexte** : l'écran « Inviter » (04c) prévoyait des boutons WhatsApp, Messenger et Instagram.
+- **Décision** : abandonnés le 09/12. Un seul bouton « Partager le lien d'invitation », qui ouvre la fenêtre de partage d'iOS ou d'Android avec `Share.share()` de React Native.
+- **Pourquoi** : chaque application demande sa propre configuration (SDK, clés, schémas d'URL), alors que la fenêtre de partage du téléphone propose déjà toutes les apps installées, ainsi que « Copier ».
+- **Conséquence** : aucun paquet à installer pour le partage.
+
+## Copier le lien : `expo-clipboard`
+
+- **Contexte** : le bouton « Copier » de l'écran « Inviter » doit mettre le lien dans le presse-papiers. Le `Clipboard` intégré à React Native a été retiré.
+- **Décision** : `expo-clipboard`, installé avec `npx expo install expo-clipboard`.
+- **Pourquoi** : c'est le module officiel d'Expo, il marche dans Expo Go (voir plus haut), sur iOS et Android. `@react-native-clipboard/clipboard` contient du code natif : il ne marche pas dans Expo Go.
+- **Conséquence** : après le `git pull` qui l'ajoute, chacun relance `yarn install`. Sinon, l'import échoue et **toute l'app** ne démarre plus (`App.tsx` importe `InviteScreen`), tout comme les tests `App` et `Navigation`.
+
+## Boutons : texte blanc sur le rose et le prune
+
+- **Contexte** : maquette de l'écran « Inviter », 09/12.
+- **Décision** : dans [Button.tsx](../components/ui/Button.tsx), le bouton `principal` (rose) a un texte blanc, et le bouton `plein` utilise le dégradé prune (au lieu du noir uni), lui aussi avec un texte blanc. Le jeton `onRose` (texte foncé) reste inchangé, car il sert aussi aux chips actives et aux initiales des avatars roses.
+- **Conséquence** : tous les boutons de l'app changent d'apparence (connexion, création d'event, accueil, profil…). Le UI kit Figma doit suivre. `IconButton variant="plein"` garde pour l'instant son fond noir.
+
 ## Pas de secret dans le front
 
 - **Contexte** : tout le code de l'app (et ce qu'il contient) est téléchargé sur le téléphone de l'utilisateur.
