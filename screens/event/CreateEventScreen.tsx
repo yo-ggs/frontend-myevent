@@ -1,13 +1,5 @@
-import { useState } from 'react';
-import {
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
@@ -43,14 +35,33 @@ const TYPES = [
 ];
 
 type Format = 'inPerson' | 'virtual';
+// Une adresse proposée pendant la saisie
+type AddressSuggestion = {
+  id: string;
+  label: string;
+  name: string;
+  context: string;
+};
+
+// Recherche d'adresses (service de l'IGN, le même que celui du backend pour les coordonnées).
+// Plus tard : remplacer par la route Google Places du backend, sans toucher au reste de l'écran.
+async function searchAddresses(query: string): Promise<AddressSuggestion[]> {
+  const url = `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(query)}&limit=5&autocomplete=1`;
+  const response = await globalThis.fetch(url);
+  const data = await response.json();
+  return (data.features ?? []).map((feature: any) => ({
+    id: String(feature.properties.id ?? feature.properties.label),
+    label: feature.properties.label,
+    name: feature.properties.name,
+    context: [feature.properties.postcode, feature.properties.city].filter(Boolean).join(' '),
+  }));
+}
 type Visibility = 'public' | 'private';
 
 // Écran 04a « Nouvel event »
 export default function CreateEventScreen() {
   const navigation = useNavigation();
-  const token = useSelector(
-    (state: { user: UserState }) => state.user.value.token,
-  );
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [title, setTitle] = useState('');
@@ -65,6 +76,37 @@ export default function CreateEventScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
+  const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
+
+  // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre)
+  useEffect(() => {
+    const query = place.trim();
+    if (format !== 'inPerson' || addressChosen || query.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false; // ignore une réponse arrivée après une nouvelle frappe
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchAddresses(query);
+        if (!cancelled) setSuggestions(results);
+      } catch {
+        if (!cancelled) setSuggestions([]); // pas de suggestions si le service ne répond pas
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [place, format, addressChosen]);
+
+  // Choix d'une suggestion : remplit le champ et ferme la liste
+  const chooseAddress = (suggestion: AddressSuggestion) => {
+    setPlace(suggestion.label);
+    setAddressChosen(true);
+    setSuggestions([]);
+  };
 
   // Choisir la photo de couverture dans la galerie (sans recadrage forcé)
   const choosePhoto = async () => {
@@ -102,16 +144,13 @@ export default function CreateEventScreen() {
       time.getHours(),
       time.getMinutes(),
     );
-    if (date.getTime() <= Date.now())
-      return setError('La date doit être dans le futur.');
+    if (date.getTime() <= Date.now()) return setError('La date doit être dans le futur.');
     if (!type) return setError('Choisis un type d’event.');
-    if (type === 'autre' && !customType.trim())
-      return setError('Précise le type d’event.');
+    if (type === 'autre' && !customType.trim()) return setError('Précise le type d’event.');
     if (format === 'virtual' && !/^https?:\/\/\S+$/.test(place.trim())) {
       return setError('Ajoute un lien valide (https://…).');
     }
-    if (format === 'inPerson' && !place.trim())
-      return setError('Ajoute l’adresse du lieu.');
+    if (format === 'inPerson' && !place.trim()) return setError('Ajoute l’adresse du lieu.');
 
     if (!BACKEND_URL?.trim()) return setError('Adresse du backend manquante.');
     if (!token) return setError('Connecte-toi pour créer un événement.');
@@ -127,10 +166,7 @@ export default function CreateEventScreen() {
       formData.append('format', format);
       formData.append('visibility', visibility);
       formData.append('showGuestList', String(showGuestList));
-      formData.append(
-        format === 'inPerson' ? 'address' : 'onlineUrl',
-        place.trim(),
-      );
+      formData.append(format === 'inPerson' ? 'address' : 'onlineUrl', place.trim());
 
       if (photo) {
         formData.append('coverImage', new File(photo.uri));
@@ -144,9 +180,7 @@ export default function CreateEventScreen() {
 
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.result) {
-        return setError(
-          data?.error ?? `Création impossible (HTTP ${response.status}).`,
-        );
+        return setError(data?.error ?? `Création impossible (HTTP ${response.status}).`);
       }
 
       // 5. Redirection vers la page de l'event créé
@@ -171,11 +205,7 @@ export default function CreateEventScreen() {
         style={[styles.cover, photo && styles.coverWithPhoto]}
       >
         {photo ? (
-          <Image
-            source={{ uri: photo.uri }}
-            style={styles.coverImage}
-            resizeMode='cover'
-          />
+          <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
         ) : (
           <View style={styles.row}>
             <Icon name='image' size={18} color={colors.textSecondary} />
@@ -196,11 +226,7 @@ export default function CreateEventScreen() {
 
       {/* Date + heure */}
       <View style={styles.row}>
-        <Pressable
-          style={styles.half}
-          onPress={() => setPicker('date')}
-          accessibilityRole='button'
-        >
+        <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole='button'>
           <Glass rounded={radius.l} style={styles.pickerField}>
             <Icon name='calendar' size={18} color={colors.textSecondary} />
             <AppText style={{ color: day ? colors.text : colors.textMuted }}>
@@ -208,11 +234,7 @@ export default function CreateEventScreen() {
             </AppText>
           </Glass>
         </Pressable>
-        <Pressable
-          style={styles.half}
-          onPress={() => setPicker('time')}
-          accessibilityRole='button'
-        >
+        <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
           <Glass rounded={radius.l} style={styles.pickerField}>
             <Icon name='clock' size={18} color={colors.textSecondary} />
             <AppText style={{ color: time ? colors.text : colors.textMuted }}>
@@ -232,13 +254,7 @@ export default function CreateEventScreen() {
           mode={picker ?? 'date'}
           date={pickerValue}
           minimumDate={picker === 'date' ? new Date() : undefined}
-          display={
-            Platform.OS === 'ios'
-              ? picker === 'date'
-                ? 'inline'
-                : 'spinner'
-              : 'default'
-          }
+          display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
           locale='fr-FR'
           is24Hour
           themeVariant='light'
@@ -262,11 +278,7 @@ export default function CreateEventScreen() {
           {TYPES.map((t) => (
             <Chip
               key={t.value}
-              label={
-                t.value === 'autre' && customType.trim()
-                  ? customType.trim()
-                  : t.label
-              }
+              label={t.value === 'autre' && customType.trim() ? customType.trim() : t.label}
               active={type === t.value}
               onPress={() => setType(t.value)}
             />
@@ -302,16 +314,36 @@ export default function CreateEventScreen() {
       />
       <Field
         icon={format === 'inPerson' ? 'pin' : 'link'}
-        placeholder={
-          format === 'inPerson'
-            ? 'Adresse du lieu'
-            : 'Lien de l’event (https://…)'
-        }
+        placeholder={format === 'inPerson' ? 'Adresse du lieu' : 'Lien de l’event (https://…)'}
         value={place}
-        onChangeText={setPlace}
+        onChangeText={(text) => {
+          setPlace(text);
+          setAddressChosen(false); // on retape : on propose à nouveau
+        }}
         autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
         keyboardType={format === 'virtual' ? 'url' : 'default'}
       />
+
+      {suggestions.length > 0 && (
+        <Glass rounded={radius.l} style={styles.suggestions}>
+          {suggestions.map((s, index) => (
+            <Pressable
+              key={s.id}
+              onPress={() => chooseAddress(s)}
+              accessibilityRole='button'
+              style={[styles.suggestion, index > 0 && styles.suggestionBorder]}
+            >
+              <Icon name='pin' size={14} color={colors.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <AppText variant='small' style={styles.suggestionName}>
+                  {s.name}
+                </AppText>
+                <AppText variant='micro'>{s.context}</AppText>
+              </View>
+            </Pressable>
+          ))}
+        </Glass>
+      )}
 
       {/* Public / Privé */}
       <View style={styles.row}>
@@ -335,20 +367,12 @@ export default function CreateEventScreen() {
           return (
             <Pressable
               key={v.value}
-              style={[
-                styles.half,
-                styles.visibility,
-                active && styles.visibilityActive,
-              ]}
+              style={[styles.half, styles.visibility, active && styles.visibilityActive]}
               onPress={() => setVisibility(v.value)}
               accessibilityRole='button'
               accessibilityState={{ selected: active }}
             >
-              <Icon
-                name={v.icon}
-                size={18}
-                color={active ? colors.rose : colors.text}
-              />
+              <Icon name={v.icon} size={18} color={active ? colors.rose : colors.text} />
               <View>
                 <AppText variant='cardTitle'>{v.label}</AppText>
                 <AppText variant='micro'>{v.hint}</AppText>
@@ -383,11 +407,7 @@ export default function CreateEventScreen() {
         </AppText>
       )}
 
-      <Button
-        label='Créer un événement'
-        onPress={handleCreate}
-        loading={loading}
-      />
+      <Button label='Créer un événement' onPress={handleCreate} loading={loading} />
     </Screen>
   );
 }
@@ -449,4 +469,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     padding: 0,
   },
+  suggestions: { paddingVertical: 4 },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
+  suggestionName: { fontFamily: fonts.bodyMedium },
 });
