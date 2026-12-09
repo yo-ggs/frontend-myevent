@@ -1,41 +1,83 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon, Prune } from './ui';
 import { IconName } from './ui/Icon';
+import { TabParams } from '../types/navigation';
 import { colors, radius } from '../styles/theme';
 
 const ICONS: Record<string, IconName> = { Home: 'home', ExploreTab: 'compass', Create: 'create', Notifications: 'bell', Profile: 'user' };
 
-// Barre du bas flottante en dégradé prune (composant « Barre de navigation » du UI kit).
-export default function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+// Les 5 onglets, dans l'ordre (mêmes titres que TabNavigator dans App.tsx)
+const TABS: { name: keyof TabParams; title: string }[] = [
+  { name: 'Home', title: 'Accueil' },
+  { name: 'ExploreTab', title: 'Explorer' },
+  { name: 'Create', title: 'Créer' },
+  { name: 'Notifications', title: 'Notifs' },
+  { name: 'Profile', title: 'Profil' },
+];
+
+type Item = { key: string; name: string; label: string; focused: boolean; onPress: () => void };
+
+// Dessin de la barre du bas flottante en dégradé prune (composant « Barre de navigation » du UI kit)
+function TabBarView({ items }: { items: Item[] }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       <Prune rounded={radius.xl} style={styles.bar}>
-        {state.routes.map((route, index) => {
-          const focused = state.index === index;
-          const color = focused ? colors.rose : colors.onPruneSecondary;
-          const label = (descriptors[route.key].options.title ?? route.name) as string;
+        {items.map((item) => {
+          const color = item.focused ? colors.rose : colors.onPruneSecondary;
           return (
             <Pressable
-              key={route.key}
+              key={item.key}
               accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              onPress={() => {
-                const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
-              }}
+              accessibilityState={{ selected: item.focused }}
+              accessibilityLabel={item.label}
+              onPress={item.onPress}
               style={styles.item}
             >
-              <Icon name={ICONS[route.name] ?? 'home'} size={22} color={color} />
-              <AppText variant="micro" style={{ color }}>{label}</AppText>
+              <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
+              <AppText variant="micro" style={{ color }}>{item.label}</AppText>
             </Pressable>
           );
         })}
       </Prune>
     </View>
   );
+}
+
+// Barre utilisée par les onglets (TabNavigator dans App.tsx)
+export default function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const items = state.routes.map((route, index) => {
+    const focused = state.index === index;
+    return {
+      key: route.key,
+      name: route.name,
+      label: (descriptors[route.key].options.title ?? route.name) as string,
+      focused,
+      onPress: () => {
+        const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
+      },
+    };
+  });
+  return <TabBarView items={items} />;
+}
+
+// Même barre, pour un écran ouvert PAR-DESSUS les onglets (ex. Mon event, 04b) :
+// un appui ramène à l'onglet choisi. Aucun onglet n'est en rose, puisqu'on n'est dans aucun d'eux.
+// À passer dans le footer de <Screen withTabBar footer={<StaticTabBar />}>.
+export function StaticTabBar() {
+  const navigation = useNavigation();
+  const items = TABS.map((tab) => ({
+    key: tab.name,
+    name: tab.name,
+    label: tab.title,
+    focused: false,
+    onPress: () => navigation.navigate('TabNavigator', { screen: tab.name }),
+  }));
+  return <TabBarView items={items} />;
 }
 
 const styles = StyleSheet.create({

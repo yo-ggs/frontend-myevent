@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { AppText, Glass } from "../ui";
 import { Publication } from "../../types/event";
-import { timeAgo } from "../../data/mockEvent";
+import { timeAgo } from "../../utils/eventFormat";
 import { colors, radius } from "../../styles/theme";
 
 // Publication de type "poll" (sondage) : question + options avec une barre proportionnelle aux votes

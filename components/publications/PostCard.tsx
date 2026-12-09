@@ -1,14 +1,15 @@
 import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { AppText, Avatar, Glass, Icon } from "../ui";
 import { Publication } from "../../types/event";
-import { timeAgo } from "../../data/mockEvent";
+import { timeAgo } from "../../utils/eventFormat";
 import { colors, radius } from "../../styles/theme";
 
 // Publication de type "post" : texte, photos, lien, likes et commentaires (affichés seulement pour l'instant).
 // canPin : organiser / admin / editor → la punaise est visible et permet d'épingler / désépingler le post.
-type Props = { publication: Publication; canPin?: boolean; onTogglePin?: () => void };
+// canDelete : l'auteur du post ou l'organisateur de l'event → la poubelle est visible.
+type Props = { publication: Publication; canPin?: boolean; onTogglePin?: () => void; canDelete?: boolean; onDelete?: () => void };
 
-export default function PostCard({ publication, canPin, onTogglePin }: Props) {
+export default function PostCard({ publication, canPin, onTogglePin, canDelete, onDelete }: Props) {
   const post = publication.post;
   if (!post) return null;
   const author = `${publication.author.firstname} ${publication.author.lastname}`;
@@ -23,7 +24,7 @@ export default function PostCard({ publication, canPin, onTogglePin }: Props) {
         </View>
       )}
 
-      {/* Auteur + date + punaise (gestionnaires uniquement) */}
+      {/* Auteur + date + punaise (gestionnaires) + poubelle (auteur ou organisateur) */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Avatar name={author} size={32} />
         <View style={{ flex: 1 }}>
@@ -43,6 +44,20 @@ export default function PostCard({ publication, canPin, onTogglePin }: Props) {
             }}
           >
             <Icon name="pushpin" size={15} color={publication.pinned ? colors.white : colors.textSecondary} />
+          </Pressable>
+        )}
+        {canDelete && (
+          <Pressable
+            onPress={onDelete}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Supprimer le post"
+            style={{
+              width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center",
+              backgroundColor: colors.white, borderWidth: 1, borderColor: colors.glassBorder,
+            }}
+          >
+            <Icon name="trash" size={15} color={colors.textSecondary} />
           </Pressable>
         )}
       </View>
