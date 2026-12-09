@@ -24,7 +24,8 @@ export type RootStackParams = {
   EventDetail: { eventId: string };
   Chat: { eventId: string };
   MyEvent: { eventId: string };
-  Invite: { eventId: string };
+  // title, visibility et inviteToken : facultatifs en attendant la route GET /events/:id
+  Invite: { eventId: string; title?: string; visibility?: 'public' | 'private'; inviteToken?: string };
 };
 
 // Permet à useNavigation() de connaître toutes les routes sans les retaper

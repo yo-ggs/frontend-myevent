@@ -7,18 +7,66 @@ frontend-myevent/
 ├── index.js            Point d'entrée : enregistre App auprès d'Expo (ne pas modifier)
 ├── App.tsx             Racine de l'app : store Redux, persistance, navigation
 ├── app.json            Configuration Expo (nom, icônes, orientation…)
+├── screens/            Un fichier par écran, nommé `<Nom>Screen.tsx`, rangé par thème (auth/, event/, explore/…)
+├── components/         Composants réutilisés par plusieurs écrans (ex. UserRow, TabBar)
+│   └── ui/             UI kit Figma : boutons, champs, cartes, avatars… (voir plus bas)
+├── styles/             Jetons du UI kit (theme.ts : couleurs, rayons, typo) et polices
+├── types/              Types partagés, dont navigation.ts (écrans et paramètres)
 ├── reducers/           Un fichier par slice Redux (voir plus bas)
-│   └── user.ts
+├── test/               Tests Jest + Testing Library
 ├── assets/             Icônes et images de l'app
 └── docs/               Cette documentation
 ```
 
-Dossiers à créer au fil des fonctionnalités :
+## UI kit (`components/ui`)
 
-| Dossier | Contenu |
-|---|---|
-| `screens/` | Un fichier par écran, nommé `<Nom>Screen.tsx` (ex. `SignInScreen.tsx`) |
-| `components/` | Composants réutilisés par plusieurs écrans (boutons, inputs, carte event, header) |
+Les composants reprennent le UI kit Figma. On les importe depuis `components/ui` :
+
+```tsx
+import { Button, Glass, SearchBar } from '../../components/ui';
+```
+
+Avant de créer un style à la main dans un écran, vérifier si le composant existe déjà ici. Les couleurs viennent toujours de `styles/theme.ts`, jamais en dur.
+
+### Boutons : `Button`
+
+| Variante | Fond | Texte | Exemple |
+|---|---|---|---|
+| `principal` (par défaut) | Rose | Blanc | « Envoyer les invitations », « Copier », « Invité » |
+| `plein` | Dégradé prune | Blanc | « + Ajouter » |
+| `verre` | Verre dégradé | Foncé | « Terminé » |
+| `verreRose` | Verre dégradé | Rose | « Retirer », « Ajouté » |
+
+Tailles : `M` (50 px, par défaut) ou `S` (36 px, en pilule). Une icône s'ajoute avec `icon="send"` (noms dans [Icon.tsx](../components/ui/Icon.tsx)).
+
+> Dans les tests, le nom d'un bouton avec icône contient aussi le caractère de l'icône : le chercher avec une regex, ex. `getByRole('button', { name: /Retirer/ })`.
+
+### Barre de recherche : `SearchBar`
+
+Une loupe, un champ et un séparateur en bas, sans fond propre : elle se pose en haut d'une carte `Glass`, au-dessus de la liste des résultats.
+
+```tsx
+<Glass>
+  <SearchBar placeholder="Chercher un nom…" value={query} onChangeText={setQuery} />
+  <ScrollView style={{ maxHeight: USER_ROW_HEIGHT * 5 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+    {results.map((user, i) => (
+      <UserRow key={user._id} firstname={user.firstname} lastname={user.lastname} avatarUrl={user.avatar?.url} index={i}>
+        {/* bouton */}
+      </UserRow>
+    ))}
+  </ScrollView>
+</Glass>
+```
+
+### Ligne de personne : `UserRow` (dans `components/`)
+
+Avatar + « Prénom Nom » + une action à droite (passée en `children`).
+
+- On lui passe `firstname` et `lastname` tels qu'ils sont en base : c'est `UserRow` qui les affiche, **toujours dans l'ordre prénom puis nom**.
+- La photo s'affiche si `avatarUrl` existe, sinon les initiales, sur un fond qui alterne rose, prune et verre selon `index`.
+- `USER_ROW_HEIGHT` (56 px) est exporté pour limiter la hauteur d'une liste à un nombre de lignes. Sur l'écran « Inviter », la recherche affiche 10 résultats au maximum, dont 5 visibles : les autres en faisant défiler.
+
+> Une liste qui défile dans un écran qui défile déjà : utiliser un `ScrollView` avec `nestedScrollEnabled` (sinon elle ne défile pas sur Android), pas une `FlatList` (React Native affiche l'avertissement « VirtualizedLists should never be nested inside plain ScrollViews »).
 
 ## Navigation
 
@@ -38,7 +86,9 @@ NavigationContainer
         └── Profil
 ```
 
-Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets.
+Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets : la barre d'onglets n'y est donc pas visible.
+
+Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres **facultatifs**, en attendant une route `GET /events/:id`. Sans `inviteToken`, l'écran affiche « Lien bientôt disponible » et désactive Copier et Partager.
 
 ## Store Redux
 

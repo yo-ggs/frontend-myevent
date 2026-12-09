@@ -1,0 +1,270 @@
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { Share } from 'react-native';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import user from '../reducers/user';
+import InviteScreen from '../screens/event/InviteScreen';
+
+// ---------- Faux modules ----------
+
+// Paramètres de l'écran (modifiables test par test)
+let mockParams: object = {};
+const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => mockNavigation,
+  useRoute: () => ({ params: mockParams }),
+}));
+
+// Faux presse-papiers
+const mockSetString = jest.fn();
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: (text: string) => mockSetString(text),
+}));
+
+const BOB = { _id: 'u-bob', firstname: 'Bob', lastname: 'Martin' };
+const BEA = { _id: 'u-bea', firstname: 'Béa', lastname: 'Morel' };
+
+// Fausses réponses du backend, selon l'URL appelée
+const mockBackend = (
+  inviteBody: object = { result: true, invited: [], alreadyParticipants: [] },
+  users: object[] = [BOB, BEA],
+) =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const body = String(url).includes('/users/search') ? { result: true, users } : inviteBody;
+    return { status: 200, json: async () => body } as Response;
+  });
+
+// ---------- Outils ----------
+
+const renderScreen = async () => {
+  const store = configureStore({
+    reducer: { user },
+    preloadedState: {
+      user: { value: { token: 'token-alice', email: 'alice@test.fr', photos: [], profile: null } },
+    },
+  });
+  await render(
+    <Provider store={store}>
+      <InviteScreen />
+    </Provider>,
+  );
+};
+
+const search = async (text: string) => {
+  await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), text);
+  await screen.findByText('Bob Martin'); // attend la fin de la recherche (300 ms)
+};
+
+// Les boutons avec icône ont l'icône dans leur nom : on les cherche avec une regex
+const button = (name: RegExp) => screen.getByRole('button', { name });
+const buttons = (name: RegExp) => screen.getAllByRole('button', { name });
+const sendButton = () => button(/Envoyer les invitations/);
+
+// Récupère l'appel à POST /events/evt1/invite
+const inviteCall = () =>
+  (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith('/events/evt1/invite'));
+
+beforeEach(() => {
+  mockParams = { eventId: 'evt1', title: 'Rooftop d’hiver', visibility: 'private', inviteToken: 'tok123' };
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
+
+// ---------- En-tête et lien d'invitation ----------
+
+test('affiche le titre de l’event, sa visibilité et le lien d’invitation', async () => {
+  mockBackend();
+  await renderScreen();
+
+  expect(screen.getByText('Rooftop d’hiver · privé')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('myevent.app/i/tok123')).toBeOnTheScreen();
+});
+
+test('Copier → copie le lien complet', async () => {
+  mockBackend();
+  await renderScreen();
+
+  await fireEvent.press(button(/Copier/));
+
+  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
+  expect(await screen.findByText('Copié')).toBeOnTheScreen();
+});
+
+test('Partager → ouvre le partage du téléphone avec le lien', async () => {
+  mockBackend();
+  const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  await renderScreen();
+
+  await fireEvent.press(button(/Partager le lien/));
+
+  expect(shareSpy).toHaveBeenCalledWith({
+    message: 'Rejoins « Rooftop d’hiver » sur myEvent : https://myevent.app/i/tok123',
+  });
+});
+
+test('sans token d’invitation → Copier et Partager désactivés', async () => {
+  mockParams = { eventId: 'evt1' };
+  mockBackend();
+  await renderScreen();
+
+  expect(screen.getByDisplayValue('Lien bientôt disponible')).toBeOnTheScreen();
+  expect(button(/Copier/)).toBeDisabled();
+  expect(button(/Partager le lien/)).toBeDisabled();
+});
+
+// ---------- Recherche ----------
+
+test('recherche : appelle /users/search avec le token et affiche les résultats', async () => {
+  const fetchSpy = mockBackend();
+  await renderScreen();
+
+  await search('ma');
+
+  expect(screen.getByText('Béa Morel')).toBeOnTheScreen();
+  const [url, options] = fetchSpy.mock.calls[0];
+  expect(String(url)).toMatch(/\/users\/search\?q=ma$/);
+  expect(options?.headers).toMatchObject({ Authorization: 'Bearer token-alice' });
+  expect(buttons(/Ajouter/)).toHaveLength(2);
+});
+
+test('dès la 1re lettre → appel au backend', async () => {
+  const fetchSpy = mockBackend();
+  await renderScreen();
+
+  await search('b');
+
+  expect(String(fetchSpy.mock.calls[0][0])).toMatch(/\/users\/search\?q=b$/);
+});
+
+test('champ vide (ou seulement des espaces) → pas d’appel au backend', async () => {
+  const fetchSpy = mockBackend();
+  await renderScreen();
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), '   ');
+  await new Promise((r) => setTimeout(r, 400));
+
+  expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+test('affiche le prénom puis le nom', async () => {
+  mockBackend();
+  await renderScreen();
+
+  await search('ma');
+
+  expect(screen.getByText('Bob Martin')).toBeOnTheScreen(); // firstname: Bob, lastname: Martin
+  expect(screen.queryByText('Martin Bob')).toBeNull();
+});
+
+test('10 résultats au maximum', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ _id: `u${i}`, firstname: 'Bob', lastname: `Martin${i}` }));
+  mockBackend(undefined, [BOB, ...many]);
+  await renderScreen();
+
+  await search('bo');
+
+  expect(buttons(/Ajouter/)).toHaveLength(10);
+});
+
+// ---------- Liste d'invitation ----------
+
+test('Ajouter → la personne passe dans la liste à envoyer et le bouton devient « Ajouté »', async () => {
+  mockBackend();
+  await renderScreen();
+  await search('ma');
+
+  expect(sendButton()).toBeDisabled();
+  expect(screen.queryByText('Liste d’invitation à envoyer')).toBeNull();
+
+  await fireEvent.press(buttons(/Ajouter/)[0]); // Bob
+
+  expect(screen.getByText('Liste d’invitation à envoyer')).toBeOnTheScreen();
+  expect(screen.getAllByText('Bob Martin')).toHaveLength(2); // résultat + liste à envoyer
+  expect(button(/Ajouté/)).toBeOnTheScreen();
+  expect(sendButton()).toBeEnabled();
+});
+
+test('Retirer (ou appui sur « Ajouté ») → la personne sort de la liste', async () => {
+  mockBackend();
+  await renderScreen();
+  await search('ma');
+
+  const [bob, bea] = buttons(/Ajouter/);
+  await fireEvent.press(bob);
+  await fireEvent.press(bea);
+  expect(buttons(/Retirer/)).toHaveLength(2);
+
+  await fireEvent.press(buttons(/Retirer/)[0]); // retire Bob
+  expect(screen.getAllByText('Bob Martin')).toHaveLength(1);
+
+  await fireEvent.press(button(/Ajouté/)); // retire Béa depuis la recherche
+  expect(screen.queryByText('Liste d’invitation à envoyer')).toBeNull();
+  expect(sendButton()).toBeDisabled();
+});
+
+// ---------- Envoi ----------
+
+test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » bloqués', async () => {
+  mockBackend({ result: true, invited: ['u-bob', 'u-bea'], alreadyParticipants: [] });
+  await renderScreen();
+  await search('ma');
+
+  const [bob, bea] = buttons(/Ajouter/);
+  await fireEvent.press(bob);
+  await fireEvent.press(bea);
+  await fireEvent.press(sendButton());
+
+  expect(await screen.findByText('2 invitations envoyées.')).toBeOnTheScreen();
+  const [, options] = inviteCall();
+  expect(options.method).toBe('POST');
+  expect(options.headers.Authorization).toBe('Bearer token-alice');
+  expect(JSON.parse(options.body)).toEqual({ userIds: ['u-bob', 'u-bea'] });
+
+  expect(screen.queryByText('Liste d’invitation à envoyer')).toBeNull();
+  expect(sendButton()).toBeDisabled();
+  const invited = buttons(/Invité/);
+  expect(invited).toHaveLength(2);
+  invited.forEach((b) => expect(b).toBeDisabled());
+});
+
+test('personne déjà participante → signalée et bloquée en « Invité »', async () => {
+  mockBackend({ result: true, invited: [], alreadyParticipants: ['u-bob'] });
+  await renderScreen();
+  await search('ma');
+
+  await fireEvent.press(buttons(/Ajouter/)[0]);
+  await fireEvent.press(sendButton());
+
+  expect(await screen.findByText('1 déjà invité(s).')).toBeOnTheScreen();
+  expect(button(/Invité/)).toBeDisabled();
+});
+
+test("le backend refuse (guest) → message d'erreur, la liste est gardée", async () => {
+  mockBackend({ result: false, error: "Seuls l'organisateur, les admins et les éditeurs peuvent inviter." });
+  await renderScreen();
+  await search('ma');
+
+  await fireEvent.press(buttons(/Ajouter/)[0]);
+  await fireEvent.press(sendButton());
+
+  expect(
+    await screen.findByText("Seuls l'organisateur, les admins et les éditeurs peuvent inviter."),
+  ).toBeOnTheScreen();
+  expect(button(/Retirer/)).toBeOnTheScreen();
+  expect(sendButton()).toBeEnabled();
+});
+
+// ---------- Terminé ----------
+
+test('Terminé → retour à l’écran précédent', async () => {
+  mockBackend();
+  await renderScreen();
+
+  await fireEvent.press(button(/Terminé/));
+
+  expect(mockNavigation.goBack).toHaveBeenCalled();
+});
