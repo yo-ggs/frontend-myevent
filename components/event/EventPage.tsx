@@ -4,7 +4,7 @@ import { RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navig
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Prune, Screen } from "../ui";
-import { IconName } from "../ui/Icon";
+import Pill from "./Pill";
 import PublicationCard from "../publications/PublicationCard";
 import CountdownCard from "../publications/CountdownCard";
 import { EventDetailResponse, Publication } from "../../types/event";
@@ -13,24 +13,6 @@ import { UserState } from "../../reducers/user";
 import { apiRequest } from "../../utils/api";
 import { canManage, formatLongDate, TYPE_LABELS } from "../../utils/eventFormat";
 import { colors, radius } from "../../styles/theme";
-
-// Petite bulle posée sur la photo (type de l'event, Privé / Public)
-function Pill({ label, icon, rose }: { label: string; icon?: IconName; rose?: boolean }) {
-  return (
-    <View
-      style={{
-        flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start",
-        height: 26, paddingHorizontal: 11, borderRadius: radius.pill,
-        backgroundColor: rose ? colors.rose : colors.white,
-      }}
-    >
-      {icon && <Icon name={icon} size={12} color={rose ? colors.white : colors.rose} />}
-      <AppText variant="small" style={{ fontSize: 12, lineHeight: 15, fontFamily: "BodyMedium", color: rose ? colors.white : colors.rose }}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
 function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -46,15 +28,10 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-// Contenu commun aux écrans 5a (détail, mode "detail") et 04b (Mon event, mode "manage").
-// Seuls l'icône en haut à droite et le bouton fixe du bas changent :
-//   - detail : crayon « Modifier » (gestionnaires) → Mon event ; bouton « Messagerie de l'event »
-//   - manage : œil « Voir comme un invité » → détail ; bouton « Supprimer mon événement » (créateur uniquement)
-type Props = { mode: "detail" | "manage" };
-
-export default function EventPage({ mode }: Props) {
+// 5a · Contenu de l'écran détail d'un event (utilisé par EventDetailScreen)
+export default function EventPage() {
   const navigation = useNavigation();
-  const { params } = useRoute<RouteProp<RootStackParams, "EventDetail" | "MyEvent">>();
+  const { params } = useRoute<RouteProp<RootStackParams, "EventDetail">>();
   const eventId = params.eventId;
   const insets = useSafeAreaInsets(); // espace sous le bouton fixe (barre d'accueil de l'iPhone)
 
@@ -115,7 +92,6 @@ export default function EventPage({ mode }: Props) {
   const { event, myRole, participants, participantsCount } = detail;
   const isManager = canManage(myRole); // organiser, admin, editor → Modifier, Ajouter une publication, épingler
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === "organiser"; // auteur ou organisateur
-  const isCreator = !!myId && event.organiser?._id === myId; // créateur de l'event : lui seul peut le supprimer
 
   // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
   const countdown = publications.find((p) => p.kind === "countdown"); // le fil arrive déjà trié du plus récent au plus ancien
@@ -161,29 +137,6 @@ export default function EventPage({ mode }: Props) {
 
   const soon = () => Alert.alert("Bientôt disponible", "Ce type de publication arrive bientôt.");
 
-  // Supprimer l'event (DELETE /events/:id), après confirmation, puis retour à l'Accueil.
-  // Le backend supprime aussi les participants, publications, messages, notifications et images Cloudinary.
-  const confirmDeleteEvent = () =>
-    Alert.alert(
-      "Supprimer cet événement ?",
-      "L’événement, ses publications, ses photos et les invitations seront supprimés pour tout le monde. Cette action est définitive.",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Supprimer",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await apiRequest(`/events/${event._id}`, { token, method: "DELETE" });
-              navigation.reset({ index: 0, routes: [{ name: "TabNavigator" }] });
-            } catch (e) {
-              Alert.alert("Suppression impossible", e instanceof Error ? e.message : "Réessaie plus tard.");
-            }
-          },
-        },
-      ],
-    );
-
   const place =
     event.format === "virtual"
       ? "En ligne"
@@ -195,23 +148,17 @@ export default function EventPage({ mode }: Props) {
       // Bouton fixe en bas de l'écran : il reste visible pendant que la page défile
       footer={
         <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.page, borderTopWidth: 1, borderTopColor: colors.divider }}>
-          {mode === "manage" && isCreator ? (
-            <Button label="Supprimer mon événement" icon="trash" onPress={confirmDeleteEvent} />
-          ) : (
-            <Button label="Messagerie de l’event" icon="message" onPress={() => navigation.navigate("Chat", { eventId: event._id })} />
-          )}
+          <Button label="Messagerie de l’event" icon="message" onPress={() => navigation.navigate("Chat", { eventId: event._id })} />
         </View>
       }
     >
-      {/* En-tête : retour · titre · modifier (détail, gestionnaires) ou voir comme un invité (Mon event) */}
+      {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <IconButton icon="back" label="Retour" onPress={goBack} />
         <AppText variant="titleM" numberOfLines={1} style={{ flex: 1, textAlign: "center", color: colors.rose }}>
           {event.title}
         </AppText>
-        {mode === "manage" ? (
-          <IconButton icon="eye" label="Voir comme un invité" onPress={() => navigation.navigate("EventDetail", { eventId: event._id })} />
-        ) : isManager ? (
+        {isManager ? (
           <IconButton icon="edit" label="Modifier l'event" onPress={() => navigation.navigate("MyEvent", { eventId: event._id })} />
         ) : (
           <View style={{ width: 44 }} />
