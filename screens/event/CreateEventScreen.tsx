@@ -1,11 +1,20 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 import {
   AppText,
@@ -20,13 +29,13 @@ import {
   Toggle,
 } from '../../components/ui';
 import { UserState } from '../../reducers/user';
-import { colors, radius } from '../../styles/theme';
+import { colors, fonts, radius, COVER_RATIO } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 // Les 5 valeurs de l'enum "type" du modèle Event
 const TYPES = [
-  { value: 'anniv', label: 'Anniv' },
+  { value: 'anniv', label: 'Anniversaire' },
   { value: 'mariage', label: 'Mariage' },
   { value: 'apero', label: 'Apéro' },
   { value: 'concert', label: 'Concert' },
@@ -55,25 +64,29 @@ export default function CreateEventScreen() {
   const [showGuestList, setShowGuestList] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
 
-  // Choisir la photo de couverture dans la galerie
+  // Choisir la photo de couverture dans la galerie (sans recadrage forcé)
   const choosePhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [16, 9],
       quality: 0.8,
     });
     if (!result.canceled) setPhoto(result.assets[0]);
   };
 
   // Réponse du sélecteur de date ou d'heure
-  const onPick = (event: { type: string }, selected?: Date) => {
-    const mode = picker;
-    setPicker(null);
-    if (event.type !== 'set' || !selected) return; // annulé
-    if (mode === 'date') setDay(selected);
+  // Ouvre le sélecteur sur la valeur déjà choisie, sinon sur maintenant
+  const openPicker = (mode: 'date' | 'time') => {
+    setPickerValue((mode === 'date' ? day : time) ?? new Date());
+    setPicker(mode);
+  };
+
+  // « Valider » : enregistre la valeur affichée (même si on n'a rien changé)
+  const onConfirm = (selected: Date) => {
+    if (picker === 'date') setDay(selected);
     else setTime(selected);
+    setPicker(null);
   };
 
   const handleCreate = async () => {
@@ -92,6 +105,8 @@ export default function CreateEventScreen() {
     if (date.getTime() <= Date.now())
       return setError('La date doit être dans le futur.');
     if (!type) return setError('Choisis un type d’event.');
+    if (type === 'autre' && !customType.trim())
+      return setError('Précise le type d’event.');
     if (format === 'virtual' && !/^https?:\/\/\S+$/.test(place.trim())) {
       return setError('Ajoute un lien valide (https://…).');
     }
@@ -107,6 +122,7 @@ export default function CreateEventScreen() {
       const formData = new FormData();
       formData.append('title', title.trim());
       formData.append('type', type);
+      if (type === 'autre') formData.append('customType', customType.trim());
       formData.append('date', date.toISOString());
       formData.append('format', format);
       formData.append('visibility', visibility);
@@ -142,18 +158,24 @@ export default function CreateEventScreen() {
     }
   };
 
+  const [customType, setCustomType] = useState(''); // précision quand le type est « Autre »
+
   return (
     <Screen withTabBar>
       <Header title='Nouvel event' />
 
-      {/* Photo de couverture */}
+      {/* Photo de couverture : même format que sur la page de l'event */}
       <Pressable
         onPress={choosePhoto}
         accessibilityRole='button'
-        style={styles.cover}
+        style={[styles.cover, photo && styles.coverWithPhoto]}
       >
         {photo ? (
-          <Image source={{ uri: photo.uri }} style={styles.coverImage} />
+          <Image
+            source={{ uri: photo.uri }}
+            style={styles.coverImage}
+            resizeMode='cover'
+          />
         ) : (
           <View style={styles.row}>
             <Icon name='image' size={18} color={colors.textSecondary} />
@@ -205,27 +227,65 @@ export default function CreateEventScreen() {
         </Pressable>
       </View>
       {picker && (
-        <DateTimePicker
-          mode={picker}
-          value={(picker === 'date' ? day : time) ?? new Date()}
+        <DateTimePickerModal
+          isVisible={picker !== null}
+          mode={picker ?? 'date'}
+          date={pickerValue}
           minimumDate={picker === 'date' ? new Date() : undefined}
+          display={
+            Platform.OS === 'ios'
+              ? picker === 'date'
+                ? 'inline'
+                : 'spinner'
+              : 'default'
+          }
+          locale='fr-FR'
           is24Hour
-          onChange={onPick}
+          themeVariant='light'
+          isDarkModeEnabled={false}
+          accentColor={colors.rose}
+          confirmTextIOS='Valider'
+          cancelTextIOS='Annuler'
+          onConfirm={onConfirm}
+          onCancel={() => setPicker(null)}
         />
       )}
 
-      {/* Type */}
+      {/* Type : une ligne qu'on fait glisser */}
       <AppText variant='label'>Type d’event</AppText>
-      <View style={styles.chips}>
-        {TYPES.map((t) => (
-          <Chip
-            key={t.value}
-            label={t.label}
-            active={type === t.value}
-            onPress={() => setType(t.value)}
+      <Glass rounded={radius.l} style={styles.chipsBox}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          {TYPES.map((t) => (
+            <Chip
+              key={t.value}
+              label={
+                t.value === 'autre' && customType.trim()
+                  ? customType.trim()
+                  : t.label
+              }
+              active={type === t.value}
+              onPress={() => setType(t.value)}
+            />
+          ))}
+        </ScrollView>
+      </Glass>
+      {type === 'autre' && (
+        <Glass rounded={radius.pill} style={styles.customTypeBox}>
+          <TextInput
+            placeholder='Précise le type (ex. Baptême)'
+            placeholderTextColor={colors.textMuted}
+            value={customType}
+            onChangeText={setCustomType}
+            maxLength={30}
+            returnKeyType='done' // la touche « OK » ferme le clavier
+            style={styles.customTypeInput}
           />
-        ))}
-      </View>
+        </Glass>
+      )}
 
       {/* Format + lieu ou lien */}
       <Segmented
@@ -336,7 +396,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   half: { flex: 1 },
   cover: {
-    height: 110,
+    aspectRatio: COVER_RATIO,
     borderRadius: radius.l,
     borderWidth: 1.5,
     borderStyle: 'dashed',
@@ -346,6 +406,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   coverImage: { width: '100%', height: '100%' },
+  coverWithPhoto: { borderWidth: 0 }, // plus de pointillés une fois la photo choisie
   pickerField: {
     height: 48,
     flexDirection: 'row',
@@ -353,7 +414,8 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipsBox: { padding: 6 },
+  chips: { flexDirection: 'row', gap: 8 },
   visibility: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -376,4 +438,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   error: { color: colors.rose, textAlign: 'center' },
+  customTypeBox: {
+    height: 38,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  customTypeInput: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text,
+    padding: 0,
+  },
 });
