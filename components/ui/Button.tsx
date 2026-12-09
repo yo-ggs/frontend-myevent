@@ -1,13 +1,16 @@
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import AppText from './AppText';
 import Glass from './Glass';
+import Prune from './Prune';
 import Icon, { IconName } from './Icon';
 import { colors, radius } from '../../styles/theme';
+
+type Variant = 'principal' | 'verre' | 'verreRose' | 'plein';
 
 type Props = {
   label: string;
   onPress?: () => void;
-  variant?: 'principal' | 'verre' | 'plein';
+  variant?: Variant;
   size?: 'M' | 'S';
   icon?: IconName;
   loading?: boolean;
@@ -15,9 +18,18 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-// Bouton du UI kit : Principal (rose), Verre (dégradé), Plein (prune). Taille M (50 px) ou S (36 px, pilule).
+// Couleur du texte et de l'icône selon la variante
+const FG: Record<Variant, string> = {
+  principal: colors.white, // rose → texte blanc
+  plein: colors.onSolid, // prune → texte blanc
+  verre: colors.text,
+  verreRose: colors.rose, // verre → texte rose (ex. « Retirer », « Ajouté »)
+};
+
+// Bouton du UI kit : Principal (rose), Verre (dégradé), Verre rose (dégradé + texte rose), Plein (dégradé prune).
+// Taille M (50 px) ou S (36 px, pilule).
 export default function Button({ label, onPress, variant = 'principal', size = 'M', icon, loading, disabled, style }: Props) {
-  const fg = variant === 'principal' ? colors.onRose : variant === 'plein' ? colors.onSolid : colors.text;
+  const fg = FG[variant];
   const h = size === 'M' ? 50 : 36;
   const r = size === 'M' ? radius.m : radius.pill;
   const content = (
@@ -37,10 +49,12 @@ export default function Button({ label, onPress, variant = 'principal', size = '
       disabled={disabled || loading}
       style={({ pressed }) => [{ opacity: disabled ? 0.5 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}
     >
-      {variant === 'verre' ? (
+      {variant === 'verre' || variant === 'verreRose' ? (
         <Glass rounded={r}>{content}</Glass>
+      ) : variant === 'plein' ? (
+        <Prune rounded={r}>{content}</Prune>
       ) : (
-        <View style={{ borderRadius: r, backgroundColor: variant === 'principal' ? colors.rose : colors.solid }}>{content}</View>
+        <View style={{ borderRadius: r, backgroundColor: colors.rose }}>{content}</View>
       )}
     </Pressable>
   );

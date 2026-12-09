@@ -47,7 +47,7 @@ Le téléphone et l'ordinateur doivent être sur le **même réseau Wi-Fi**. Pou
 | Document                                     | Contenu                                                        |
 | -------------------------------------------- | -------------------------------------------------------------- |
 | [CONTRIBUTING.md](CONTRIBUTING.md)           | Workflow Git, branches, pull requests, conventions de l'équipe |
-| [docs/architecture.md](docs/architecture.md) | Organisation des dossiers, navigation, store Redux             |
+| [docs/architecture.md](docs/architecture.md) | Organisation des dossiers, UI kit, navigation, store Redux     |
 | [docs/backend.md](docs/backend.md)           | Comment l'app appelle l'API (URL, token, upload)               |
 | [docs/decisions.md](docs/decisions.md)       | Choix techniques et leurs raisons                              |
 
