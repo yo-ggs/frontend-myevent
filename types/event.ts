@@ -43,4 +43,6 @@ export type Publication = {
   poll?: { question: string; options: { _id: string; label: string; votes: string[] }[]; multipleChoice: boolean; closesAt?: string };
   countdownTo?: string; // ISO, si kind = "countdown"
   createdAt: string;
+  // ⚠️ pas encore dans le modèle publications du backend : à ajouter (pinned: { type: Boolean, default: false })
+  pinned?: boolean; // post épinglé en haut des publications (un seul par event)
 };

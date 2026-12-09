@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { Alert, Image, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Screen } from "../../components/ui";
 import { IconName } from "../../components/ui/Icon";
+import PublicationCard from "../../components/publications/PublicationCard";
+import CountdownCard from "../../components/publications/CountdownCard";
+import { Publication } from "../../types/event";
 import { canManage, getMyRole, formatLongDate, mockEvent, mockParticipants, mockPublications, TYPE_LABELS } from "../../data/mockEvent";
 import { colors, radius } from "../../styles/theme";
 
@@ -40,12 +45,29 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
 // 5a · Détail de l'event
 export default function EventDetailScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets(); // espace sous le bouton fixe (barre d'accueil de l'iPhone)
 
   // TODO backend : récupérer l'event, les participants, les publications et MON rôle avec route.params.eventId
   const event = mockEvent;
-  const isManager = canManage(getMyRole(event._id)); // organiser, admin, editor → Modifier + Ajouter une publication
+  const isManager = canManage(getMyRole(event._id)); // organiser, admin, editor → Modifier, Ajouter une publication, épingler un post
   const confirmed = mockParticipants.filter((p) => p.status === "accepted");
-  const lastPost = mockPublications.find((p) => p.kind === "post");
+  // TODO backend : GET /events/:id/publications
+  const [publications, setPublications] = useState<Publication[]>(mockPublications);
+
+  // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
+  const countdown = publications
+    .filter((p) => p.kind === "countdown")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+
+  // Liste des publications : le post épinglé en premier, puis les autres du plus récent au plus ancien
+  const feed = publications
+    .filter((p) => p.kind !== "countdown")
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt.localeCompare(a.createdAt));
+
+  // Épingler un post désépingle les autres (un seul épinglé par event). Réappuyer le désépingle.
+  // TODO backend : PUT /publications/:id/pin
+  const togglePin = (id: string) =>
+    setPublications((list) => list.map((p) => ({ ...p, pinned: p._id === id ? !p.pinned : false })));
 
   // Retour : vers l'écran d'où on vient, ou l'Accueil si on est arrivé par un lien (rien derrière)
   const goBack = () =>
@@ -54,7 +76,15 @@ export default function EventDetailScreen() {
   const soon = () => Alert.alert("Bientôt disponible", "Ce type de publication arrive bientôt.");
 
   return (
-    <Screen gap={12}>
+    <Screen
+      gap={12}
+      // Bouton fixe en bas de l'écran : il reste visible pendant que la page défile
+      footer={
+        <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.page, borderTopWidth: 1, borderTopColor: colors.divider }}>
+          <Button label="Messagerie de l’event" icon="message" onPress={() => navigation.navigate("Chat", { eventId: event._id })} />
+        </View>
+      }
+    >
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <IconButton icon="back" label="Retour" onPress={goBack} />
@@ -100,6 +130,9 @@ export default function EventDetailScreen() {
         </View>
       </Glass>
 
+      {/* Compte à rebours (le plus récent), entre la description et « Ils participent » */}
+      {countdown && <CountdownCard publication={countdown} />}
+
       {/* Ils participent : seulement si l'organisateur a rendu la liste visible */}
       {event.showGuestList && (
         <Glass rounded={radius.l} style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -115,29 +148,17 @@ export default function EventDetailScreen() {
         </Glass>
       )}
 
-      {/* Dernier post : appuyer ouvre le fil des publications */}
-      <Pressable onPress={() => navigation.navigate("Publications", { eventId: event._id })} accessibilityRole="button" accessibilityLabel="Voir toutes les publications">
-        <Glass rounded={radius.l} style={{ padding: 16, gap: 10 }}>
-          {lastPost?.post ? (
-            <>
-              <AppText variant="body">{lastPost.post.content}</AppText>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Icon name="heart" size={15} color={colors.textSecondary} />
-                  <AppText variant="small" style={{ color: colors.textSecondary }}>{lastPost.post.likes.length}</AppText>
-                </View>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Icon name="message" size={15} color={colors.textSecondary} />
-                  <AppText variant="small" style={{ color: colors.textSecondary }}>{lastPost.post.comments.length}</AppText>
-                </View>
-                <AppText variant="small" style={{ marginLeft: "auto", color: colors.rose }}>Voir le fil</AppText>
-              </View>
-            </>
-          ) : (
-            <AppText variant="small" style={{ color: colors.textSecondary }}>Aucune publication pour l’instant · Voir le fil</AppText>
-          )}
+      {/* Publications de l'event (posts et sondages) : l'épinglé d'abord, puis de la plus récente à la plus ancienne.
+          La page défile s'il y en a plusieurs. */}
+      {feed.length === 0 ? (
+        <Glass rounded={radius.l} style={{ padding: 16 }}>
+          <AppText variant="small" style={{ color: colors.textSecondary }}>Aucune publication pour l’instant.</AppText>
         </Glass>
-      </Pressable>
+      ) : (
+        feed.map((p) => (
+          <PublicationCard key={p._id} publication={p} canPin={isManager} onTogglePin={() => togglePin(p._id)} />
+        ))
+      )}
 
       {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché. */}
       {isManager && (
@@ -148,7 +169,6 @@ export default function EventDetailScreen() {
         </View>
       )}
 
-      <Button label="Messagerie de l’event" icon="message" onPress={() => navigation.navigate("Chat", { eventId: event._id })} />
     </Screen>
   );
 }

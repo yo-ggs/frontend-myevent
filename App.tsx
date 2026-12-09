@@ -29,7 +29,6 @@ import NotificationsScreen from "./screens/NotificationsScreen";
 import ProfileScreen from "./screens/ProfileScreen";
 import EventDetailScreen from "./screens/event/EventDetailScreen";
 import ChatScreen from "./screens/event/ChatScreen";
-import PublicationsScreen from "./screens/event/PublicationsScreen";
 import CreatePostScreen from "./screens/event/CreatePostScreen";
 import MyEventScreen from "./screens/event/MyEventScreen";
 import InviteScreen from "./screens/event/InviteScreen";
@@ -103,7 +102,6 @@ export const StackNavigator = () => {
         <Stack.Screen name="TabNavigator" component={TabNavigator} />
         <Stack.Screen name="EventDetail" component={EventDetailScreen} />
         <Stack.Screen name="Chat" component={ChatScreen} />
-        <Stack.Screen name="Publications" component={PublicationsScreen} />
         <Stack.Screen name="CreatePost" component={CreatePostScreen} />
         <Stack.Screen name="MyEvent" component={MyEventScreen} />
         <Stack.Screen name="Invite" component={InviteScreen} />
