@@ -179,6 +179,14 @@ export default function MyEventScreen() {
   const isCreator = !!myId && event.organiser?._id === myId; // lui seul peut supprimer l'event
   const setEvent = (updated: EventItem) => setDetail({ ...detail, event: updated });
   const soon = () => Alert.alert('Bientôt disponible', 'Ce réglage arrive bientôt.');
+  // 04c : on passe le token d'invitation (renvoyé aux gestionnaires) pour afficher le lien à partager
+  const goToInvite = () =>
+    navigation.navigate('Invite', {
+      eventId: event._id,
+      title: event.title,
+      visibility: event.visibility,
+      inviteToken: event.inviteToken,
+    });
 
   // Enregistre des champs texte (PUT /events/:id en JSON) et met l'écran à jour avec la réponse
   const save = async (fields: Record<string, string>) => {
@@ -399,7 +407,7 @@ export default function MyEventScreen() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pressable
           style={{ flex: 1 }}
-          onPress={() => navigation.navigate('Invite', { eventId: event._id })}
+          onPress={() => goToInvite()}
           accessibilityRole="button"
           accessibilityLabel="Gérer les invitations"
         >
@@ -425,7 +433,7 @@ export default function MyEventScreen() {
           variant="rose"
           size={52}
           label="Inviter"
-          onPress={() => navigation.navigate('Invite', { eventId: event._id })}
+          onPress={() => goToInvite()}
         />
       </View>
 

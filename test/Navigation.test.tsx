@@ -23,7 +23,8 @@ const renderWithState = async (token: string | null, onboardingDone: boolean) =>
 
 test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
   await renderWithState('abc123', true);
-  expect(await screen.findByText('HomeScreen')).toBeOnTheScreen();
+  // Sans prénom dans le profil, l'Accueil affiche « Salut ! »
+  expect(await screen.findByText('Salut !')).toBeOnTheScreen();
 });
 
 test('pas de token, onboarding déjà vu → écran Explorer', async () => {

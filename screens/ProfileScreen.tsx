@@ -14,11 +14,6 @@ export default function ProfileScreen() {
       <AppText variant="titleL" style={{ textAlign: 'center' }}>
         ProfileScreen
       </AppText>
-      <Button
-        label="Mon event"
-        variant="verre"
-        onPress={() => navigation.navigate('MyEvent', { eventId: 'e1' })}
-      />
       {/* On vide d'abord le token (redux-persist enregistre l'état vide), sinon on reste connecté au redémarrage */}
       <Button
         label="Se déconnecter"

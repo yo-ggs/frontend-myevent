@@ -112,6 +112,35 @@ test("affiche l'écran 04b : paramètres de l'event, invitations, public/privé 
   expect(screen.queryByLabelText('Ajouter : Post')).toBeNull(); // les publications s'ajoutent depuis 5a
 });
 
+test("Gérer les invitations / + → ouvre 04c avec le token d'invitation pour afficher le lien", async () => {
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      result: true,
+      event: { ...baseEvent, inviteToken: 'tok123' }, // le backend l'envoie aux gestionnaires
+      myRole: 'organiser',
+      myStatus: 'accepted',
+      participants: [],
+      participantsCount: 24,
+      lastPublication: null,
+    }),
+  } as Response);
+  await renderAs('u-createur');
+  const expected = {
+    eventId: 'ev1',
+    title: 'Rooftop d’hiver',
+    visibility: 'private',
+    inviteToken: 'tok123',
+  };
+
+  await fireEvent.press(await screen.findByLabelText('Gérer les invitations'));
+  expect(mockNavigation.navigate).toHaveBeenLastCalledWith('Invite', expected);
+
+  await fireEvent.press(screen.getByLabelText('Inviter'));
+  expect(mockNavigation.navigate).toHaveBeenLastCalledWith('Invite', expected);
+});
+
 test("modifier le nom → fenêtre d'édition puis PUT /events/:id { title }", async () => {
   const spy = fetchMock('organiser');
   await renderAs('u-createur');
