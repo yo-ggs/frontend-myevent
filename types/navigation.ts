@@ -23,7 +23,7 @@ export type RootStackParams = {
   TabNavigator: NavigatorScreenParams<TabParams> | undefined;
   EventDetail: { eventId: string };
   Chat: { eventId: string };
-  CreatePost: { eventId: string }; // formulaire de post
+  CreatePost: { eventId: string; eventTitle?: string }; // formulaire de post
   MyEvent: { eventId: string };
   Invite: { eventId: string };
 };

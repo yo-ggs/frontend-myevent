@@ -1,12 +1,11 @@
-// Types alignés sur les modèles Mongoose du backend (models/events.js, participants.js, publications.js).
-// Quand les routes existeront, les réponses du backend auront cette forme.
+// Types des réponses du backend (models/events.js, participants.js, publications.js).
+// Les champs "populés" (organiser, user, author) arrivent avec prénom, nom et avatar.
 
-export type Media = { url: string; publicId: string };
+export type Media = { url: string; publicId: string; resourceType?: "image" | "video"; width?: number; height?: number };
 
 export type UserLite = { _id: string; firstname: string; lastname: string; avatar?: Media };
 
-// ⚠️ "soiree" n'existe pas encore dans l'enum du modèle events (anniv, mariage, apero, concert, autre) : à ajouter côté backend
-export type EventType = "soiree" | "anniv" | "mariage" | "apero" | "concert" | "autre";
+export type EventType = "anniv" | "mariage" | "apero" | "concert" | "autre";
 
 export type EventItem = {
   _id: string;
@@ -16,21 +15,18 @@ export type EventItem = {
   type: EventType;
   date: string; // ISO
   format: "inPerson" | "virtual";
-  location?: { address: string; postalCode?: string; city: string };
+  location?: { address?: string; postalCode?: string; city?: string };
   onlineUrl?: string;
   visibility: "public" | "private";
   showGuestList: boolean;
   organiser: UserLite;
+  inviteToken?: string; // envoyé seulement aux gestionnaires
 };
 
 export type Role = "organiser" | "admin" | "editor" | "guest";
+export type ParticipationStatus = "invited" | "accepted" | "declined";
 
-export type Participant = {
-  _id: string;
-  user: UserLite;
-  role: Role;
-  status: "invited" | "accepted" | "declined";
-};
+export type Participant = { _id: string; user: UserLite; role: Role };
 
 export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
 
@@ -42,7 +38,17 @@ export type Publication = {
   post?: { content?: string; url?: string; media: Media[]; likes: string[]; comments: Comment[] };
   poll?: { question: string; options: { _id: string; label: string; votes: string[] }[]; multipleChoice: boolean; closesAt?: string };
   countdownTo?: string; // ISO, si kind = "countdown"
+  pinned?: boolean; // post épinglé en haut du fil (un seul par event)
   createdAt: string;
-  // ⚠️ pas encore dans le modèle publications du backend : à ajouter (pinned: { type: Boolean, default: false })
-  pinned?: boolean; // post épinglé en haut des publications (un seul par event)
+};
+
+// Réponse de GET /events/:id
+export type EventDetailResponse = {
+  result: true;
+  event: EventItem;
+  myRole: Role | null; // rempli seulement si l'invitation est acceptée
+  myStatus: ParticipationStatus | null;
+  participants: Participant[] | null; // null si la liste est masquée (showGuestList = false)
+  participantsCount: number;
+  lastPublication: Publication | null;
 };

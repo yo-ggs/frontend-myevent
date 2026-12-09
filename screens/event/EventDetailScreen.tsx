@@ -1,13 +1,17 @@
-import { useState } from "react";
-import { Alert, Image, Pressable, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Alert, Image, Pressable, View } from "react-native";
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Screen } from "../../components/ui";
+import { useSelector } from "react-redux";
+import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Prune, Screen } from "../../components/ui";
 import { IconName } from "../../components/ui/Icon";
 import PublicationCard from "../../components/publications/PublicationCard";
 import CountdownCard from "../../components/publications/CountdownCard";
-import { Publication } from "../../types/event";
-import { canManage, getMyRole, formatLongDate, mockEvent, mockParticipants, mockPublications, TYPE_LABELS } from "../../data/mockEvent";
+import { EventDetailResponse, Publication } from "../../types/event";
+import { RootStackParams } from "../../types/navigation";
+import { UserState } from "../../reducers/user";
+import { apiRequest } from "../../utils/api";
+import { canManage, formatLongDate, TYPE_LABELS } from "../../utils/eventFormat";
 import { colors, radius } from "../../styles/theme";
 
 // Petite bulle posée sur la photo (type de l'event, Privé / Public)
@@ -45,35 +49,116 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
 // 5a · Détail de l'event
 export default function EventDetailScreen() {
   const navigation = useNavigation();
+  const { params } = useRoute<RouteProp<RootStackParams, "EventDetail">>();
+  const eventId = params.eventId;
   const insets = useSafeAreaInsets(); // espace sous le bouton fixe (barre d'accueil de l'iPhone)
 
-  // TODO backend : récupérer l'event, les participants, les publications et MON rôle avec route.params.eventId
-  const event = mockEvent;
-  const isManager = canManage(getMyRole(event._id)); // organiser, admin, editor → Modifier, Ajouter une publication, épingler un post
-  const confirmed = mockParticipants.filter((p) => p.status === "accepted");
-  // TODO backend : GET /events/:id/publications
-  const [publications, setPublications] = useState<Publication[]>(mockPublications);
+  // Utilisateur connecté (Redux) : son token pour le backend, son id pour savoir s'il est l'auteur d'un post
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
-  // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
-  const countdown = publications
-    .filter((p) => p.kind === "countdown")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const [detail, setDetail] = useState<EventDetailResponse | null>(null);
+  const [publications, setPublications] = useState<Publication[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Liste des publications : le post épinglé en premier, puis les autres du plus récent au plus ancien
-  const feed = publications
-    .filter((p) => p.kind !== "countdown")
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt.localeCompare(a.createdAt));
+  // Charge l'event (GET /events/:id) et ses publications (GET /events/:id/publications) en même temps
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [detailData, feedData] = await Promise.all([
+        apiRequest<EventDetailResponse>(`/events/${eventId}`, { token }),
+        apiRequest<{ publications: Publication[] }>(`/events/${eventId}/publications`, { token }),
+      ]);
+      setDetail(detailData);
+      setPublications(feedData.publications);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Impossible de charger l’événement.");
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId, token]);
 
-  // Épingler un post désépingle les autres (un seul épinglé par event). Réappuyer le désépingle.
-  // TODO backend : PUT /publications/:id/pin
-  const togglePin = (id: string) =>
-    setPublications((list) => list.map((p) => ({ ...p, pinned: p._id === id ? !p.pinned : false })));
+  // Recharge à chaque fois que l'écran redevient visible (ex. retour du formulaire de post)
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   // Retour : vers l'écran d'où on vient, ou l'Accueil si on est arrivé par un lien (rien derrière)
   const goBack = () =>
     navigation.canGoBack() ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: "TabNavigator" }] });
 
+  // Chargement / erreur
+  if (loading || !detail) {
+    return (
+      <Screen style={{ flexGrow: 1, justifyContent: "center", alignItems: "center" }}>
+        {loading ? (
+          <ActivityIndicator color={colors.rose} accessibilityLabel="Chargement de l'événement" />
+        ) : (
+          <View style={{ gap: 12, alignItems: "center" }}>
+            <AppText variant="body" style={{ textAlign: "center" }}>{error}</AppText>
+            <Button label="Réessayer" size="S" onPress={() => { setLoading(true); load(); }} />
+            <Button label="Retour" size="S" variant="verre" onPress={goBack} />
+          </View>
+        )}
+      </Screen>
+    );
+  }
+
+  const { event, myRole, participants, participantsCount } = detail;
+  const isManager = canManage(myRole); // organiser, admin, editor → Modifier, Ajouter une publication, épingler
+  const canDelete = (p: Publication) => p.author?._id === myId || myRole === "organiser"; // auteur ou organisateur
+
+  // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
+  const countdown = publications.find((p) => p.kind === "countdown"); // le fil arrive déjà trié du plus récent au plus ancien
+
+  // Liste : le post épinglé en premier, puis les autres du plus récent au plus ancien
+  const feed = publications
+    .filter((p) => p.kind !== "countdown")
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt.localeCompare(a.createdAt));
+
+  // Épingler / désépingler (PUT /publications/:id/pin). L'écran change tout de suite,
+  // et revient en arrière si le backend refuse.
+  const togglePin = async (publication: Publication) => {
+    const pinned = !publication.pinned;
+    const previous = publications;
+    setPublications((list) =>
+      list.map((p) => (p._id === publication._id ? { ...p, pinned } : pinned ? { ...p, pinned: false } : p)),
+    );
+    try {
+      await apiRequest(`/publications/${publication._id}/pin`, { token, method: "PUT", body: { pinned } });
+    } catch (e) {
+      setPublications(previous);
+      Alert.alert("Épinglage impossible", e instanceof Error ? e.message : "Réessaie plus tard.");
+    }
+  };
+
+  // Supprimer (DELETE /publications/:id), après confirmation : les photos partent aussi de Cloudinary
+  const confirmDelete = (publication: Publication) =>
+    Alert.alert("Supprimer ce post ?", "Il sera supprimé avec ses photos. Cette action est définitive.", [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Supprimer",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await apiRequest(`/publications/${publication._id}`, { token, method: "DELETE" });
+            setPublications((list) => list.filter((p) => p._id !== publication._id));
+          } catch (e) {
+            Alert.alert("Suppression impossible", e instanceof Error ? e.message : "Réessaie plus tard.");
+          }
+        },
+      },
+    ]);
+
   const soon = () => Alert.alert("Bientôt disponible", "Ce type de publication arrive bientôt.");
+
+  const place =
+    event.format === "virtual"
+      ? "En ligne"
+      : [event.location?.address, event.location?.city].filter(Boolean).join(" · ");
 
   return (
     <Screen
@@ -101,11 +186,15 @@ export default function EventDetailScreen() {
       {/* Carte principale : couverture + infos */}
       <Glass rounded={radius.xl}>
         <View style={{ height: 230 }}>
-          {/* TODO backend : event.coverImage.url (Cloudinary) */}
-          <Image source={require("../../assets/images/event-rooftop.jpg")} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          {event.coverImage?.url ? (
+            <Image source={{ uri: event.coverImage.url }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          ) : (
+            // Pas de couverture : fond prune du UI kit
+            <Prune rounded={0} style={{ flex: 1 }} />
+          )}
           {/* Type + visibilité, empilés en haut à gauche de la photo */}
           <View style={{ position: "absolute", top: 12, left: 12, gap: 6 }}>
-            <Pill label={TYPE_LABELS[event.type]} rose />
+            <Pill label={TYPE_LABELS[event.type] ?? "Autre"} rose />
             <Pill
               label={event.visibility === "private" ? "Privé" : "Public"}
               icon={event.visibility === "private" ? "lock" : "globe"}
@@ -120,9 +209,7 @@ export default function EventDetailScreen() {
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Icon name={event.format === "virtual" ? "link" : "pin"} size={18} />
-            <AppText variant="body" style={{ flex: 1 }}>
-              {event.format === "virtual" ? "En ligne" : `${event.location?.address} · ${event.location?.city}`}
-            </AppText>
+            <AppText variant="body" style={{ flex: 1 }}>{place}</AppText>
           </View>
           {!!event.description && (
             <AppText variant="cardTitle" style={{ lineHeight: 22 }}>{event.description}</AppText>
@@ -133,17 +220,19 @@ export default function EventDetailScreen() {
       {/* Compte à rebours (le plus récent), entre la description et « Ils participent » */}
       {countdown && <CountdownCard publication={countdown} />}
 
-      {/* Ils participent : seulement si l'organisateur a rendu la liste visible */}
-      {event.showGuestList && (
+      {/* Ils participent : le backend renvoie null si la liste est masquée pour cet utilisateur */}
+      {participants && (
         <Glass rounded={radius.l} style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ gap: 2 }}>
             <AppText variant="label">Ils participent</AppText>
-            <AppText variant="cardTitle" style={{ fontSize: 18, lineHeight: 22 }}>{confirmed.length} confirmés</AppText>
+            <AppText variant="cardTitle" style={{ fontSize: 18, lineHeight: 22 }}>
+              {participantsCount} confirmé{participantsCount > 1 ? "s" : ""}
+            </AppText>
           </View>
           <AvatarStack
             size={34}
-            names={confirmed.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
-            extra={Math.max(0, confirmed.length - 4)}
+            names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
+            extra={Math.max(0, participantsCount - 4)}
           />
         </Glass>
       )}
@@ -156,19 +245,25 @@ export default function EventDetailScreen() {
         </Glass>
       ) : (
         feed.map((p) => (
-          <PublicationCard key={p._id} publication={p} canPin={isManager} onTogglePin={() => togglePin(p._id)} />
+          <PublicationCard
+            key={p._id}
+            publication={p}
+            canPin={isManager}
+            onTogglePin={() => togglePin(p)}
+            canDelete={canDelete(p)}
+            onDelete={() => confirmDelete(p)}
+          />
         ))
       )}
 
       {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché. */}
       {isManager && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <AddButton label="Post" onPress={() => navigation.navigate("CreatePost", { eventId: event._id })} />
+          <AddButton label="Post" onPress={() => navigation.navigate("CreatePost", { eventId: event._id, eventTitle: event.title })} />
           <AddButton label="Sondage" onPress={soon} />
           <AddButton label="Compte à rebours" onPress={soon} />
         </View>
       )}
-
     </Screen>
   );
 }
