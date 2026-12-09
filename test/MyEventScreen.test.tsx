@@ -23,13 +23,23 @@ jest.mock('@react-navigation/native', () => {
 });
 
 // Le sélecteur de date est un module natif : on le remplace par un simple bouton
-jest.mock('@react-native-community/datetimepicker', () => {
+// Même faux sélecteur que le test de création : quand il est ouvert, « Valider » choisit le 15/01/2030 à 19h30
+jest.mock('react-native-modal-datetime-picker', () => {
   const { Pressable, Text } = require('react-native');
-  return ({ mode, onChange }: { mode: string; onChange: Function }) => (
-    <Pressable onPress={() => onChange({ type: 'set' }, new Date(2030, 0, 15, 19, 30))}>
-      <Text>{`Valider ${mode}`}</Text>
-    </Pressable>
-  );
+  return ({
+    isVisible,
+    mode,
+    onConfirm,
+  }: {
+    isVisible: boolean;
+    mode: string;
+    onConfirm: Function;
+  }) =>
+    isVisible ? (
+      <Pressable onPress={() => onConfirm(new Date(2030, 0, 15, 19, 30))}>
+        <Text>{`Valider ${mode}`}</Text>
+      </Pressable>
+    ) : null;
 });
 
 const creator = { _id: 'u-createur', firstname: 'Sam', lastname: 'Laurent' };
@@ -48,9 +58,24 @@ const baseEvent = {
 
 // Simule le backend : GET renvoie l'event, PUT renvoie l'event modifié avec les champs envoyés
 const fetchMock = (myRole: string | null) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     let body: object;
-    if (init?.method === 'DELETE') body = { result: true };
+    // Service d'adresses (suggestions pendant la saisie)
+    if (String(input).includes('data.geopf.fr'))
+      body = {
+        features: [
+          {
+            properties: {
+              id: 'a1',
+              label: "14 Rue d'Austerlitz 69004 Lyon",
+              name: "14 Rue d'Austerlitz",
+              postcode: '69004',
+              city: 'Lyon',
+            },
+          },
+        ],
+      };
+    else if (init?.method === 'DELETE') body = { result: true };
     else if (init?.method === 'PUT')
       body = { result: true, event: { ...baseEvent, ...JSON.parse(String(init.body)) } };
     else
@@ -165,14 +190,56 @@ test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async (
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'concert' }));
 });
 
-test('modifier la date → fenêtre « Ajout date » puis PUT { date }', async () => {
+test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
   const spy = fetchMock('organiser');
   await renderAs('u-createur');
   await fireEvent.press(await screen.findByLabelText('Modifier la date'));
-  await fireEvent.press(screen.getByText(/2026/)); // bouton du jour (affiche la date actuelle de l'event)
+
+  await fireEvent.press(screen.getByLabelText('Choisir la date'));
   await fireEvent.press(screen.getByText('Valider date'));
+  await fireEvent.press(screen.getByLabelText("Choisir l'heure"));
+  await fireEvent.press(screen.getByText('Valider time'));
+  expect(screen.getByText('15/01/2030')).toBeOnTheScreen(); // le champ affiche la nouvelle date
   await fireEvent.press(screen.getByText('Enregistrer'));
-  await waitFor(() => expect(new Date(putCalls(spy)[0].body.date).getFullYear()).toBe(2030));
+
+  await waitFor(() => expect(putCalls(spy)).toHaveLength(1));
+  const saved = new Date(putCalls(spy)[0].body.date);
+  expect([
+    saved.getFullYear(),
+    saved.getMonth(),
+    saved.getDate(),
+    saved.getHours(),
+    saved.getMinutes(),
+  ]).toEqual([2030, 0, 15, 19, 30]);
+});
+
+test('modifier l’adresse → suggestions comme à la création, puis PUT { address } avec l’adresse choisie', async () => {
+  const spy = fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByLabelText('Modifier le lieu'));
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '14 rue d austerlitz');
+
+  // la suggestion apparaît après 300 ms
+  await fireEvent.press(
+    await screen.findByLabelText("14 Rue d'Austerlitz 69004 Lyon", {}, { timeout: 2000 }),
+  );
+  await fireEvent.press(screen.getByText('Enregistrer'));
+
+  await waitFor(() =>
+    expect(putCalls(spy)[0].body).toEqual({ address: "14 Rue d'Austerlitz 69004 Lyon" }),
+  );
+});
+
+test('la bulle Privé est juste à droite de la bulle du type, sur la photo', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  await screen.findByText('Rooftop d’hiver');
+  const json = JSON.stringify(screen.toJSON());
+  const typePill = json.indexOf('"Autre"');
+  const privatePill = json.indexOf('"Privé"');
+  expect(typePill).toBeGreaterThan(-1);
+  expect(privatePill).toBeGreaterThan(typePill); // juste après le type, avant le reste de la carte
+  expect(privatePill).toBeLessThan(json.indexOf('Modifier la date'));
 });
 
 test("passer en Public → PUT { visibility: 'public' }", async () => {
