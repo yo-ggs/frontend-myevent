@@ -74,10 +74,7 @@ export default function SignUpScreen() {
       dispatch(saveSession({ user: data.user, token: data.token }));
       navigation.navigate('VerifyEmail', { email: data.user.email });
     } catch (error) {
-      console.error(
-        'Erreur signup',
-        error instanceof Error ? error.message : String(error),
-      );
+      console.error('Erreur signup', error instanceof Error ? error.message : String(error));
       Alert.alert('Inscription', 'Impossible de terminer la demande.');
     }
   }
@@ -120,11 +117,7 @@ export default function SignUpScreen() {
                   Créer un compte
                 </AppText>
 
-                <Pressable
-                  style={styles.photoRow}
-                  accessibilityRole="button"
-                  onPress={choosePhoto}
-                >
+                <Pressable style={styles.photoRow} accessibilityRole="button" onPress={choosePhoto}>
                   <View style={styles.photoCircle}>
                     {photo ? (
                       <Image
@@ -182,11 +175,7 @@ export default function SignUpScreen() {
                   onAction={() => setShowPassword((visible) => !visible)}
                 />
 
-                <Button
-                  label="Créer mon compte"
-                  variant="principal"
-                  onPress={handleSignup}
-                />
+                <Button label="Créer mon compte" variant="principal" onPress={handleSignup} />
 
                 <View style={styles.loginRow}>
                   <AppText variant="small" style={styles.secondary}>

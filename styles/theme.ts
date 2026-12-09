@@ -20,20 +20,9 @@ export const colors = {
 
 // Dégradés (styles de couleur Figma)
 export const gradients = {
-  glass: [
-    'rgba(255,61,139,0.12)',
-    'rgba(150,89,210,0.10)',
-    'rgba(255,170,120,0.14)',
-  ] as const,
+  glass: ['rgba(255,61,139,0.12)', 'rgba(150,89,210,0.10)', 'rgba(255,170,120,0.14)'] as const,
   prune: ['#2A1338', '#5A1F4E', '#8E3B57'] as const,
-  sunset: [
-    '#7A68AA',
-    '#C47EB0',
-    '#F696AA',
-    '#FFB296',
-    '#78406E',
-    '#2A1230',
-  ] as const,
+  sunset: ['#7A68AA', '#C47EB0', '#F696AA', '#FFB296', '#78406E', '#2A1230'] as const,
 };
 
 export const radius = { s: 12, m: 16, l: 20, xl: 24, pill: 999 };

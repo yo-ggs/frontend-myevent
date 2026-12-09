@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
-import { AppText, Prune } from "../ui";
-import { Publication } from "../../types/event";
-import { colors, radius } from "../../styles/theme";
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { AppText, Prune } from '../ui';
+import { Publication } from '../../types/event';
+import { colors, radius } from '../../styles/theme';
 
 // Calcule jours / heures / minutes restants jusqu'à une date
 const remaining = (iso: string) => {
@@ -27,19 +27,34 @@ export default function CountdownCard({ publication }: { publication: Publicatio
 
   if (!target) return null;
   const cells = [
-    [left.days, "jours"],
-    [left.hours, "heures"],
-    [left.minutes, "min"],
+    [left.days, 'jours'],
+    [left.hours, 'heures'],
+    [left.minutes, 'min'],
   ] as const;
 
   return (
     <Prune rounded={radius.l} style={{ padding: 16, gap: 12 }}>
-      <AppText variant="label" style={{ color: colors.onPruneSecondary }}>Compte à rebours</AppText>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <AppText variant="label" style={{ color: colors.onPruneSecondary }}>
+        Compte à rebours
+      </AppText>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         {cells.map(([value, label]) => (
-          <View key={label} style={{ flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radius.s, backgroundColor: colors.pruneCell }}>
-            <AppText variant="number" style={{ color: colors.rose }}>{String(value).padStart(2, "0")}</AppText>
-            <AppText variant="micro" style={{ color: colors.onPruneSecondary }}>{label}</AppText>
+          <View
+            key={label}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              paddingVertical: 10,
+              borderRadius: radius.s,
+              backgroundColor: colors.pruneCell,
+            }}
+          >
+            <AppText variant="number" style={{ color: colors.rose }}>
+              {String(value).padStart(2, '0')}
+            </AppText>
+            <AppText variant="micro" style={{ color: colors.onPruneSecondary }}>
+              {label}
+            </AppText>
           </View>
         ))}
       </View>

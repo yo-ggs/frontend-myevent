@@ -4,7 +4,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, gradients, radius } from '../../styles/theme';
 
 // Surface « verre dégradé » du UI kit (champs, cartes, boutons secondaires).
-export default function Glass({ children, style, rounded = radius.l }: { children?: ReactNode; style?: StyleProp<ViewStyle>; rounded?: number }) {
+export default function Glass({
+  children,
+  style,
+  rounded = radius.l,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  rounded?: number;
+}) {
   return (
     <LinearGradient
       colors={gradients.glass}
