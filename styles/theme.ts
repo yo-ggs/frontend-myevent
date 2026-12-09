@@ -20,9 +20,20 @@ export const colors = {
 
 // Dégradés (styles de couleur Figma)
 export const gradients = {
-  glass: ['rgba(255,61,139,0.12)', 'rgba(150,89,210,0.10)', 'rgba(255,170,120,0.14)'] as const,
+  glass: [
+    'rgba(255,61,139,0.12)',
+    'rgba(150,89,210,0.10)',
+    'rgba(255,170,120,0.14)',
+  ] as const,
   prune: ['#2A1338', '#5A1F4E', '#8E3B57'] as const,
-  sunset: ['#7A68AA', '#C47EB0', '#F696AA', '#FFB296', '#78406E', '#2A1230'] as const,
+  sunset: [
+    '#7A68AA',
+    '#C47EB0',
+    '#F696AA',
+    '#FFB296',
+    '#78406E',
+    '#2A1230',
+  ] as const,
 };
 
 export const radius = { s: 12, m: 16, l: 20, xl: 24, pill: 999 };
@@ -37,16 +48,59 @@ export const fonts = {
 };
 
 export const type = {
-  titleXL: { fontFamily: fonts.title, fontSize: 34, lineHeight: 36, color: colors.text },
-  titleL: { fontFamily: fonts.title, fontSize: 28, lineHeight: 30, color: colors.text },
-  titleM: { fontFamily: fonts.title, fontSize: 22, lineHeight: 24, color: colors.text },
+  titleXL: {
+    fontFamily: fonts.title,
+    fontSize: 34,
+    lineHeight: 36,
+    color: colors.text,
+  },
+  titleL: {
+    fontFamily: fonts.title,
+    fontSize: 28,
+    lineHeight: 30,
+    color: colors.text,
+  },
+  titleM: {
+    fontFamily: fonts.title,
+    fontSize: 22,
+    lineHeight: 24,
+    color: colors.text,
+  },
   number: { fontFamily: fonts.title, fontSize: 30, lineHeight: 32 },
-  cardTitle: { fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 20, color: colors.text },
-  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.text },
+  cardTitle: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 16,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  body: {
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.text,
+  },
   button: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 18 },
-  small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.text },
-  label: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 15, letterSpacing: 1, textTransform: 'uppercase' as const, color: colors.textSecondary },
-  micro: { fontFamily: fonts.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textSecondary },
+  small: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  label: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    lineHeight: 15,
+    letterSpacing: 1,
+    textTransform: 'uppercase' as const,
+    color: colors.textSecondary,
+  },
+  micro: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textSecondary,
+  },
 };
 
 export const TAB_BAR_SPACE = 104; // espace à laisser en bas des écrans à onglets
+export const COVER_RATIO = 7 / 5; // format de la photo de couverture (création + page de l'event)
