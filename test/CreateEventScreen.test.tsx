@@ -1,0 +1,336 @@
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import user from '../reducers/user';
+import CreateEventScreen from '../screens/event/CreateEventScreen';
+
+// ---------- Faux modules ----------
+
+// Fausse navigation : on vérifie seulement la redirection
+const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => mockNavigation,
+}));
+
+// Fausse galerie photo
+const mockPickImage = jest.fn();
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: () => mockPickImage(),
+}));
+
+// Faux sélecteur de date : un bouton qui choisit le 15/01/2030 à 19h30
+jest.mock('@react-native-community/datetimepicker', () => {
+  const { Pressable, Text } = require('react-native');
+  return ({ mode, onChange }: { mode: string; onChange: Function }) => (
+    <Pressable
+      onPress={() => onChange({ type: 'set' }, new Date(2030, 0, 15, 19, 30))}
+    >
+      <Text>{`Valider ${mode}`}</Text>
+    </Pressable>
+  );
+});
+
+// L'écran utilise le fetch d'expo/fetch : on le remplace par un faux
+const mockFetch = jest.fn();
+jest.mock('expo/fetch', () => ({
+  fetch: (...args: unknown[]) => mockFetch(...args),
+}));
+
+// La photo est envoyée avec File (expo-file-system) : faux fichier qui garde son uri
+jest.mock('expo-file-system', () => ({
+  File: class {
+    uri: string;
+    constructor(uri: string) {
+      this.uri = uri;
+    }
+  },
+}));
+
+// Fausse réponse de POST /events
+const mockBackend = (response: { status: number; body: object }) =>
+  mockFetch.mockResolvedValue({
+    ok: response.status >= 200 && response.status < 300,
+    status: response.status,
+    json: async () => response.body,
+  });
+
+// ---------- Outils ----------
+
+const renderScreen = async () => {
+  const store = configureStore({
+    reducer: { user },
+    preloadedState: {
+      user: {
+        value: {
+          token: 'token-alice',
+          email: 'alice@test.fr',
+          photos: [],
+          profile: null,
+        },
+      },
+    },
+  });
+  await render(
+    <Provider store={store}>
+      <CreateEventScreen />
+    </Provider>,
+  );
+};
+
+const typeTitle = (title: string) =>
+  fireEvent.changeText(screen.getByPlaceholderText('Nom de l’event…'), title);
+
+const chooseDateAndTime = async () => {
+  await fireEvent.press(screen.getByText('Date…'));
+  await fireEvent.press(screen.getByText('Valider date'));
+  await fireEvent.press(screen.getByText('Heure…'));
+  await fireEvent.press(screen.getByText('Valider time'));
+};
+
+const chooseType = (label: string) => fireEvent.press(screen.getByText(label));
+
+const submit = () =>
+  fireEvent.press(screen.getByRole('button', { name: 'Créer un événement' }));
+
+// Récupère les champs du formulaire envoyé à POST /events
+const sentFields = () => {
+  const call = mockFetch.mock.calls.find(([url]) =>
+    String(url).endsWith('/events'),
+  );
+  const body = call[1].body;
+  const entries =
+    typeof body.getParts === 'function'
+      ? body
+          .getParts()
+          .map((part: any) => [part.fieldName, part.string ?? part]) // FormData de React Native
+      : Array.from(body.entries());
+  return { options: call[1], fields: Object.fromEntries(entries) };
+};
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+  mockFetch.mockReset();
+});
+
+// ---------- Affichage ----------
+
+test('coorganisateur : affiché mais désactivé', async () => {
+  await renderScreen();
+  expect(screen.getByRole('button', { name: /coorganisateur/ })).toBeDisabled();
+});
+
+// ---------- Vérification des champs ----------
+
+test('nom vide → erreur, aucun appel au backend', async () => {
+  const fetchSpy = mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await chooseDateAndTime();
+  await submit();
+
+  expect(
+    await screen.findByText('Donne un nom à ton event.'),
+  ).toBeOnTheScreen();
+  expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+test('date ou heure manquante → erreur', async () => {
+  mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await typeTitle('Apéro de fin de formation');
+  await submit();
+
+  expect(
+    await screen.findByText('Choisis une date et une heure.'),
+  ).toBeOnTheScreen();
+});
+
+test('date passée → erreur', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(new Date(2031, 0, 1).getTime()); // on fait comme si on était en 2031
+  mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await typeTitle('Apéro');
+  await chooseDateAndTime(); // 15/01/2030 : dans le passé
+  await submit();
+
+  expect(
+    await screen.findByText('La date doit être dans le futur.'),
+  ).toBeOnTheScreen();
+});
+
+test('type manquant → erreur', async () => {
+  mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await typeTitle('Soirée');
+  await chooseDateAndTime();
+  await submit();
+
+  expect(await screen.findByText('Choisis un type d’event.')).toBeOnTheScreen();
+});
+
+test('virtuel sans lien valide → erreur', async () => {
+  mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await typeTitle('Concert en live');
+  await chooseDateAndTime();
+  await chooseType('Concert');
+  await fireEvent.press(screen.getByText('Virtuel'));
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Lien de l’event (https://…)'),
+    'pas-un-lien',
+  );
+  await submit();
+
+  expect(
+    await screen.findByText('Ajoute un lien valide (https://…).'),
+  ).toBeOnTheScreen();
+});
+
+test('adresse introuvable → message du backend affiché', async () => {
+  mockBackend({
+    status: 400,
+    body: {
+      result: false,
+      error: 'Adresse introuvable. Vérifie la rue et le code postal.',
+    },
+  });
+  await renderScreen();
+
+  await typeTitle('Apéro');
+  await chooseDateAndTime();
+  await chooseType('Apéro');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse du lieu'),
+    'zzzzzz',
+  );
+  await submit();
+
+  expect(
+    await screen.findByText(
+      'Adresse introuvable. Vérifie la rue et le code postal.',
+    ),
+  ).toBeOnTheScreen();
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
+});
+
+// ---------- Création ----------
+
+test("création en personne → bons champs, token envoyé, redirection vers l'event", async () => {
+  mockBackend({
+    status: 201,
+    body: { result: true, event: { _id: 'evt123' } },
+  });
+  await renderScreen();
+
+  await typeTitle('Apéro de fin de formation');
+  await chooseDateAndTime();
+  await chooseType('Apéro');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse du lieu'),
+    '1 rue de Rivoli, Paris',
+  );
+  await submit();
+
+  await screen.findByPlaceholderText('Nom de l’event…'); // laisse l'appel se terminer
+  const { options, fields } = sentFields();
+  expect(options.method).toBe('POST');
+  expect(options.headers.Authorization).toBe('Bearer token-alice');
+  expect(fields).toMatchObject({
+    title: 'Apéro de fin de formation',
+    type: 'apero',
+    format: 'inPerson',
+    address: '1 rue de Rivoli, Paris',
+    visibility: 'private', // valeur par défaut de la maquette
+    showGuestList: 'true', // valeur par défaut de la maquette
+  });
+  expect(new Date(fields.date)).toEqual(new Date(2030, 0, 15, 19, 30));
+  expect(fields.onlineUrl).toBeUndefined();
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
+    eventId: 'evt123',
+  });
+});
+
+test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
+  mockBackend({
+    status: 201,
+    body: { result: true, event: { _id: 'evt456' } },
+  });
+  await renderScreen();
+
+  await typeTitle('Concert en live');
+  await chooseDateAndTime();
+  await chooseType('Concert');
+  await fireEvent.press(screen.getByText('Virtuel'));
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Lien de l’event (https://…)'),
+    'https://meet.example.com/abc',
+  );
+  await fireEvent.press(screen.getByText('Public'));
+  await submit();
+
+  await screen.findByPlaceholderText('Nom de l’event…');
+  const { fields } = sentFields();
+  expect(fields).toMatchObject({
+    format: 'virtual',
+    onlineUrl: 'https://meet.example.com/abc',
+    visibility: 'public',
+  });
+  expect(fields.address).toBeUndefined();
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
+    eventId: 'evt456',
+  });
+});
+
+test('avec photo → le fichier part dans le même formulaire (coverImage)', async () => {
+  mockPickImage.mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: 'file:///cover.jpg', mimeType: 'image/jpeg' }],
+  });
+  const fetchSpy = mockBackend({
+    status: 201,
+    body: { result: true, event: { _id: 'evt789' } },
+  });
+  await renderScreen();
+
+  await fireEvent.press(screen.getByText('Photo de couverture'));
+  await typeTitle('Mariage de Léa');
+  await chooseDateAndTime();
+  await chooseType('Mariage');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse du lieu'),
+    'Château de Versailles',
+  );
+  await submit();
+
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(fetchSpy).toHaveBeenCalledTimes(1); // un seul appel : plus de /api/upload séparé
+  expect(sentFields().fields.coverImage).toBeDefined();
+});
+
+test("le backend refuse → message d'erreur, pas de redirection", async () => {
+  mockBackend({
+    status: 500,
+    body: { result: false, error: 'Impossible de créer l’événement.' },
+  });
+  await renderScreen();
+
+  await typeTitle('Apéro');
+  await chooseDateAndTime();
+  await chooseType('Apéro');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse du lieu'),
+    '1 rue de Rivoli, Paris',
+  );
+  await submit();
+
+  expect(
+    await screen.findByText('Impossible de créer l’événement.'),
+  ).toBeOnTheScreen();
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
+});
