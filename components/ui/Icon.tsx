@@ -38,6 +38,7 @@ export type IconName =
   | 'list'
   | 'music'
   | 'locate'
+  | 'pushpin'
   | 'share';
 
 const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
@@ -76,6 +77,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   list: 'list',
   music: 'music',
   locate: 'crosshairs',
+  pushpin: 'thumb-tack',
   share: 'share-square-o',
 };
 

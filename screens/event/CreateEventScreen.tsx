@@ -111,7 +111,10 @@ export default function CreateEventScreen() {
       formData.append('format', format);
       formData.append('visibility', visibility);
       formData.append('showGuestList', String(showGuestList));
-      formData.append(format === 'inPerson' ? 'address' : 'onlineUrl', place.trim());
+      formData.append(
+        format === 'inPerson' ? 'address' : 'onlineUrl',
+        place.trim(),
+      );
 
       if (photo) {
         formData.append('coverImage', new File(photo.uri));
@@ -125,7 +128,9 @@ export default function CreateEventScreen() {
 
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.result) {
-        return setError(data?.error ?? `Création impossible (HTTP ${response.status}).`);
+        return setError(
+          data?.error ?? `Création impossible (HTTP ${response.status}).`,
+        );
       }
 
       // 5. Redirection vers la page de l'event créé
