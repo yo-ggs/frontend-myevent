@@ -148,3 +148,11 @@ test("invité (guest) → message « réservé » au lieu de l'écran d'édition
   expect(await screen.findByText(/Seuls l’organisateur, les admins et les éditeurs/)).toBeOnTheScreen();
   expect(screen.queryByText("Gérer les invitations")).toBeNull();
 });
+
+test("barre de navigation en bas : un appui sur Explorer ramène à l'onglet Explorer", async () => {
+  fetchMock("organiser");
+  await renderAs("u-createur");
+  await screen.findByText("Rooftop d’hiver");
+  await fireEvent.press(screen.getByLabelText("Explorer"));
+  expect(mockNavigation.navigate).toHaveBeenCalledWith("TabNavigator", { screen: "ExploreTab" });
+});

@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from "react-native";
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
@@ -11,6 +10,7 @@ import { AppText, Badge, Button, Chip, Field, Glass, Icon, IconButton, Prune, Sc
 import { IconName } from "../../components/ui/Icon";
 import Pill from "../../components/event/Pill";
 import EditModal from "../../components/event/EditModal";
+import { StaticTabBar } from "../../components/TabBar";
 import { EventDetailResponse, EventItem, EventType } from "../../types/event";
 import { RootStackParams } from "../../types/navigation";
 import { UserState } from "../../reducers/user";
@@ -53,7 +53,6 @@ export default function MyEventScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, "MyEvent">>();
   const eventId = params.eventId;
-  const insets = useSafeAreaInsets();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
@@ -206,16 +205,8 @@ export default function MyEventScreen() {
   const isPrivate = event.visibility === "private";
 
   return (
-    <Screen
-      gap={12}
-      footer={
-        isCreator ? (
-          <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.page, borderTopWidth: 1, borderTopColor: colors.divider }}>
-            <Button label="Supprimer mon événement" icon="trash" onPress={confirmDeleteEvent} />
-          </View>
-        ) : undefined
-      }
-    >
+    // Barre de navigation en bas (comme sur la maquette) : withTabBar laisse la place en bas du contenu
+    <Screen gap={12} withTabBar footer={<StaticTabBar />}>
       {/* En-tête : Privé/Public · nom (crayon) · voir comme un invité */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <IconButton icon="back" label="Retour" onPress={goBack} />
@@ -292,6 +283,9 @@ export default function MyEventScreen() {
         <AppText variant="body">Afficher la liste des invités</AppText>
         <Toggle value={event.showGuestList} onChange={soon} />
       </Glass>
+
+      {/* Supprimer l'event : créateur uniquement, à la fin du contenu (juste au-dessus de la barre) */}
+      {isCreator && <Button label="Supprimer mon événement" icon="trash" onPress={confirmDeleteEvent} />}
 
       {/* Fenêtres d'édition */}
       <EditModal visible={editing === "title"} title="Nom de l’événement" onClose={() => setEditing(null)} onSave={saveCurrent} saving={saving}>
