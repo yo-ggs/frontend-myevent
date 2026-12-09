@@ -29,9 +29,15 @@ const BEA = { _id: 'u-bea', firstname: 'Béa', lastname: 'Morel' };
 const mockBackend = (
   inviteBody: object = { result: true, invited: [], alreadyParticipants: [] },
   users: object[] = [BOB, BEA],
+  participants: object[] = [],
 ) =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    const body = String(url).includes('/users/search') ? { result: true, users } : inviteBody;
+    const path = String(url);
+    const body = path.includes('/users/search')
+      ? { result: true, users }
+      : path.endsWith('/participants')
+        ? { result: true, participants }
+        : inviteBody;
     return { status: 200, json: async () => body } as Response;
   });
 
@@ -64,6 +70,10 @@ const sendButton = () => button(/Envoyer les invitations/);
 // Récupère l'appel à POST /events/evt1/invite
 const inviteCall = () =>
   (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith('/events/evt1/invite'));
+
+// Récupère l'appel à GET /users/search (le 1er appel est maintenant GET /participants)
+const searchCall = () =>
+  (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).includes('/users/search'));
 
 beforeEach(() => {
   mockParams = { eventId: 'evt1', title: 'Rooftop d’hiver', visibility: 'private', inviteToken: 'tok123' };
@@ -119,35 +129,35 @@ test('sans token d’invitation → Copier et Partager désactivés', async () =
 // ---------- Recherche ----------
 
 test('recherche : appelle /users/search avec le token et affiche les résultats', async () => {
-  const fetchSpy = mockBackend();
+  mockBackend();
   await renderScreen();
 
   await search('ma');
 
   expect(screen.getByText('Béa Morel')).toBeOnTheScreen();
-  const [url, options] = fetchSpy.mock.calls[0];
+  const [url, options] = searchCall();
   expect(String(url)).toMatch(/\/users\/search\?q=ma$/);
   expect(options?.headers).toMatchObject({ Authorization: 'Bearer token-alice' });
   expect(buttons(/Ajouter/)).toHaveLength(2);
 });
 
 test('dès la 1re lettre → appel au backend', async () => {
-  const fetchSpy = mockBackend();
+  mockBackend();
   await renderScreen();
 
   await search('b');
 
-  expect(String(fetchSpy.mock.calls[0][0])).toMatch(/\/users\/search\?q=b$/);
+  expect(String(searchCall()[0])).toMatch(/\/users\/search\?q=b$/);
 });
 
 test('champ vide (ou seulement des espaces) → pas d’appel au backend', async () => {
-  const fetchSpy = mockBackend();
+  mockBackend();
   await renderScreen();
 
   await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), '   ');
   await new Promise((r) => setTimeout(r, 400));
 
-  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(searchCall()).toBeUndefined();
 });
 
 test('affiche le prénom puis le nom', async () => {
@@ -241,6 +251,16 @@ test('personne déjà participante → signalée et bloquée en « Invité »', 
 
   expect(await screen.findByText('1 déjà invité(s).')).toBeOnTheScreen();
   expect(button(/Invité/)).toBeDisabled();
+});
+
+test('à l’ouverture : les personnes déjà invitées en base sont en « Invité »', async () => {
+  mockBackend(undefined, [BOB, BEA], [{ user: BOB, role: 'guest', status: 'invited' }]);
+  await renderScreen();
+  await search('ma');
+
+  expect(String((globalThis.fetch as jest.Mock).mock.calls[0][0])).toMatch(/\/events\/evt1\/participants$/);
+  expect(button(/Invité/)).toBeDisabled();
+  expect(buttons(/Ajouter/)).toHaveLength(1); // seule Béa reste à ajouter
 });
 
 test("le backend refuse (guest) → message d'erreur, la liste est gardée", async () => {
