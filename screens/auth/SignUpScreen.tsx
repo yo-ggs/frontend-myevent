@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Alert,
   Image,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -84,11 +83,13 @@ export default function SignUpScreen() {
   }
 
   return (
-    <ImageBackground
-      source={require('../../assets/background.png')}
-      style={styles.fullScreen}
-      resizeMode="cover"
-    >
+    <View style={styles.fullScreen}>
+      <Image
+        source={require('../../assets/background.png')}
+        style={styles.backgroundImage}
+        resizeMode="cover"
+        accessible={false}
+      />
       <LinearGradient
         colors={['#27173588', '#361C408F', '#1C1022F5']}
         locations={[0, 0.4, 1]}
@@ -206,12 +207,19 @@ export default function SignUpScreen() {
           </KeyboardAvoidingView>
         </SafeAreaView>
       </LinearGradient>
-    </ImageBackground>
+    </View>
   );
 }
 const styles = StyleSheet.create({
   fullScreen: {
     flex: 1,
+  },
+  backgroundImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   content: {
     flexGrow: 1,
