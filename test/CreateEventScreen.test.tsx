@@ -19,16 +19,33 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: () => mockPickImage(),
 }));
 
-// Faux sélecteur de date : un bouton qui choisit le 15/01/2030 à 19h30
-jest.mock('@react-native-community/datetimepicker', () => {
+// Faux sélecteur de date : quand il est ouvert, un bouton « Valider » choisit le 15/01/2030 à 19h30
+jest.mock('react-native-modal-datetime-picker', () => {
   const { Pressable, Text } = require('react-native');
-  return ({ mode, onChange }: { mode: string; onChange: Function }) => (
-    <Pressable
-      onPress={() => onChange({ type: 'set' }, new Date(2030, 0, 15, 19, 30))}
-    >
-      <Text>{`Valider ${mode}`}</Text>
-    </Pressable>
-  );
+  return ({
+    isVisible,
+    mode,
+    onConfirm,
+  }: {
+    isVisible: boolean;
+    mode: string;
+    onConfirm: Function;
+  }) =>
+    isVisible ? (
+      <Pressable onPress={() => onConfirm(new Date(2030, 0, 15, 19, 30))}>
+        <Text>{`Valider ${mode}`}</Text>
+      </Pressable>
+    ) : null;
+});
+
+// Faux service de suggestions d'adresses (IGN) : par défaut, aucune suggestion
+const mockAddressSearch = (features: object[] = []) =>
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    json: async () => ({ features }),
+  } as Response);
+
+beforeEach(() => {
+  mockAddressSearch();
 });
 
 // L'écran utilise le fetch d'expo/fetch : on le remplace par un faux
@@ -90,20 +107,15 @@ const chooseDateAndTime = async () => {
 
 const chooseType = (label: string) => fireEvent.press(screen.getByText(label));
 
-const submit = () =>
-  fireEvent.press(screen.getByRole('button', { name: 'Créer un événement' }));
+const submit = () => fireEvent.press(screen.getByRole('button', { name: 'Créer un événement' }));
 
 // Récupère les champs du formulaire envoyé à POST /events
 const sentFields = () => {
-  const call = mockFetch.mock.calls.find(([url]) =>
-    String(url).endsWith('/events'),
-  );
+  const call = mockFetch.mock.calls.find(([url]) => String(url).endsWith('/events'));
   const body = call[1].body;
   const entries =
     typeof body.getParts === 'function'
-      ? body
-          .getParts()
-          .map((part: any) => [part.fieldName, part.string ?? part]) // FormData de React Native
+      ? body.getParts().map((part: any) => [part.fieldName, part.string ?? part]) // FormData de React Native
       : Array.from(body.entries());
   return { options: call[1], fields: Object.fromEntries(entries) };
 };
@@ -130,9 +142,7 @@ test('nom vide → erreur, aucun appel au backend', async () => {
   await chooseDateAndTime();
   await submit();
 
-  expect(
-    await screen.findByText('Donne un nom à ton event.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Donne un nom à ton event.')).toBeOnTheScreen();
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
@@ -143,9 +153,7 @@ test('date ou heure manquante → erreur', async () => {
   await typeTitle('Apéro de fin de formation');
   await submit();
 
-  expect(
-    await screen.findByText('Choisis une date et une heure.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Choisis une date et une heure.')).toBeOnTheScreen();
 });
 
 test('date passée → erreur', async () => {
@@ -157,9 +165,7 @@ test('date passée → erreur', async () => {
   await chooseDateAndTime(); // 15/01/2030 : dans le passé
   await submit();
 
-  expect(
-    await screen.findByText('La date doit être dans le futur.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('La date doit être dans le futur.')).toBeOnTheScreen();
 });
 
 test('type manquant → erreur', async () => {
@@ -187,9 +193,7 @@ test('virtuel sans lien valide → erreur', async () => {
   );
   await submit();
 
-  expect(
-    await screen.findByText('Ajoute un lien valide (https://…).'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Ajoute un lien valide (https://…).')).toBeOnTheScreen();
 });
 
 test('adresse introuvable → message du backend affiché', async () => {
@@ -205,16 +209,11 @@ test('adresse introuvable → message du backend affiché', async () => {
   await typeTitle('Apéro');
   await chooseDateAndTime();
   await chooseType('Apéro');
-  await fireEvent.changeText(
-    screen.getByPlaceholderText('Adresse du lieu'),
-    'zzzzzz',
-  );
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), 'zzzzzz');
   await submit();
 
   expect(
-    await screen.findByText(
-      'Adresse introuvable. Vérifie la rue et le code postal.',
-    ),
+    await screen.findByText('Adresse introuvable. Vérifie la rue et le code postal.'),
   ).toBeOnTheScreen();
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
 });
@@ -329,8 +328,64 @@ test("le backend refuse → message d'erreur, pas de redirection", async () => {
   );
   await submit();
 
-  expect(
-    await screen.findByText('Impossible de créer l’événement.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Impossible de créer l’événement.')).toBeOnTheScreen();
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
+});
+
+// ---------- Suggestions d'adresses ----------
+
+const RIVOLI = {
+  properties: {
+    id: 'rivoli-1',
+    label: '1 Rue de Rivoli 75001 Paris',
+    name: '1 Rue de Rivoli',
+    postcode: '75001',
+    city: 'Paris',
+  },
+};
+
+test("en tapant l'adresse → suggestions proposées", async () => {
+  const searchSpy = mockAddressSearch([RIVOLI]);
+  await renderScreen();
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '1 rue de riv');
+
+  expect(await screen.findByText('1 Rue de Rivoli')).toBeOnTheScreen();
+  expect(screen.getByText('75001 Paris')).toBeOnTheScreen();
+  expect(String(searchSpy.mock.calls[0][0])).toContain('q=1%20rue%20de%20riv');
+});
+
+test('choisir une suggestion → remplit le champ et envoie cette adresse', async () => {
+  mockAddressSearch([RIVOLI]);
+  mockBackend({
+    status: 201,
+    body: { result: true, event: { _id: 'evt321' } },
+  });
+  await renderScreen();
+
+  await typeTitle('Apéro');
+  await chooseDateAndTime();
+  await chooseType('Apéro');
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '1 rue de riv');
+  await fireEvent.press(await screen.findByText('1 Rue de Rivoli'));
+
+  expect(screen.getByPlaceholderText('Adresse du lieu').props.value).toBe(
+    '1 Rue de Rivoli 75001 Paris',
+  );
+  expect(screen.queryByText('75001 Paris')).toBeNull(); // la liste est fermée
+
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields.address).toBe('1 Rue de Rivoli 75001 Paris');
+});
+
+test('moins de 3 lettres → aucune recherche', async () => {
+  const searchSpy = mockAddressSearch([RIVOLI]);
+  await renderScreen();
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), 'ru');
+  await new Promise((resolve) => setTimeout(resolve, 400)); // plus que le délai de 300 ms
+
+  expect(searchSpy).not.toHaveBeenCalled();
+  expect(screen.queryByText('1 Rue de Rivoli')).toBeNull();
 });
