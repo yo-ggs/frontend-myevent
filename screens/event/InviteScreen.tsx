@@ -1,14 +1,346 @@
-import { useNavigation } from "@react-navigation/native";
-import { AppText, Button, Screen } from "../../components/ui";
+import { useEffect, useState } from "react";
+import { ScrollView, Share, StyleSheet, View } from "react-native";
+import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
+import { useSelector } from "react-redux";
+import * as Clipboard from "expo-clipboard";
 
-// Écran provisoire : nom de l'écran + boutons pour tester la navigation.
+import {
+  AppText,
+  Button,
+  Field,
+  Glass,
+  Header,
+  Screen,
+  SearchBar,
+} from "../../components/ui";
+import UserRow, { USER_ROW_HEIGHT } from "../../components/UserRow";
+import { UserState } from "../../reducers/user";
+import { RootStackParams } from "../../types/navigation";
+import { colors, radius } from "../../styles/theme";
+
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+// Adresse de base des liens d'invitation (à confirmer quand le backend gérera les liens)
+const INVITE_BASE_URL = "https://myevent.app/i/";
+// Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
+const MAX_RESULTS = 10;
+const VISIBLE_RESULTS = 5;
+const LIST_PADDING = 6; // marge en haut et en bas des listes
+
+// Un user renvoyé par GET /users/search
+type FoundUser = {
+  _id: string;
+  firstname: string;
+  lastname: string;
+  avatar?: { url: string };
+};
+
+// Écran 04c « Inviter des participants »
 export default function InviteScreen() {
   const navigation = useNavigation();
+  const { eventId, title, visibility, inviteToken } =
+    useRoute<RouteProp<RootStackParams, "Invite">>().params;
+  const token = useSelector(
+    (state: { user: UserState }) => state.user.value.token,
+  );
+
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<FoundUser[]>([]); // résultats de la recherche en cours
+  const [toInvite, setToInvite] = useState<FoundUser[]>([]); // « Liste d'invitation à envoyer »
+  const [sentIds, setSentIds] = useState<string[]>([]); // déjà invités (envoyés pendant cette visite)
+  const [copied, setCopied] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const inviteLink = inviteToken ? `${INVITE_BASE_URL}${inviteToken}` : null;
+  const subtitle = title
+    ? [title, visibility && (visibility === "private" ? "privé" : "public")]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setResults([]);
+      return;
+    }
+
+    let cancelled = false; // ignore la réponse si l'utilisateur a retapé entre-temps
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `${BACKEND_URL}/users/search?q=${encodeURIComponent(q)}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        const data = await response.json();
+        if (cancelled) return;
+        if (data.result) {
+          setResults(data.users.slice(0, MAX_RESULTS)); // le backend en renvoie déjà 10 max : sécurité
+          setError("");
+        } else {
+          setError(data.error ?? "Recherche impossible.");
+        }
+      } catch {
+        if (!cancelled) setError("Recherche impossible. Vérifie ta connexion.");
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, token]);
+
+  // ---------- Lien d'invitation ----------
+
+  const copyLink = async () => {
+    if (!inviteLink) return;
+    await Clipboard.setStringAsync(inviteLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // Ouvre la fenêtre de partage d'iOS ou d'Android
+  const shareLink = async () => {
+    if (!inviteLink) return;
+    try {
+      await Share.share({
+        message: `Rejoins « ${title ?? "mon event"} » sur myEvent : ${inviteLink}`,
+      });
+    } catch {
+      setError("Partage impossible.");
+    }
+  };
+
+  // ---------- Liste d'invitation ----------
+
+  const add = (user: FoundUser) => {
+    setMessage("");
+    setToInvite((list) =>
+      list.some((u) => u._id === user._id) ? list : [...list, user],
+    );
+  };
+
+  const remove = (id: string) => {
+    setToInvite((list) => list.filter((u) => u._id !== id));
+  };
+
+  const sendInvitations = async () => {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      const response = await fetch(`${BACKEND_URL}/events/${eventId}/invite`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userIds: toInvite.map((u) => u._id) }),
+      });
+      const data = await response.json();
+      if (!data.result)
+        return setError(data.error ?? "Invitations impossibles.");
+
+      setSentIds((ids) => [
+        ...ids,
+        ...data.invited,
+        ...data.alreadyParticipants,
+      ]);
+      setToInvite([]);
+
+      const count = data.invited.length;
+      let text =
+        count > 1
+          ? `${count} invitations envoyées.`
+          : count === 1
+            ? "1 invitation envoyée."
+            : "";
+      if (data.alreadyParticipants.length > 0) {
+        text += `${text ? " " : ""}${data.alreadyParticipants.length} déjà invité(s).`;
+      }
+      setMessage(text);
+    } catch {
+      setError("Invitations impossibles. Vérifie ta connexion.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Bouton à droite d'un résultat de recherche : Invité (déjà envoyé) / Ajouté (dans la liste) / Ajouter
+  const resultAction = (user: FoundUser) => {
+    if (sentIds.includes(user._id)) {
+      // opacity: 1 → garde le rose plein de la maquette malgré disabled
+      return (
+        <Button
+          size="S"
+          icon="check"
+          label="Invité"
+          disabled
+          style={{ opacity: 1 }}
+        />
+      );
+    }
+    if (toInvite.some((u) => u._id === user._id)) {
+      return (
+        <Button
+          size="S"
+          variant="verreRose"
+          icon="check"
+          label="Ajouté"
+          onPress={() => remove(user._id)}
+        />
+      );
+    }
+    return (
+      <Button
+        size="S"
+        variant="plein"
+        icon="plus"
+        label="Ajouter"
+        onPress={() => add(user)}
+      />
+    );
+  };
 
   return (
-    <Screen style={{ flexGrow: 1, justifyContent: "center" }}>
-      <AppText variant="titleL" style={{ textAlign: "center" }}>InviteScreen</AppText>
-      <Button label="Terminé" onPress={() => navigation.goBack()} />
+    <Screen>
+      <Header
+        title="Inviter"
+        subtitle={subtitle}
+        right={
+          <Button
+            size="S"
+            variant="verre"
+            label="Terminé"
+            onPress={() => navigation.goBack()}
+          />
+        }
+      />
+
+      {/* Lien d'invitation */}
+      <AppText variant="label">Lien d’invitation</AppText>
+      <View style={styles.linkRow}>
+        <Field
+          icon="link"
+          value={
+            inviteLink
+              ? inviteLink.replace(/^https?:\/\//, "")
+              : "Lien bientôt disponible"
+          }
+          editable={false}
+          containerStyle={{ flex: 1 }}
+        />
+        <Button
+          label={copied ? "Copié" : "Copier"}
+          onPress={copyLink}
+          disabled={!inviteLink}
+          style={styles.copy}
+        />
+      </View>
+      <Button
+        label="Partager le lien d’invitation"
+        icon="share"
+        onPress={shareLink}
+        disabled={!inviteLink}
+      />
+
+      {/* Recherche */}
+      <AppText variant="label">Ajouter à la liste d’invitation</AppText>
+      <Glass rounded={radius.l}>
+        <SearchBar
+          placeholder="Chercher un nom…"
+          value={query}
+          onChangeText={setQuery}
+        />
+        {/* 5 lignes visibles, les suivantes en faisant défiler */}
+        <ScrollView
+          style={{
+            maxHeight: USER_ROW_HEIGHT * VISIBLE_RESULTS + LIST_PADDING * 2,
+          }}
+          contentContainerStyle={styles.list}
+          nestedScrollEnabled // Android : sinon la liste ne défile pas dans l'écran qui défile déjà
+          keyboardShouldPersistTaps="handled" // « Ajouter » marche du premier coup, même clavier ouvert
+        >
+          {query.trim() !== "" && results.length === 0 && error === "" && (
+            <AppText variant="small" style={styles.hint}>
+              Aucun résultat.
+            </AppText>
+          )}
+          {results.map((user, i) => (
+            <UserRow
+              key={user._id}
+              firstname={user.firstname}
+              lastname={user.lastname}
+              avatarUrl={user.avatar?.url}
+              index={i}
+            >
+              {resultAction(user)}
+            </UserRow>
+          ))}
+        </ScrollView>
+      </Glass>
+
+      {/* Liste à vérifier avant l'envoi */}
+      {toInvite.length > 0 && (
+        <>
+          <AppText variant="label">Liste d’invitation à envoyer</AppText>
+          <Glass rounded={radius.l} style={styles.list}>
+            {toInvite.map((user, i) => (
+              <UserRow
+                key={user._id}
+                firstname={user.firstname}
+                lastname={user.lastname}
+                avatarUrl={user.avatar?.url}
+                index={i}
+              >
+                <Button
+                  size="S"
+                  variant="verreRose"
+                  icon="x"
+                  label="Retirer"
+                  onPress={() => remove(user._id)}
+                />
+              </UserRow>
+            ))}
+          </Glass>
+        </>
+      )}
+
+      {message !== "" && (
+        <AppText variant="small" style={styles.hint}>
+          {message}
+        </AppText>
+      )}
+      {error !== "" && (
+        <AppText variant="small" style={styles.error}>
+          {error}
+        </AppText>
+      )}
+
+      <Button
+        label="Envoyer les invitations"
+        icon="send"
+        onPress={sendInvitations}
+        loading={loading}
+        disabled={toInvite.length === 0}
+      />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  linkRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  copy: { minWidth: 100 },
+  list: { paddingVertical: LIST_PADDING },
+  hint: {
+    color: colors.textSecondary,
+    textAlign: "center",
+    paddingVertical: 8,
+  },
+  error: { color: colors.rose, textAlign: "center" },
+});

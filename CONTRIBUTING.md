@@ -16,6 +16,7 @@ Règles de travail de l'équipe sur ce dépôt. C'est le même fonctionnement qu
 | Noms de branches | `feature/...` (nouvelle fonctionnalité), `fix/...` (correction), `chore/...` (config, outils, doc) |
 | Messages de commit | Courts, clairs, au présent : `ajout de l'écran de connexion` |
 | Gestionnaire de paquets | **Yarn uniquement** (pas de `npm install`, pour ne pas créer de `package-lock.json`) |
+| Paquets Expo (`expo-…`, ou librairie native) | `npx expo install <paquet>` plutôt que `yarn add` : il passe aussi par Yarn, mais choisit la version compatible avec notre SDK Expo |
 | Ajouter une librairie | `npx expo install <paquet>` plutôt que `yarn add` : Expo choisit la version compatible avec le SDK (et utilise Yarn tout seul) |
 | Librairies natives | Seulement celles incluses dans **Expo Go** : l'app n'a pas de build natif. Vérifier sur la page de la librairie dans la [doc Expo](https://docs.expo.dev/versions/latest/) |
 | Secrets | Jamais de secret dans le front : tout ce qui est dans l'app peut être lu. Les clés restent dans le `.env` du backend |
