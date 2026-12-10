@@ -10,17 +10,22 @@ export default function Chip({
   onPress,
   style,
   flat,
+  activeTextColor,
 }: {
   label: string;
   active?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   flat?: boolean;
+  activeTextColor?: string;
 }) {
   const text = (
     <AppText
-      variant="small"
-      style={{ fontFamily: 'BodyMedium', color: active ? colors.onRose : colors.text }}
+      variant='small'
+      style={{
+        fontFamily: 'BodyMedium',
+        color: active ? (activeTextColor ?? colors.onRose) : colors.text,
+      }}
       numberOfLines={1}
     >
       {label}
@@ -34,7 +39,7 @@ export default function Chip({
   };
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole='button'
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
       style={style}

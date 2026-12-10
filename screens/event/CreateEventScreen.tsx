@@ -196,20 +196,20 @@ export default function CreateEventScreen() {
 
   return (
     <Screen withTabBar>
-      <Header title="Nouvel event" />
+      <Header title='Nouvel event' />
 
       {/* Photo de couverture : même format que sur la page de l'event */}
       <Pressable
         onPress={choosePhoto}
-        accessibilityRole="button"
+        accessibilityRole='button'
         style={[styles.cover, photo && styles.coverWithPhoto]}
       >
         {photo ? (
-          <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode="cover" />
+          <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
         ) : (
           <View style={styles.row}>
-            <Icon name="image" size={18} color={colors.textSecondary} />
-            <AppText variant="small" style={{ color: colors.textSecondary }}>
+            <Icon name='image' size={18} color={colors.textSecondary} />
+            <AppText variant='small' style={{ color: colors.textSecondary }}>
               Photo de couverture
             </AppText>
           </View>
@@ -218,25 +218,25 @@ export default function CreateEventScreen() {
 
       {/* Nom */}
       <Field
-        placeholder="Nom de l’event…"
+        placeholder='Nom de l’event…'
         value={title}
         onChangeText={setTitle}
-        actionIcon="edit"
+        actionIcon='edit'
       />
 
       {/* Date + heure */}
       <View style={styles.row}>
-        <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole="button">
+        <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole='button'>
           <Glass rounded={radius.l} style={styles.pickerField}>
-            <Icon name="calendar" size={18} color={colors.textSecondary} />
+            <Icon name='calendar' size={18} color={colors.textSecondary} />
             <AppText style={{ color: day ? colors.text : colors.textMuted }}>
               {day ? day.toLocaleDateString('fr-FR') : 'Date…'}
             </AppText>
           </Glass>
         </Pressable>
-        <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole="button">
+        <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
           <Glass rounded={radius.l} style={styles.pickerField}>
-            <Icon name="clock" size={18} color={colors.textSecondary} />
+            <Icon name='clock' size={18} color={colors.textSecondary} />
             <AppText style={{ color: time ? colors.text : colors.textMuted }}>
               {time
                 ? time.toLocaleTimeString('fr-FR', {
@@ -255,20 +255,20 @@ export default function CreateEventScreen() {
           date={pickerValue}
           minimumDate={picker === 'date' ? new Date() : undefined}
           display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
-          locale="fr-FR"
+          locale='fr-FR'
           is24Hour
-          themeVariant="light"
+          themeVariant='light'
           isDarkModeEnabled={false}
           accentColor={colors.rose}
-          confirmTextIOS="Valider"
-          cancelTextIOS="Annuler"
+          confirmTextIOS='Valider'
+          cancelTextIOS='Annuler'
           onConfirm={onConfirm}
           onCancel={() => setPicker(null)}
         />
       )}
 
       {/* Type : une ligne qu'on fait glisser */}
-      <AppText variant="label">Type d’event</AppText>
+      <AppText variant='label'>Type d’event</AppText>
       <Glass rounded={radius.l} style={styles.chipsBox}>
         <ScrollView
           horizontal
@@ -288,12 +288,12 @@ export default function CreateEventScreen() {
       {type === 'autre' && (
         <Glass rounded={radius.pill} style={styles.customTypeBox}>
           <TextInput
-            placeholder="Précise le type (ex. Baptême)"
+            placeholder='Précise le type (ex. Baptême)'
             placeholderTextColor={colors.textMuted}
             value={customType}
             onChangeText={setCustomType}
             maxLength={30}
-            returnKeyType="done" // la touche « OK » ferme le clavier
+            returnKeyType='done' // la touche « OK » ferme le clavier
             style={styles.customTypeInput}
           />
         </Glass>
@@ -330,15 +330,15 @@ export default function CreateEventScreen() {
             <Pressable
               key={s.id}
               onPress={() => chooseAddress(s)}
-              accessibilityRole="button"
+              accessibilityRole='button'
               style={[styles.suggestion, index > 0 && styles.suggestionBorder]}
             >
-              <Icon name="pin" size={14} color={colors.textSecondary} />
+              <Icon name='pin' size={14} color={colors.textSecondary} />
               <View style={{ flex: 1 }}>
-                <AppText variant="small" style={styles.suggestionName}>
+                <AppText variant='small' style={styles.suggestionName}>
                   {s.name}
                 </AppText>
-                <AppText variant="micro">{s.context}</AppText>
+                <AppText variant='micro'>{s.context}</AppText>
               </View>
             </Pressable>
           ))}
@@ -367,47 +367,56 @@ export default function CreateEventScreen() {
           return (
             <Pressable
               key={v.value}
-              style={[styles.half, styles.visibility, active && styles.visibilityActive]}
+              style={styles.half}
               onPress={() => setVisibility(v.value)}
-              accessibilityRole="button"
+              accessibilityRole='button'
               accessibilityState={{ selected: active }}
             >
-              <Icon name={v.icon} size={18} color={active ? colors.rose : colors.text} />
-              <View>
-                <AppText variant="cardTitle">{v.label}</AppText>
-                <AppText variant="micro">{v.hint}</AppText>
-              </View>
+              <Glass
+                rounded={radius.l}
+                style={[styles.visibility, active && styles.visibilityActive]}
+              >
+                <Icon name={v.icon} size={20} color={active ? colors.rose : colors.text} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant='cardTitle' style={styles.visibilityTitle}>
+                    {v.label}
+                  </AppText>
+                  <AppText variant='small' style={styles.visibilityHint} numberOfLines={1}>
+                    {v.hint}
+                  </AppText>
+                </View>
+              </Glass>
             </Pressable>
           );
         })}
       </View>
 
       {/* Coorganisateur : prévu dans une prochaine user story */}
-      <Pressable disabled accessibilityRole="button" style={styles.disabledRow}>
+      <Pressable disabled accessibilityRole='button' style={styles.disabledRow}>
         <Glass rounded={radius.l} style={styles.optionRow}>
-          <Icon name="users" size={18} color={colors.textSecondary} />
+          <Icon name='users' size={18} color={colors.textSecondary} />
           <AppText style={{ flex: 1, color: colors.textSecondary }}>
             Ajouter un coorganisateur
           </AppText>
-          <AppText variant="micro">bientôt</AppText>
+          <AppText variant='micro'>bientôt</AppText>
         </Glass>
       </Pressable>
 
       {/* Liste des invités */}
       <Glass rounded={radius.l} style={styles.optionRow}>
-        <AppText variant="small" style={{ flex: 1 }}>
+        <AppText variant='small' style={{ flex: 1 }}>
           Afficher la liste des invités
         </AppText>
         <Toggle value={showGuestList} onChange={setShowGuestList} />
       </Glass>
 
       {error !== '' && (
-        <AppText variant="small" style={styles.error}>
+        <AppText variant='small' style={styles.error}>
           {error}
         </AppText>
       )}
 
-      <Button label="Créer un événement" onPress={handleCreate} loading={loading} />
+      <Button label='Créer un événement' onPress={handleCreate} loading={loading} />
     </Screen>
   );
 }
@@ -439,15 +448,13 @@ const styles = StyleSheet.create({
   visibility: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.l,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   visibilityActive: {
     borderColor: colors.rose,
-    backgroundColor: colors.roseSoft,
+    borderWidth: 2,
   },
   disabledRow: { opacity: 0.55 },
   optionRow: {
@@ -479,4 +486,6 @@ const styles = StyleSheet.create({
   },
   suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
   suggestionName: { fontFamily: fonts.bodyMedium },
+  visibilityTitle: { fontSize: 18, lineHeight: 22 },
+  visibilityHint: { color: colors.textSecondary },
 });
