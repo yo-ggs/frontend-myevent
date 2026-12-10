@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
@@ -161,8 +171,7 @@ export default function CreateEventScreen() {
       // Le backend géocode l’adresse et envoie la couverture à Cloudinary.
       const formData = new FormData();
       formData.append('title', title.trim());
-      formData.append('type', type);
-      if (type === 'autre') formData.append('customType', customType.trim());
+      formData.append('type', type === 'autre' ? customType.trim() : type);
       formData.append('date', date.toISOString());
       formData.append('format', format);
       formData.append('visibility', visibility);
@@ -196,6 +205,25 @@ export default function CreateEventScreen() {
   };
 
   const [customType, setCustomType] = useState(''); // précision quand le type est « Autre »
+  const [typeModalOpen, setTypeModalOpen] = useState(false); // fenêtre « Nouveau type » ouverte
+  const [draftType, setDraftType] = useState(''); // texte tapé dans la fenêtre
+
+  // « Autre » : ouvre la fenêtre, pré-remplie avec le type déjà créé
+  const openTypeModal = () => {
+    setDraftType(customType);
+    setTypeModalOpen(true);
+  };
+
+  // « Créer le type » : enregistre le texte et sélectionne « Autre »
+  const confirmType = () => {
+    if (!draftType.trim()) return;
+    setCustomType(draftType.trim());
+    setType('autre');
+    setTypeModalOpen(false);
+  };
+
+  // « Annuler » : ferme sans rien changer
+  const cancelType = () => setTypeModalOpen(false);
 
   // Remet le formulaire à zéro (après une création réussie)
   function resetForm() {
@@ -302,24 +330,37 @@ export default function CreateEventScreen() {
               key={t.value}
               label={t.value === 'autre' && customType.trim() ? customType.trim() : t.label}
               active={type === t.value}
-              onPress={() => setType(t.value)}
+              onPress={() => (t.value === 'autre' ? openTypeModal() : setType(t.value))}
             />
           ))}
         </ScrollView>
       </Glass>
-      {type === 'autre' && (
-        <Glass rounded={radius.pill} style={styles.customTypeBox}>
-          <TextInput
-            placeholder='Précise le type (ex. Baptême)'
-            placeholderTextColor={colors.textMuted}
-            value={customType}
-            onChangeText={setCustomType}
-            maxLength={30}
-            returnKeyType='done' // la touche « OK » ferme le clavier
-            style={styles.customTypeInput}
-          />
-        </Glass>
-      )}
+      {/* Fenêtre « Nouveau type d'event » (ouverte par la chip « Autre ») */}
+      <Modal visible={typeModalOpen} transparent animationType='fade' onRequestClose={cancelType}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.modalCard}>
+            <AppText variant='titleM'>Nouveau type d’event</AppText>
+            <Glass rounded={radius.pill} style={styles.customTypeBox}>
+              <TextInput
+                placeholder='Précise le type (ex. Baptême)'
+                placeholderTextColor={colors.textMuted}
+                value={draftType}
+                onChangeText={setDraftType}
+                maxLength={30}
+                autoFocus
+                returnKeyType='done'
+                onSubmitEditing={confirmType}
+                style={styles.customTypeInput}
+              />
+            </Glass>
+            <Button label='Créer le type' onPress={confirmType} disabled={!draftType.trim()} />
+            <Button label='Annuler' variant='verre' onPress={cancelType} />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Format + lieu ou lien */}
       <Segmented
@@ -369,27 +410,6 @@ export default function CreateEventScreen() {
           </Glass>
         )}
       </View>
-
-      {suggestions.length > 0 && (
-        <Glass rounded={radius.l} style={styles.suggestions}>
-          {suggestions.map((s, index) => (
-            <Pressable
-              key={s.id}
-              onPress={() => chooseAddress(s)}
-              accessibilityRole='button'
-              style={[styles.suggestion, index > 0 && styles.suggestionBorder]}
-            >
-              <Icon name='pin' size={14} color={colors.textSecondary} />
-              <View style={{ flex: 1 }}>
-                <AppText variant='small' style={styles.suggestionName}>
-                  {s.name}
-                </AppText>
-                <AppText variant='micro'>{s.context}</AppText>
-              </View>
-            </Pressable>
-          ))}
-        </Glass>
-      )}
 
       {/* Public / Privé */}
       <View style={styles.row}>
@@ -540,4 +560,16 @@ const styles = StyleSheet.create({
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(28, 16, 34, 0.55)', // fond sombre derrière la fenêtre
+  },
+  modalCard: {
+    backgroundColor: colors.page,
+    borderRadius: radius.xl,
+    padding: 20,
+    gap: 14,
+  },
 });

@@ -60,7 +60,7 @@ const baseEvent = {
 };
 
 // Simule le backend : GET renvoie l'event, PUT renvoie l'event modifié avec les champs envoyés
-const fetchMock = (myRole: string | null) =>
+const fetchMock = (myRole: string | null, eventOverrides: object = {}) =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     let body: object;
     // Service d'adresses (suggestions pendant la saisie)
@@ -84,7 +84,7 @@ const fetchMock = (myRole: string | null) =>
     else
       body = {
         result: true,
-        event: baseEvent,
+        event: { ...baseEvent, ...eventOverrides },
         myRole,
         myStatus: 'accepted',
         participants: [],
@@ -191,6 +191,51 @@ test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async (
   await fireEvent.press(screen.getByText('Concert'));
   await fireEvent.press(screen.getByText('Enregistrer'));
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'concert' }));
+});
+
+test('type créé (« Finance ») → sa chip remplace « Autre » dans « Ajout type »', async () => {
+  fetchMock('admin', { type: 'Finance' });
+  await renderAs('u-admin');
+  await fireEvent.press(await screen.findByLabelText('Modifier le type'));
+
+  expect(screen.getByRole('button', { name: 'Finance' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Autre' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Concert' })).toBeOnTheScreen();
+});
+
+test('modifier le type créé → fenêtre pré-remplie, puis PUT { type: "Bourse" }', async () => {
+  const spy = fetchMock('admin', { type: 'Finance' });
+  await renderAs('u-admin');
+  await fireEvent.press(await screen.findByLabelText('Modifier le type'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Finance' }));
+
+  expect(screen.getByText('Modifier le type')).toBeOnTheScreen();
+  expect(screen.getByPlaceholderText('Précise le type (ex. Baptême)').props.value).toBe('Finance');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Précise le type (ex. Baptême)'),
+    'Bourse',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Valider' }));
+
+  expect(screen.getByRole('button', { name: 'Bourse' })).toBeOnTheScreen(); // la chip a changé
+  await fireEvent.press(screen.getByText('Enregistrer'));
+  await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'Bourse' }));
+});
+
+test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }', async () => {
+  const spy = fetchMock('admin', { type: 'apero' });
+  await renderAs('u-admin');
+  await fireEvent.press(await screen.findByLabelText('Modifier le type'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Autre' }));
+
+  expect(screen.getByText('Nouveau type d’event')).toBeOnTheScreen();
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Précise le type (ex. Baptême)'),
+    'Finance',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Valider' }));
+  await fireEvent.press(screen.getByText('Enregistrer'));
+  await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'Finance' }));
 });
 
 test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
@@ -335,4 +380,16 @@ test('le nom est limité à 32 caractères dans la fenêtre d’édition', async
   await renderAs('u-createur');
   await fireEvent.press(await screen.findByLabelText('Modifier le nom'));
   expect(screen.getByPlaceholderText('Nom de l’événement').props.maxLength).toBe(32);
+});
+
+test('« Afficher la liste des invités » → PUT /events/:id { showGuestList: false }', async () => {
+  const spy = fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByRole('switch'));
+  await waitFor(() =>
+    expect(putCalls(spy)).toEqual([
+      { url: 'http://backend.test/events/ev1', body: { showGuestList: false } },
+    ]),
+  );
+  expect(screen.getByRole('switch')).not.toBeChecked();
 });

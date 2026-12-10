@@ -89,15 +89,14 @@ export default function NotificationsScreen() {
 
   function replyToInvitation(eventId: string, status: Reply) {
     return runAction(async () => {
-      const data = await request<{ participant: { status: Reply } }>(
-        token,
-        `/events/${encodeURIComponent(eventId)}/participation`,
-        { method: 'PUT', body: JSON.stringify({ status }) },
-      );
+      const path = `/events/${encodeURIComponent(eventId)}/participation`;
+      // Accepter : statut « participe ». Refuser = quitter l'event (on n'en fait plus partie du tout).
+      if (status === 'declined') await request(token, path, { method: 'DELETE' });
+      else await request(token, path, { method: 'PUT', body: JSON.stringify({ status }) });
       updateItems((current) =>
         current.map((item) =>
           item.type === 'invitation' && item.event?._id === eventId
-            ? { ...item, participationStatus: data.participant.status }
+            ? { ...item, participationStatus: status }
             : item,
         ),
       );

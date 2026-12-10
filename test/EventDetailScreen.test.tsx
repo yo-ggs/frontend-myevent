@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -6,6 +7,7 @@ import EventDetailScreen from '../screens/event/EventDetailScreen';
 
 // Fausse navigation : l'écran reçoit eventId en paramètre, et useFocusEffect charge les données au montage
 const mockNavigate = jest.fn();
+const mockReset = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
   return {
@@ -14,7 +16,7 @@ jest.mock('@react-navigation/native', () => {
       navigate: mockNavigate,
       goBack: jest.fn(),
       canGoBack: () => true,
-      reset: jest.fn(),
+      reset: mockReset,
     }),
     useRoute: () => ({ params: { eventId: 'ev1' } }),
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
@@ -40,7 +42,7 @@ const detailResponse = (myRole: string | null) => ({
     organiser: user1,
   },
   myRole,
-  myStatus: myRole ? 'accepted' : null,
+  myStatus: myRole ? (mockStatus ?? 'accepted') : null,
   participants: [
     { _id: 'p1', user: user1, role: 'organiser' },
     { _id: 'p2', user: lou, role: 'admin' },
@@ -82,12 +84,13 @@ const feedResponse = {
 
 // Simule le backend : répond selon l'URL appelée
 let mockRole: string | null = 'organiser';
+let mockStatus: string | null = null; // null → accepted par défaut
 const fetchMock = () =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     const body = url.endsWith('/publications')
       ? feedResponse
-      : url.includes('/pin')
+      : url.includes('/pin') || url.endsWith('/participation')
         ? { result: true }
         : detailResponse(mockRole);
     return { ok: true, status: 200, json: async () => body } as Response;
@@ -119,6 +122,8 @@ const renderScreen = async () => {
 afterEach(() => {
   jest.restoreAllMocks();
   mockNavigate.mockClear();
+  mockReset.mockClear();
+  mockStatus = null;
 });
 
 test("charge l'event depuis le backend (GET /events/:id et /publications) avec le token", async () => {
@@ -188,13 +193,13 @@ test('épingler → appelle PUT /publications/:id/pin et remonte le post avec le
   expect(json.indexOf('Le lien de la cagnotte')).toBeLessThan(json.indexOf('Le DJ a confirmé'));
 });
 
-test('le compte à rebours est entre la description et « Ils participent »', async () => {
+test('le compte à rebours est entre la description et « Les invités »', async () => {
   mockRole = 'guest';
   fetchMock();
   await renderScreen();
   const json = JSON.stringify(screen.toJSON());
   expect(json.indexOf('Vin chaud, DJ set')).toBeLessThan(json.indexOf('jours'));
-  expect(json.indexOf('jours')).toBeLessThan(json.indexOf('Ils participent'));
+  expect(json.indexOf('jours')).toBeLessThan(json.indexOf('Les invités'));
 });
 
 test('erreur du backend (ex. event privé) → message et bouton Réessayer', async () => {
@@ -211,4 +216,89 @@ test('erreur du backend (ex. event privé) → message et bouton Réessayer', as
   );
   expect(await screen.findByText("Tu n'as pas accès à cet événement.")).toBeOnTheScreen();
   expect(screen.getByText('Réessayer')).toBeOnTheScreen();
+});
+
+// Appels du fetch espionné vers l'URL donnée, avec la méthode et le corps envoyés
+const callsTo = (spy: jest.SpyInstance, url: string) =>
+  spy.mock.calls
+    .filter(([u]) => String(u) === url)
+    .map(([, init]) => ({
+      method: (init as RequestInit)?.method ?? 'GET',
+      body: (init as RequestInit)?.body
+        ? JSON.parse(String((init as RequestInit).body))
+        : undefined,
+    }));
+
+test("organisateur → pas d'interrupteur de participation ni de bouton Quitter", async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByLabelText('Quitter l’événement')).toBeNull();
+});
+
+test('participant confirmé → « Je participe » (activé) ; un appui passe à declined', async () => {
+  mockRole = 'guest';
+  const spy = fetchMock();
+  await renderScreen();
+  const toggle = screen.getByRole('switch');
+  expect(toggle).toHaveAccessibleName('Je participe');
+  expect(toggle).toBeChecked();
+  expect(screen.getByLabelText('Quitter l’événement')).toBeOnTheScreen();
+
+  await fireEvent.press(toggle);
+  await waitFor(() =>
+    expect(callsTo(spy, 'http://backend.test/events/ev1/participation')).toEqual([
+      { method: 'PUT', body: { status: 'declined' } },
+    ]),
+  );
+});
+
+test.each(['declined', 'invited'])(
+  'statut %s → « Je ne participe pas » (désactivé) ; un appui passe à accepted',
+  async (status) => {
+    mockRole = 'guest';
+    mockStatus = status;
+    const spy = fetchMock();
+    await renderScreen();
+    const toggle = screen.getByRole('switch');
+    expect(toggle).toHaveAccessibleName('Je ne participe pas');
+    expect(toggle).not.toBeChecked();
+
+    await fireEvent.press(toggle);
+    await waitFor(() =>
+      expect(callsTo(spy, 'http://backend.test/events/ev1/participation')).toEqual([
+        { method: 'PUT', body: { status: 'accepted' } },
+      ]),
+    );
+  },
+);
+
+test("Quitter l'événement → confirmation, DELETE /events/:id/participation puis retour à l'accueil", async () => {
+  mockRole = 'guest';
+  const spy = fetchMock();
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Quitter l’événement'));
+  expect(callsTo(spy, 'http://backend.test/events/ev1/participation')).toEqual([]); // rien avant de confirmer
+  const buttons = alertSpy.mock.calls[0][2]!;
+  await buttons.find((b) => b.text === 'Quitter')!.onPress!();
+
+  expect(callsTo(spy, 'http://backend.test/events/ev1/participation')).toEqual([
+    { method: 'DELETE', body: undefined },
+  ]);
+  expect(mockReset).toHaveBeenCalledWith({ index: 0, routes: [{ name: 'TabNavigator' }] });
+});
+
+test('barre « Les invités » → ouvre la liste des invités', async () => {
+  mockRole = 'guest';
+  fetchMock();
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Voir la liste des invités'));
+  expect(mockNavigate).toHaveBeenCalledWith('Guests', {
+    eventId: 'ev1',
+    title: 'Rooftop d’hiver',
+    visibility: 'private',
+  });
 });

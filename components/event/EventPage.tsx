@@ -5,13 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Prune, Screen } from '../ui';
 import Pill from './Pill';
+import ParticipationButtons from './ParticipationButtons';
 import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
-import { EventDetailResponse, Publication } from '../../types/event';
+import { EventDetailResponse, ParticipationStatus, Publication } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
-import { canManage, formatLongDate, formatTitle, TYPE_LABELS } from '../../utils/eventFormat';
+import { canManage, formatLongDate, formatTitle, typeLabel } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
@@ -19,35 +20,43 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole='button'
       accessibilityLabel={`Ajouter : ${label}`}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+      // flexShrink : sur un petit écran, le bouton peut rétrécir au lieu de passer à la ligne
+      style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.8 : 1 })}
     >
       <Glass
         rounded={radius.pill}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 8,
+          gap: 6,
           height: 40,
-          paddingLeft: 12,
+          paddingLeft: 10,
           paddingRight: 6,
         }}
       >
-        <AppText variant="small" style={{ fontSize: 14 }}>
+        <AppText
+          variant='small'
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={{ flexShrink: 1, fontSize: 14 }}
+        >
           {label}
         </AppText>
         <View
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            flexShrink: 0,
             backgroundColor: colors.rose,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Icon name="plus" size={13} color={colors.white} />
+          <Icon name='plus' size={13} color={colors.white} />
         </View>
       </Glass>
     </Pressable>
@@ -69,6 +78,7 @@ export default function EventPage() {
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [participationBusy, setParticipationBusy] = useState(false); // envoi en cours (interrupteur / quitter)
 
   // Charge l'event (GET /events/:id) et ses publications (GET /events/:id/publications) en même temps
   const load = useCallback(async () => {
@@ -108,18 +118,18 @@ export default function EventPage() {
           <ActivityIndicator color={colors.rose} accessibilityLabel="Chargement de l'événement" />
         ) : (
           <View style={{ gap: 12, alignItems: 'center' }}>
-            <AppText variant="body" style={{ textAlign: 'center' }}>
+            <AppText variant='body' style={{ textAlign: 'center' }}>
               {error}
             </AppText>
             <Button
-              label="Réessayer"
-              size="S"
+              label='Réessayer'
+              size='S'
               onPress={() => {
                 setLoading(true);
                 load();
               }}
             />
-            <Button label="Retour" size="S" variant="verre" onPress={goBack} />
+            <Button label='Retour' size='S' variant='verre' onPress={goBack} />
           </View>
         )}
       </Screen>
@@ -163,6 +173,62 @@ export default function EventPage() {
   };
 
   // Supprimer (DELETE /publications/:id), après confirmation : les photos partent aussi de Cloudinary
+  // Côté participant (pas l'organisateur) : « Je participe » ↔ « Je ne participe pas » et « Quitter l'événement »
+  const myStatus = detail.myStatus;
+  const showParticipation = !!myStatus && myRole !== 'organiser';
+
+  // Interrupteur : accepted ↔ declined (PUT /events/:id/participation). Un invité en attente passe à « je participe ».
+  // L'écran change tout de suite, puis se recharge (compteur, liste, rôle).
+  const toggleParticipation = async () => {
+    if (!myStatus) return;
+    const status: ParticipationStatus = myStatus === 'accepted' ? 'declined' : 'accepted';
+    setDetail({ ...detail, myStatus: status });
+    setParticipationBusy(true);
+    try {
+      await apiRequest(`/events/${event._id}/participation`, {
+        token,
+        method: 'PUT',
+        body: { status },
+      });
+      await load();
+    } catch (e) {
+      setDetail({ ...detail, myStatus }); // on remet l'ancien statut
+      Alert.alert(
+        'Modification impossible',
+        e instanceof Error ? e.message : 'Réessaie plus tard.',
+      );
+    } finally {
+      setParticipationBusy(false);
+    }
+  };
+
+  // Quitter l'événement (DELETE /events/:id/participation), après confirmation : on n'en fait plus partie
+  const confirmLeave = () =>
+    Alert.alert(
+      'Quitter cet événement ?',
+      'Tu ne feras plus partie de l’événement et tu ne le verras plus. Il faudra une nouvelle invitation pour revenir.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Quitter',
+          style: 'destructive',
+          onPress: async () => {
+            setParticipationBusy(true);
+            try {
+              await apiRequest(`/events/${event._id}/participation`, { token, method: 'DELETE' });
+              navigation.reset({ index: 0, routes: [{ name: 'TabNavigator' }] });
+            } catch (e) {
+              setParticipationBusy(false);
+              Alert.alert(
+                'Impossible de quitter',
+                e instanceof Error ? e.message : 'Réessaie plus tard.',
+              );
+            }
+          },
+        },
+      ],
+    );
+
   const confirmDelete = (publication: Publication) =>
     Alert.alert(
       'Supprimer ce post ?',
@@ -210,8 +276,8 @@ export default function EventPage() {
           }}
         >
           <Button
-            label="Messagerie de l’event"
-            icon="message"
+            label='Messagerie de l’event'
+            icon='message'
             onPress={() => navigation.navigate('Chat', { eventId: event._id })}
           />
         </View>
@@ -219,10 +285,10 @@ export default function EventPage() {
     >
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconButton icon="back" label="Retour" onPress={goBack} />
+        <IconButton icon='back' label='Retour' onPress={goBack} />
         {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
         <AppText
-          variant="titleM"
+          variant='titleM'
           numberOfLines={2}
           style={{ flex: 1, textAlign: 'center', color: colors.rose }}
         >
@@ -230,7 +296,7 @@ export default function EventPage() {
         </AppText>
         {isManager ? (
           <IconButton
-            icon="edit"
+            icon='edit'
             label="Modifier l'event"
             onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
           />
@@ -246,7 +312,7 @@ export default function EventPage() {
             <Image
               source={{ uri: event.coverImage.url }}
               style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
+              resizeMode='cover'
             />
           ) : (
             // Pas de couverture : fond prune du UI kit
@@ -263,7 +329,7 @@ export default function EventPage() {
               gap: 6,
             }}
           >
-            <Pill label={TYPE_LABELS[event.type] ?? 'Autre'} rose />
+            <Pill label={typeLabel(event.type)} rose />
             <Pill
               label={event.visibility === 'private' ? 'Privé' : 'Public'}
               icon={event.visibility === 'private' ? 'lock' : 'globe'}
@@ -273,56 +339,80 @@ export default function EventPage() {
 
         <View style={{ padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Icon name="clock" size={18} />
-            <AppText variant="body">{formatLongDate(event.date)}</AppText>
+            <Icon name='clock' size={18} />
+            <AppText variant='body'>{formatLongDate(event.date)}</AppText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
-            <AppText variant="body" style={{ flex: 1 }}>
+            <AppText variant='body' style={{ flex: 1 }}>
               {place}
             </AppText>
           </View>
           {!!event.description && (
-            <AppText variant="cardTitle" style={{ lineHeight: 22 }}>
+            <AppText variant='cardTitle' style={{ lineHeight: 22 }}>
               {event.description}
             </AppText>
           )}
         </View>
       </Glass>
 
-      {/* Compte à rebours (le plus récent), entre la description et « Ils participent » */}
+      {/* Je participe / Je ne participe pas + Quitter : participants uniquement (pas l'organisateur) */}
+      {showParticipation && (
+        <ParticipationButtons
+          status={myStatus}
+          onToggle={toggleParticipation}
+          onLeave={confirmLeave}
+          busy={participationBusy}
+        />
+      )}
+
+      {/* Compte à rebours (le plus récent), entre la description et « Les invités » */}
       {countdown && <CountdownCard publication={countdown} />}
 
-      {/* Ils participent : le backend renvoie null si la liste est masquée pour cet utilisateur */}
+      {/* Les invités : le backend renvoie null si la liste est masquée pour cet utilisateur.
+          Le compteur ne compte que les participations confirmées. Un appui ouvre la liste par statut. */}
       {participants && (
-        <Glass
-          rounded={radius.l}
-          style={{
-            padding: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
+        <Pressable
+          onPress={() =>
+            navigation.navigate('Guests', {
+              eventId: event._id,
+              title: event.title,
+              visibility: event.visibility,
+            })
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Voir la liste des invités"
+          style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
         >
-          <View style={{ gap: 2 }}>
-            <AppText variant="label">Ils participent</AppText>
-            <AppText variant="cardTitle" style={{ fontSize: 18, lineHeight: 22 }}>
-              {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
-            </AppText>
-          </View>
-          <AvatarStack
-            size={34}
-            names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
-            extra={Math.max(0, participantsCount - 4)}
-          />
-        </Glass>
+          <Glass
+            rounded={radius.l}
+            style={{
+              padding: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <View style={{ gap: 2 }}>
+              <AppText variant='label'>Les invités</AppText>
+              <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
+                {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
+              </AppText>
+            </View>
+            <AvatarStack
+              size={34}
+              names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
+              extra={Math.max(0, participantsCount - 4)}
+            />
+          </Glass>
+        </Pressable>
       )}
 
       {/* Publications de l'event (posts et sondages) : l'épinglé d'abord, puis de la plus récente à la plus ancienne.
           La page défile s'il y en a plusieurs. */}
       {feed.length === 0 ? (
         <Glass rounded={radius.l} style={{ padding: 16 }}>
-          <AppText variant="small" style={{ color: colors.textSecondary }}>
+          <AppText variant='small' style={{ color: colors.textSecondary }}>
             Aucune publication pour l’instant.
           </AppText>
         </Glass>
@@ -339,17 +429,18 @@ export default function EventPage() {
         ))
       )}
 
-      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché. */}
+      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché.
+          Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
           <AddButton
-            label="Post"
+            label='Post'
             onPress={() =>
               navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
             }
           />
-          <AddButton label="Sondage" onPress={soon} />
-          <AddButton label="Compte à rebours" onPress={soon} />
+          <AddButton label='Sondage' onPress={soon} />
+          <AddButton label='Compte à rebours' onPress={soon} />
         </View>
       )}
     </Screen>

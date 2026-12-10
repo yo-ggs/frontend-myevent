@@ -18,7 +18,7 @@ export type EventItem = {
   title: string;
   description?: string;
   coverImage?: Media;
-  type: EventType;
+  type: EventType | (string & {}); // un des 5 types, ou un type créé via « Autre » (ex. « Finance »)
   date: string; // ISO
   format: 'inPerson' | 'virtual';
   location?: { address?: string; postalCode?: string; city?: string };
@@ -33,6 +33,9 @@ export type Role = 'organiser' | 'admin' | 'editor' | 'guest';
 export type ParticipationStatus = 'invited' | 'accepted' | 'declined';
 
 export type Participant = { _id: string; user: UserLite; role: Role };
+
+// Une ligne de GET /events/:id/participants (écran « Les invités »), avec le statut de chacun
+export type GuestRow = Participant & { status: ParticipationStatus };
 
 export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
 
