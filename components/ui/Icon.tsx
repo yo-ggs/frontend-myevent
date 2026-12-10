@@ -41,7 +41,8 @@ export type IconName =
   | 'pushpin'
   | 'archive'
   | 'trash'
-  | 'share';
+  | 'share'
+  | 'copy';
 
 const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   home: 'home',
@@ -83,6 +84,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   archive: 'archive',
   trash: 'trash-o',
   share: 'share-square-o',
+  copy: 'copy',
 };
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />

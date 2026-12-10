@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
 
-import { AppText, Button, Field, Glass, Header, Screen, SearchBar } from '../../components/ui';
+import {
+  AppText,
+  Badge,
+  Button,
+  Field,
+  Glass,
+  Header,
+  Screen,
+  SearchBar,
+} from '../../components/ui';
 import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
 import { UserState } from '../../reducers/user';
 import { RootStackParams } from '../../types/navigation';
@@ -42,12 +51,8 @@ export default function InviteScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const inviteLink = inviteToken ? `${INVITE_BASE_URL}${inviteToken}` : null;
-  const subtitle = title
-    ? [title, visibility && (visibility === 'private' ? 'privé' : 'public')]
-        .filter(Boolean)
-        .join(' · ')
-    : undefined;
+  const inviteLink = `${INVITE_BASE_URL}${inviteToken}`;
+  const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
 
   // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend
   useEffect(() => {
@@ -107,7 +112,6 @@ export default function InviteScreen() {
   // ---------- Lien d'invitation ----------
 
   const copyLink = async () => {
-    if (!inviteLink) return;
     await Clipboard.setStringAsync(inviteLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -115,10 +119,9 @@ export default function InviteScreen() {
 
   // Ouvre la fenêtre de partage d'iOS ou d'Android
   const shareLink = async () => {
-    if (!inviteLink) return;
     try {
       await Share.share({
-        message: `Rejoins « ${title ?? 'mon event'} » sur myEvent : ${inviteLink}`,
+        message: `Rejoins « ${title} » sur myEvent : ${inviteLink}`,
       });
     } catch {
       setError('Partage impossible.');
@@ -201,28 +204,27 @@ export default function InviteScreen() {
         }
       />
 
-      {/* Lien d'invitation */}
-      <AppText variant="label">Lien d’invitation</AppText>
-      <View style={styles.linkRow}>
-        <Field
-          icon="link"
-          value={inviteLink ? inviteLink.replace(/^https?:\/\//, '') : 'Lien bientôt disponible'}
-          editable={false}
-          containerStyle={{ flex: 1 }}
-        />
-        <Button
-          label={copied ? 'Copié' : 'Copier'}
-          onPress={copyLink}
-          disabled={!inviteLink}
-          style={styles.copy}
-        />
+      {/* Lien d'invitation : un appui n'importe où sur le champ copie le lien */}
+      <View style={styles.labelRow}>
+        <AppText variant="label">Lien d’invitation</AppText>
+        {copied && <Badge label="Lien copié" variant="rose" />}
       </View>
-      <Button
-        label="Partager le lien d’invitation"
-        icon="share"
-        onPress={shareLink}
-        disabled={!inviteLink}
-      />
+      <Pressable
+        onPress={copyLink}
+        accessibilityRole="button"
+        accessibilityLabel={copied ? 'Lien copié' : 'Copier le lien'}
+      >
+        {/* pointerEvents none : le texte et l'icône ne gardent pas le tap pour eux */}
+        <View pointerEvents="none">
+          <Field
+            icon="link"
+            value={inviteLink.replace(/^https?:\/\//, '')}
+            editable={false}
+            actionIcon={copied ? 'check' : 'copy'}
+          />
+        </View>
+      </Pressable>
+      <Button label="Partager le lien d’invitation" icon="share" onPress={shareLink} />
 
       {/* Recherche */}
       <AppText variant="label">Ajouter à la liste d’invitation</AppText>
@@ -305,8 +307,7 @@ export default function InviteScreen() {
 }
 
 const styles = StyleSheet.create({
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  copy: { minWidth: 100 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   list: { paddingVertical: LIST_PADDING },
   hint: {
     color: colors.textSecondary,
