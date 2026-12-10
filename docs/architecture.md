@@ -97,6 +97,15 @@ Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../t
 - **nom, email, avatar** : lus dans Redux (`user.value.profile`), déjà remplis à la connexion. Les modales de modification (carte Trello « gérer mon compte ») doivent donc mettre Redux à jour après chaque changement, sinon l'écran affiche l'ancienne valeur.
 - **compteurs « events créés » / « participations »** : chargés une fois à l'ouverture avec `GET /users/me`, qui renvoie `stats: { created, participations }`. Tant que le back ne répond pas, ils restent à `00`.
 
+Les boutons de l'écran :
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| Modifier | Ouvre une [EditModal](../components/event/EditModal.tsx) (bouton « Confirmer » grâce à la prop `saveLabel`) pré-remplie avec le prénom et le nom. Confirmer appelle `PUT /users/me`, puis `updateProfile` avec le user renvoyé. En cas d'erreur, le message du back s'affiche dans la modale. |
+| Se déconnecter | Appelle `POST /users/signout` (le back remplace le token, l'ancien ne marche plus), puis `logout()` et retour à Explorer. Si le back ne répond pas, l'appareil est déconnecté quand même. Pas de modale de confirmation. |
+
+L'action `updateProfile` de `reducers/user.ts` fusionne les champs reçus dans `profile` sans toucher aux autres : elle sert après chaque modification (nom, photo, email).
+
 ## Store Redux
 
 Le store est créé dans [App.tsx](../App.tsx) avec Redux Toolkit, puis sauvegardé dans le téléphone avec **redux-persist** (stockage `AsyncStorage`). L'utilisateur reste donc connecté quand il ferme et rouvre l'app.

@@ -11,9 +11,18 @@ type Props = {
   onClose: () => void;
   onSave: () => void;
   saving?: boolean;
+  saveLabel?: string; // « Enregistrer » par défaut
 };
 
-export default function EditModal({ visible, title, children, onClose, onSave, saving }: Props) {
+export default function EditModal({
+  visible,
+  title,
+  children,
+  onClose,
+  onSave,
+  saving,
+  saveLabel = 'Enregistrer',
+}: Props) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -40,7 +49,7 @@ export default function EditModal({ visible, title, children, onClose, onSave, s
           {children}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Annuler" variant="verre" onPress={onClose} style={{ flex: 1 }} />
-            <Button label="Enregistrer" onPress={onSave} loading={saving} style={{ flex: 1 }} />
+            <Button label={saveLabel} onPress={onSave} loading={saving} style={{ flex: 1 }} />
           </View>
         </View>
       </KeyboardAvoidingView>
