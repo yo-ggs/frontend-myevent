@@ -1,7 +1,7 @@
-import { ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from "react-native";
-import { AppText, Button } from "../ui";
-import { colors, radius } from "../../styles/theme";
+import { ReactNode } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { AppText, Button } from '../ui';
+import { colors, radius } from '../../styles/theme';
 
 // Fenêtre d'édition qui monte du bas de l'écran (modales « Ajout type », « Ajout lieux », « Ajout date »…)
 type Props = {
@@ -16,13 +16,29 @@ type Props = {
 export default function EditModal({ visible, title, children, onClose, onSave, saving }: Props) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         {/* Fond sombre : un appui ferme la fenêtre */}
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(28,16,34,0.35)" }} onPress={onClose} accessibilityLabel="Fermer" />
-        <View style={{ backgroundColor: colors.page, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 34, gap: 16 }}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(28,16,34,0.35)' }}
+          onPress={onClose}
+          accessibilityLabel="Fermer"
+        />
+        <View
+          style={{
+            backgroundColor: colors.page,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
+            padding: 20,
+            paddingBottom: 34,
+            gap: 16,
+          }}
+        >
           <AppText variant="titleM">{title}</AppText>
           {children}
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Annuler" variant="verre" onPress={onClose} style={{ flex: 1 }} />
             <Button label="Enregistrer" onPress={onSave} loading={saving} style={{ flex: 1 }} />
           </View>

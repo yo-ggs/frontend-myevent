@@ -1,4 +1,4 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice } from '@reduxjs/toolkit';
 
 // État de l'application (séparé du user : une déconnexion ne remet pas l'onboarding)
 export type AppState = {
@@ -12,7 +12,7 @@ const initialState: AppState = {
 };
 
 export const appSlice = createSlice({
-  name: "app",
+  name: 'app',
   initialState,
   reducers: {
     // Appelée à la fin de l'onboarding (Passer ou Commencer)

@@ -1,11 +1,17 @@
 // Types des réponses du backend (models/events.js, participants.js, publications.js).
 // Les champs "populés" (organiser, user, author) arrivent avec prénom, nom et avatar.
 
-export type Media = { url: string; publicId: string; resourceType?: "image" | "video"; width?: number; height?: number };
+export type Media = {
+  url: string;
+  publicId: string;
+  resourceType?: 'image' | 'video';
+  width?: number;
+  height?: number;
+};
 
 export type UserLite = { _id: string; firstname: string; lastname: string; avatar?: Media };
 
-export type EventType = "anniv" | "mariage" | "apero" | "concert" | "autre";
+export type EventType = 'anniv' | 'mariage' | 'apero' | 'concert' | 'autre';
 
 export type EventItem = {
   _id: string;
@@ -14,17 +20,17 @@ export type EventItem = {
   coverImage?: Media;
   type: EventType;
   date: string; // ISO
-  format: "inPerson" | "virtual";
+  format: 'inPerson' | 'virtual';
   location?: { address?: string; postalCode?: string; city?: string };
   onlineUrl?: string;
-  visibility: "public" | "private";
+  visibility: 'public' | 'private';
   showGuestList: boolean;
   organiser: UserLite;
   inviteToken?: string; // envoyé seulement aux gestionnaires
 };
 
-export type Role = "organiser" | "admin" | "editor" | "guest";
-export type ParticipationStatus = "invited" | "accepted" | "declined";
+export type Role = 'organiser' | 'admin' | 'editor' | 'guest';
+export type ParticipationStatus = 'invited' | 'accepted' | 'declined';
 
 export type Participant = { _id: string; user: UserLite; role: Role };
 
@@ -34,9 +40,14 @@ export type Publication = {
   _id: string;
   event: string;
   author: UserLite;
-  kind: "post" | "poll" | "countdown";
+  kind: 'post' | 'poll' | 'countdown';
   post?: { content?: string; url?: string; media: Media[]; likes: string[]; comments: Comment[] };
-  poll?: { question: string; options: { _id: string; label: string; votes: string[] }[]; multipleChoice: boolean; closesAt?: string };
+  poll?: {
+    question: string;
+    options: { _id: string; label: string; votes: string[] }[];
+    multipleChoice: boolean;
+    closesAt?: string;
+  };
   countdownTo?: string; // ISO, si kind = "countdown"
   pinned?: boolean; // post épinglé en haut du fil (un seul par event)
   createdAt: string;

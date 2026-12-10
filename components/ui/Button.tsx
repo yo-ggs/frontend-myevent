@@ -28,16 +28,33 @@ const FG: Record<Variant, string> = {
 
 // Bouton du UI kit : Principal (rose), Verre (dégradé), Verre rose (dégradé + texte rose), Plein (dégradé prune).
 // Taille M (50 px) ou S (36 px, pilule).
-export default function Button({ label, onPress, variant = 'principal', size = 'M', icon, loading, disabled, style }: Props) {
+export default function Button({
+  label,
+  onPress,
+  variant = 'principal',
+  size = 'M',
+  icon,
+  loading,
+  disabled,
+  style,
+}: Props) {
   const fg = FG[variant];
   const h = size === 'M' ? 50 : 36;
   const r = size === 'M' ? radius.m : radius.pill;
   const content = (
     <View style={[styles.row, { height: h, paddingHorizontal: size === 'M' ? 20 : 14 }]}>
-      {loading ? <ActivityIndicator color={fg} /> : (
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
         <>
           {icon && <Icon name={icon} size={size === 'M' ? 18 : 16} color={fg} />}
-          <AppText variant="button" style={{ color: fg, fontSize: size === 'M' ? 15 : 13 }} numberOfLines={1}>{label}</AppText>
+          <AppText
+            variant="button"
+            style={{ color: fg, fontSize: size === 'M' ? 15 : 13 }}
+            numberOfLines={1}
+          >
+            {label}
+          </AppText>
         </>
       )}
     </View>
@@ -47,7 +64,13 @@ export default function Button({ label, onPress, variant = 'principal', size = '
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [{ opacity: disabled ? 0.5 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}
+      style={({ pressed }) => [
+        {
+          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        },
+        style,
+      ]}
     >
       {variant === 'verre' || variant === 'verreRose' ? (
         <Glass rounded={r}>{content}</Glass>

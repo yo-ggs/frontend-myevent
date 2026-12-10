@@ -1,7 +1,7 @@
-import { ReactNode } from "react";
-import { View } from "react-native";
-import { AppText } from "./ui";
-import { colors, radius } from "../styles/theme";
+import { ReactNode } from 'react';
+import { View } from 'react-native';
+import { AppText } from './ui';
+import { colors, radius } from '../styles/theme';
 
 // Une "page" de l'onboarding (maquettes 02a, 02b, 02c du Figma) :
 // grande illustration arrondie, petit titre, grand titre, texte, et un contenu optionnel dessous.
@@ -21,7 +21,9 @@ export default function OnboardingSlide({ width, kicker, title, text, visual, ch
 
   return (
     <View style={{ width, paddingHorizontal: 20, gap: 14 }}>
-      <View style={{ height: visualHeight, borderRadius: radius.xl, overflow: "hidden" }}>{visual}</View>
+      <View style={{ height: visualHeight, borderRadius: radius.xl, overflow: 'hidden' }}>
+        {visual}
+      </View>
       <AppText variant="label" style={{ marginTop: 4 }}>
         {kicker}
       </AppText>

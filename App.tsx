@@ -1,58 +1,57 @@
-import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, View } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
 
-import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { RootStackParams, TabParams } from "./types/navigation";
-import TabBar from "./components/TabBar";
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { RootStackParams, TabParams } from './types/navigation';
+import TabBar from './components/TabBar';
 
 // UI kit
 
-import { useAppFonts } from "./styles/fonts";
-import { colors } from "./styles/theme";
+import { useAppFonts } from './styles/fonts';
+import { colors } from './styles/theme';
 
 // screens
 
-import ExploreScreen from "./screens/explore/ExploreScreen";
-import ExploreMapScreen from "./screens/explore/ExploreMapScreen";
-import LoginScreen from "./screens/auth/LoginScreen";
-import SignUpScreen from "./screens/auth/SignUpScreen";
-import VerifyEmailScreen from "./screens/auth/VerifyEmailScreen";
-import OnboardingScreen from "./screens/onboarding/OnboardingScreen";
-import HomeScreen from "./screens/HomeScreen";
-import CreateEventScreen from "./screens/event/CreateEventScreen";
-import NotificationsScreen from "./screens/NotificationsScreen";
-import ProfileScreen from "./screens/ProfileScreen";
-import EventDetailScreen from "./screens/event/EventDetailScreen";
-import ChatScreen from "./screens/event/ChatScreen";
-import CreatePostScreen from "./screens/event/CreatePostScreen";
-import MyEventScreen from "./screens/event/MyEventScreen";
-import InviteScreen from "./screens/event/InviteScreen";
+import ExploreScreen from './screens/explore/ExploreScreen';
+import ExploreMapScreen from './screens/explore/ExploreMapScreen';
+import LoginScreen from './screens/auth/LoginScreen';
+import SignUpScreen from './screens/auth/SignUpScreen';
+import VerifyEmailScreen from './screens/auth/VerifyEmailScreen';
+import OnboardingScreen from './screens/onboarding/OnboardingScreen';
+import HomeScreen from './screens/HomeScreen';
+import CreateEventScreen from './screens/event/CreateEventScreen';
+import NotificationsScreen from './screens/NotificationsScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import EventDetailScreen from './screens/event/EventDetailScreen';
+import ChatScreen from './screens/event/ChatScreen';
+import CreatePostScreen from './screens/event/CreatePostScreen';
+import MyEventScreen from './screens/event/MyEventScreen';
+import InviteScreen from './screens/event/InviteScreen';
 
 // redux
 
-import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import { Provider, useSelector } from "react-redux";
-import { persistStore, persistReducer } from "redux-persist";
-import { PersistGate } from "redux-persist/integration/react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { AppState } from "./reducers/app";
-import { UserState } from "./reducers/user";
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { Provider, useSelector } from 'react-redux';
+import { persistStore, persistReducer } from 'redux-persist';
+import { PersistGate } from 'redux-persist/integration/react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from './reducers/app';
+import { UserState } from './reducers/user';
 
 const reducers = combineReducers({
-  user: require("./reducers/user").default,
-  app: require("./reducers/app").default,
+  user: require('./reducers/user').default,
+  app: require('./reducers/app').default,
 });
-const persistConfig = { key: "applicationName", storage: AsyncStorage };
+const persistConfig = { key: 'applicationName', storage: AsyncStorage };
 
 const store = configureStore({
   reducer: persistReducer(persistConfig, reducers),
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({ serializableCheck: false }),
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }),
 });
 
 const persistor = persistStore(store);
@@ -63,17 +62,28 @@ const Stack = createNativeStackNavigator<RootStackParams>();
 const Tab = createBottomTabNavigator<TabParams>();
 
 // Fond de navigation = couleur de page du Figma (évite un flash blanc pendant les transitions)
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.page, primary: colors.rose } };
+const theme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: colors.page, primary: colors.rose },
+};
 
 // Les 5 onglets du bas, dessinés par TabBar (barre prune du Figma)
 const TabNavigator = () => {
   return (
-    <Tab.Navigator initialRouteName="Home" tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: "Accueil" }} />
-      <Tab.Screen name="ExploreTab" component={ExploreScreen} options={{ title: "Explorer" }} />
-      <Tab.Screen name="Create" component={CreateEventScreen} options={{ title: "Créer" }} />
-      <Tab.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifs" }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: "Profil" }} />
+    <Tab.Navigator
+      initialRouteName="Home"
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Accueil' }} />
+      <Tab.Screen name="ExploreTab" component={ExploreScreen} options={{ title: 'Explorer' }} />
+      <Tab.Screen name="Create" component={CreateEventScreen} options={{ title: 'Créer' }} />
+      <Tab.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ title: 'Notifs' }}
+      />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
     </Tab.Navigator>
   );
 };
@@ -85,17 +95,20 @@ export const StackNavigator = () => {
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
   // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
-  const initialRoute = token ? "TabNavigator" : onboardingDone ? "Explore" : "Onboarding";
+  const initialRoute = token ? 'TabNavigator' : onboardingDone ? 'Explore' : 'Onboarding';
 
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+      <Stack.Navigator
+        initialRouteName={initialRoute}
+        screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
+      >
         {/* Tout premier lancement */}
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         {/* Sans compte */}
         <Stack.Screen name="Explore" component={ExploreScreen} />
         <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />
-        <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "fade" }} />
+        <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
         {/* Connecté */}
@@ -114,7 +127,14 @@ export default function App() {
   const fontsLoaded = useAppFonts();
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.page }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.page,
+        }}
+      >
         <ActivityIndicator color={colors.rose} />
       </View>
     );

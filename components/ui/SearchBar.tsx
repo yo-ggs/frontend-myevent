@@ -1,13 +1,6 @@
-import {
-  StyleProp,
-  StyleSheet,
-  TextInput,
-  TextInputProps,
-  View,
-  ViewStyle,
-} from "react-native";
-import Icon from "./Icon";
-import { colors, fonts } from "../../styles/theme";
+import { StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import Icon from './Icon';
+import { colors, fonts } from '../../styles/theme';
 
 type Props = TextInputProps & { containerStyle?: StyleProp<ViewStyle> };
 
@@ -31,17 +24,17 @@ export default function SearchBar({ containerStyle, style, ...input }: Props) {
 const styles = StyleSheet.create({
   row: {
     height: 52,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     paddingHorizontal: 16,
-    backgroundColor: "rgba(255,255,255,0.35)",
+    backgroundColor: 'rgba(255,255,255,0.35)',
     borderBottomWidth: 1,
     borderBottomColor: colors.glassBorder,
   },
   input: {
     flex: 1,
-    height: "100%",
+    height: '100%',
     fontFamily: fonts.body,
     fontSize: 15,
     color: colors.text,
