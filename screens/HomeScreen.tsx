@@ -1,25 +1,15 @@
 import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  AppText,
-  Badge,
-  Button,
-  Chip,
-  DateBadge,
-  Glass,
-  LogoMark,
-  Prune,
-  Screen,
-} from '../components/ui';
+import { AppText, Button, Chip, DateBadge, Glass, IconButton, LogoMark, Prune, Screen } from '../components/ui';
 import type { UserState } from '../reducers/user';
 import { colors, radius, space } from '../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL?.trim().replace(/\/+$/, '');
-const DAY = 24 * 60 * 60 * 1000;
 
 type MyEvent = {
   _id: string;
@@ -36,7 +26,11 @@ type MyEvent = {
 const eventFilters = [
   { value: 'all', label: 'Tous mes events', empty: 'Aucun événement pour le moment.' },
   { value: 'invited', label: 'Je participe', empty: 'Aucune invitation pour le moment.' },
-  { value: 'organised', label: 'J’organise', empty: 'Tu n’organises aucun événement pour le moment.' },
+  {
+    value: 'organised',
+    label: 'J’organise',
+    empty: 'Tu n’organises aucun événement pour le moment.',
+  },
 ] as const;
 
 type EventFilter = (typeof eventFilters)[number];
@@ -64,12 +58,72 @@ function eventPlace(event: MyEvent) {
     : event.location?.address || event.location?.city || 'Lieu à préciser';
 }
 
+function EventCard({
+  event,
+  index,
+  archived = false,
+  onPress,
+}: {
+  event: MyEvent;
+  index: number;
+  archived?: boolean;
+  onPress: () => void;
+}) {
+  const organiser = [event.organiser?.firstname, event.organiser?.lastname].filter(Boolean).join(' ');
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <Glass rounded={radius.l} style={styles.eventRow}>
+        {!!event.coverImage?.url && (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image
+              source={{ uri: event.coverImage.url }}
+              style={[styles.eventImage, archived && styles.archivedImage]}
+              resizeMode="cover"
+              accessible={false}
+            />
+            <LinearGradient
+              colors={[
+                colors.page,
+                colors.page,
+                'rgba(247,244,248,0.82)',
+                'rgba(247,244,248,0.18)',
+              ]}
+              locations={[0, 0.26, 0.55, 1]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        )}
+        {event.date && Number.isFinite(eventTime(event)) && (
+          <DateBadge date={event.date} variant={archived ? 'muted' : index % 2 === 0 ? 'rose' : 'prune'} />
+        )}
+        <View style={styles.eventText}>
+          {archived && (
+            <AppText variant="micro" style={styles.archiveStatus}>
+              {event.myRole === 'organiser' ? 'Terminé : j’ai organisé' : 'Terminé : j’ai participé'}
+            </AppText>
+          )}
+          <AppText variant="cardTitle">{event.title}</AppText>
+          <AppText variant="small" style={styles.muted}>
+            {eventPlace(event)}
+            {organiser ? ' · par ' + organiser : ''}
+          </AppText>
+        </View>
+      </Glass>
+    </Pressable>
+  );
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { profile, token } = useSelector((state: { user: UserState }) => state.user.value);
   const [events, setEvents] = useState<MyEvent[]>([]);
   const [now, setNow] = useState(Date.now);
   const [filter, setFilter] = useState<EventFilter>(eventFilters[0]);
+  const [archivesOpen, setArchivesOpen] = useState(false);
+  const [archiveFilter, setArchiveFilter] = useState<'organised' | 'participated'>('organised');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -118,9 +172,7 @@ export default function HomeScreen() {
   );
 
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
-  const nextEvent = events.find(
-    (event) => event.myStatus !== 'invited' && eventTime(event) > now,
-  );
+  const nextEvent = events.find((event) => event.myStatus !== 'invited' && eventTime(event) > now);
   const millisecondsLeft = nextEvent ? eventTime(nextEvent) - now : 0;
   const secondsLeft = Math.ceil(millisecondsLeft / 1000);
   const countdown = [
@@ -129,11 +181,24 @@ export default function HomeScreen() {
     { label: 'min', value: Math.floor(secondsLeft / 60) % 60 },
     { label: 'sec', value: secondsLeft % 60 },
   ];
-  const visibleEvents = events.filter(
-    (event) =>
-      filter.value === 'all' ||
-      (filter.value === 'organised' ? event.myRole === 'organiser' : event.myRole !== 'organiser'),
-  );
+  // Les événements restent sur l’accueil jusqu’à la fin de leur journée locale.
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const archivedEvents = events
+    .filter((event) => {
+      const organised = event.myRole === 'organiser';
+      return (
+        eventTime(event) < startOfToday &&
+        (archiveFilter === 'organised' ? organised : !organised && event.myStatus === 'accepted')
+      );
+    })
+    .sort((a, b) => eventTime(b) - eventTime(a));
+  const visibleEvents = events
+    .filter((event) => !(eventTime(event) < startOfToday))
+    .filter(
+      (event) =>
+        filter.value === 'all' ||
+        (filter.value === 'organised' ? event.myRole === 'organiser' : event.myRole !== 'organiser'),
+    );
   const today = todayFormat.format(now);
   const firstname = profile?.firstname?.trim();
 
@@ -182,14 +247,6 @@ export default function HomeScreen() {
                 <AppText variant="label" style={styles.onPruneSecondary}>
                   Prochain event
                 </AppText>
-                <Badge
-                  label={
-                    millisecondsLeft < DAY
-                      ? 'Moins de 24 h'
-                      : `J−${Math.ceil(millisecondsLeft / DAY)}`
-                  }
-                  variant="rose"
-                />
               </View>
               <AppText variant="titleL" style={styles.onPrune}>
                 {nextEvent.title}
@@ -219,68 +276,79 @@ export default function HomeScreen() {
         </Pressable>
       )}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filters}
-      >
-        {eventFilters.map((option) => (
-          <Chip
-            key={option.value}
-            compact
-            label={option.label}
-            active={option.value === filter.value}
-            onPress={() => setFilter(option)}
-          />
-        ))}
-      </ScrollView>
+      <View style={styles.filterRow}>
+        <ScrollView
+          horizontal
+          style={styles.activeFilters}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+        >
+          {eventFilters.map((option) => (
+            <Chip
+              key={option.value}
+              compact
+              label={option.label}
+              active={option.value === filter.value}
+              onPress={() => setFilter(option)}
+            />
+          ))}
+        </ScrollView>
+        <IconButton icon="archive" size={34} label="Ouvrir les archives" onPress={() => setArchivesOpen(true)} />
+      </View>
 
       {!loading && !error && visibleEvents.length === 0 && (
         <AppText style={styles.muted}>{filter.empty}</AppText>
       )}
 
-      {visibleEvents.map((event, index) => {
-        const organiser = [event.organiser?.firstname, event.organiser?.lastname]
-          .filter(Boolean)
-          .join(' ');
-        return (
+      {visibleEvents.map((event, index) => (
+        <EventCard key={event._id} event={event} index={index} onPress={() => openEvent(event._id)} />
+      ))}
+
+      <Modal
+        visible={archivesOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setArchivesOpen(false)}
+      >
+        <View style={styles.modal}>
           <Pressable
-            key={event._id}
-            accessibilityRole="button"
-            onPress={() => openEvent(event._id)}
-          >
-            <Glass rounded={radius.l} style={styles.eventRow}>
-              {!!event.coverImage?.url && (
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Image
-                    source={{ uri: event.coverImage.url }}
-                    style={styles.eventImage}
-                    resizeMode="cover"
-                    accessible={false}
-                  />
-                  <LinearGradient
-                    colors={[colors.page, colors.page, 'rgba(247,244,248,0.82)', 'rgba(247,244,248,0.18)']}
-                    locations={[0, 0.26, 0.55, 1]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </View>
-              )}
-              {event.date && Number.isFinite(eventTime(event)) && (
-                <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
-              )}
-              <View style={styles.eventText}>
-                <AppText variant="cardTitle">{event.title}</AppText>
-                <AppText variant="small" style={styles.muted}>
-                  {eventPlace(event)}
-                  {organiser ? ` · par ${organiser}` : ''}
+            style={StyleSheet.absoluteFill}
+            onPress={() => setArchivesOpen(false)}
+            accessible={false}
+          />
+          <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+            <View style={styles.sectionHeading}>
+              <AppText variant="titleM" accessibilityRole="header">Archives</AppText>
+              <IconButton icon="x" size={34} label="Fermer les archives" onPress={() => setArchivesOpen(false)} />
+            </View>
+            <View style={styles.archiveFilters}>
+              <Chip label="J’ai organisé" active={archiveFilter === 'organised'} onPress={() => setArchiveFilter('organised')} />
+              <Chip label="J’ai participé" active={archiveFilter === 'participated'} onPress={() => setArchiveFilter('participated')} />
+            </View>
+            <FlatList
+              data={archivedEvents}
+              keyExtractor={(event) => event._id}
+              contentContainerStyle={styles.archiveList}
+              ListEmptyComponent={
+                <AppText style={styles.muted}>
+                  {loading ? 'Chargement des événements…' : error || 'Aucun événement terminé dans ce filtre.'}
                 </AppText>
-              </View>
-            </Glass>
-          </Pressable>
-        );
-      })}
+              }
+              renderItem={({ item, index }) => (
+                <EventCard
+                  event={item}
+                  index={index}
+                  archived
+                  onPress={() => {
+                    setArchivesOpen(false);
+                    openEvent(item._id);
+                  }}
+                />
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -315,7 +383,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pruneCell,
   },
   digits: { color: colors.rose, paddingHorizontal: space.xs },
+  filterRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  activeFilters: { flex: 1 },
   filters: { gap: space.xs },
+  modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,16,34,0.35)' },
+  sheet: {
+    height: '75%',
+    backgroundColor: colors.page,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: space.l,
+    gap: space.m,
+  },
+  archiveFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  archiveList: { gap: space.s, paddingBottom: space.s },
+  archiveStatus: { color: '#A81858' },
+  archivedImage: { opacity: 0.42 },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },
   eventImage: { position: 'absolute', top: 0, right: 0, width: '74%', height: '100%' },
   eventText: { flex: 1, gap: space.xs },
