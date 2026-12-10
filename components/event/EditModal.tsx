@@ -26,7 +26,7 @@ export default function EditModal({
   overlay,
 }: Props) {
   return (
-    <Modal visible={visible} transparent animationType='slide' onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -35,7 +35,7 @@ export default function EditModal({
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(28,16,34,0.35)' }}
           onPress={onClose}
-          accessibilityLabel='Fermer'
+          accessibilityLabel="Fermer"
         />
         <View
           style={{
@@ -47,10 +47,10 @@ export default function EditModal({
             gap: 16,
           }}
         >
-          <AppText variant='titleM'>{title}</AppText>
+          <AppText variant="titleM">{title}</AppText>
           {children}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button label='Annuler' variant='verre' onPress={onClose} style={{ flex: 1 }} />
+            <Button label="Annuler" variant="verre" onPress={onClose} style={{ flex: 1 }} />
             <Button label={saveLabel} onPress={onSave} loading={saving} style={{ flex: 1 }} />
           </View>
         </View>

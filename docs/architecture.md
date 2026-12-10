@@ -101,7 +101,7 @@ Les boutons de l'écran :
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| Modifier | Ouvre une [EditModal](../components/event/EditModal.tsx) (bouton « Confirmer » grâce à la prop `saveLabel`) pré-remplie avec le prénom et le nom. Confirmer appelle `PUT /users/me`, puis `updateProfile` avec le user renvoyé. En cas d'erreur, le message du back s'affiche dans la modale. |
+| Modifier | Ouvre une [EditModal](../components/event/EditModal.tsx) (bouton « Confirmer » grâce à la prop `saveLabel`) pré-remplie avec le prénom et le nom. « Changer la photo » ouvre la galerie : la photo choisie s'affiche en aperçu dans l'avatar, mais n'est envoyée qu'au clic sur Confirmer (Annuler n'envoie rien, et la sélection est oubliée à la réouverture). Confirmer appelle `PUT /users/me`, puis, si une photo a été choisie, `PUT /users/me/avatar` en formulaire (champ `photo`, avec le `fetch` d'`expo/fetch` comme pour la couverture d'un event). Chaque réponse passe dans `updateProfile`. En cas d'erreur, le message du back s'affiche dans la modale, qui reste ouverte. |
 | Se déconnecter | Appelle `POST /users/signout` (le back remplace le token, l'ancien ne marche plus), puis `logout()` et retour à Explorer. Si le back ne répond pas, l'appareil est déconnecté quand même. Pas de modale de confirmation. |
 
 L'action `updateProfile` de `reducers/user.ts` fusionne les champs reçus dans `profile` sans toucher aux autres : elle sert après chaque modification (nom, photo, email).

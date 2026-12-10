@@ -6,7 +6,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppText, Avatar, Button, Field, Prune, Screen } from '../components/ui';
 import EditModal from '../components/event/EditModal';
 import { logout, updateProfile, type UserState } from '../reducers/user';
-import { apiRequest } from '../utils/api';
+import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
+import { apiRequest, BACKEND_URL } from '../utils/api';
 import { colors, radius, space } from '../styles/theme';
 
 export default function ProfileScreen() {
@@ -15,6 +18,19 @@ export default function ProfileScreen() {
   // Nom, email et avatar sont déjà dans Redux depuis la connexion
   const { profile, token } = useSelector((state: { user: UserState }) => state.user.value);
   const [stats, setStats] = useState({ created: 0, participations: 0 });
+  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+
+  async function choosePhoto() {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1], // photo carrée pour l'avatar rond
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setPhoto(result.assets[0]);
+    }
+  }
 
   // Les compteurs viennent du back
   useEffect(() => {
@@ -40,6 +56,7 @@ export default function ProfileScreen() {
     setLastname(profile?.lastname ?? '');
     setError('');
     setEditVisible(true);
+    setPhoto(null);
   }
 
   async function handleSaveProfile() {
@@ -54,6 +71,21 @@ export default function ProfileScreen() {
         },
       );
       dispatch(updateProfile(data.user));
+      // si une nouvelle photo a été choisie : envoi en formulaire (comme à l'inscription)
+      if (photo) {
+        const formData = new FormData();
+        formData.append('photo', new File(photo.uri));
+        const response = await expoFetch(`${BACKEND_URL}/users/me/avatar`, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const avatarData = await response.json().catch(() => null);
+        if (!response.ok || !avatarData?.result) {
+          throw new Error(avatarData?.error ?? 'Photo non envoyée.');
+        }
+        dispatch(updateProfile(avatarData.user));
+      }
       setEditVisible(false);
     } catch (e) {
       setError((e as Error).message); // message du back, ex. « Prénom et nom obligatoires. »
@@ -82,6 +114,10 @@ export default function ProfileScreen() {
         onSave={handleSaveProfile}
         saving={saving}
       >
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Avatar name={fullName || '?'} uri={photo?.uri ?? profile?.avatar?.url} size={80} />
+          <Button label="Changer la photo" variant="verre" size="S" onPress={choosePhoto} />
+        </View>
         <Field placeholder="Prénom" value={firstname} onChangeText={setFirstname} />
         <Field placeholder="Nom" value={lastname} onChangeText={setLastname} />
         {error ? <AppText variant="small">{error}</AppText> : null}
