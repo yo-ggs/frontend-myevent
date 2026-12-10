@@ -43,3 +43,31 @@ export const timeAgo = (iso: string) => {
   if (min < 60 * 24) return `il y a ${Math.round(min / 60)} h`;
   return `il y a ${Math.round(min / 1440)} j`;
 };
+
+// Titre d'un event : 32 caractères maximum, affiché sur 2 lignes de 16 caractères au plus
+export const TITLE_MAX = 32;
+export const TITLE_LINE = 16;
+
+// Découpe un titre en lignes de 16 caractères maximum, entre deux mots (un mot trop long est coupé net).
+// Au-delà de 2 lignes (ancien titre trop long), la 2e ligne se termine par « … ».
+export const formatTitle = (title: string) => {
+  const lines: string[] = [];
+  let current = '';
+  for (const word of title.trim().split(/\s+/)) {
+    // mot plus long qu'une ligne : on le découpe en morceaux de 16
+    const pieces = word.match(new RegExp(`.{1,${TITLE_LINE}}`, 'g')) ?? [];
+    for (const piece of pieces) {
+      if (!current) current = piece;
+      else if (current.length + 1 + piece.length <= TITLE_LINE) current += ` ${piece}`;
+      else {
+        lines.push(current);
+        current = piece;
+      }
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length <= 2) return lines.join('\n');
+  const second =
+    lines[1].length < TITLE_LINE ? `${lines[1]}…` : `${lines[1].slice(0, TITLE_LINE - 1)}…`;
+  return `${lines[0]}\n${second}`;
+};

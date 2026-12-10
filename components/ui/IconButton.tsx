@@ -21,7 +21,13 @@ export default function IconButton({
 }) {
   const inner = (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={20} color={variant === 'plein' ? colors.onSolid : colors.text} />
+      <Icon
+        name={icon}
+        size={20}
+        color={
+          variant === 'plein' ? colors.onSolid : variant === 'rose' ? colors.onRose : colors.text
+        }
+      />
     </View>
   );
   return (

@@ -21,7 +21,7 @@ export default function Badge({
         backgroundColor: bg,
       }}
     >
-      <AppText variant="micro" style={{ color: colors.text }}>
+      <AppText variant="micro" style={{ color: variant === 'rose' ? colors.onRose : colors.text }}>
         {label}
       </AppText>
     </View>
