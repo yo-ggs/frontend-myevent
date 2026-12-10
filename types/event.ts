@@ -18,7 +18,7 @@ export type EventItem = {
   title: string;
   description?: string;
   coverImage?: Media;
-  type: EventType;
+  type: EventType | (string & {}); // un des 5 types, ou un type créé via « Autre » (ex. « Finance »)
   date: string; // ISO
   format: 'inPerson' | 'virtual';
   location?: { address?: string; postalCode?: string; city?: string };
