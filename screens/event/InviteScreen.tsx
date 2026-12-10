@@ -4,7 +4,16 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
 
-import { AppText, Badge, Button, Field, Glass, Header, Screen, SearchBar } from '../../components/ui';
+import {
+  AppText,
+  Badge,
+  Button,
+  Field,
+  Glass,
+  Header,
+  Screen,
+  SearchBar,
+} from '../../components/ui';
 import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
 import { UserState } from '../../reducers/user';
 import { RootStackParams } from '../../types/navigation';
@@ -215,11 +224,7 @@ export default function InviteScreen() {
           />
         </View>
       </Pressable>
-      <Button
-        label="Partager le lien d’invitation"
-        icon="share"
-        onPress={shareLink}
-      />
+      <Button label="Partager le lien d’invitation" icon="share" onPress={shareLink} />
 
       {/* Recherche */}
       <AppText variant="label">Ajouter à la liste d’invitation</AppText>
