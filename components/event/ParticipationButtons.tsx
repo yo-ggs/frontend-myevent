@@ -8,9 +8,9 @@ function MiniSwitch({ on }: { on: boolean }) {
   return (
     <View
       style={{
-        width: 34,
-        height: 20,
-        borderRadius: 10,
+        width: 30,
+        height: 18,
+        borderRadius: 9,
         padding: 2,
         justifyContent: 'center',
         alignItems: on ? 'flex-end' : 'flex-start',
@@ -21,9 +21,9 @@ function MiniSwitch({ on }: { on: boolean }) {
     >
       <View
         style={{
-          width: 16,
-          height: 16,
-          borderRadius: 8,
+          width: 14,
+          height: 14,
+          borderRadius: 7,
           backgroundColor: on ? colors.rose : colors.white,
         }}
       />
@@ -50,12 +50,19 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        justifyContent: 'center',
+        gap: 8,
         height: 40,
-        paddingHorizontal: 14,
+        paddingHorizontal: 10,
       }}
     >
-      <AppText variant="button" style={{ color: participates ? colors.onPrune : colors.text }}>
+      <AppText
+        variant="button"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={{ flexShrink: 1, color: participates ? colors.onPrune : colors.text }}
+      >
         {label}
       </AppText>
       {busy ? (
@@ -67,14 +74,15 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
   );
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+    // Une seule ligne : chaque bouton prend la moitié de la largeur
+    <View style={{ flexDirection: 'row', gap: 8 }}>
       <Pressable
         onPress={onToggle}
         disabled={busy}
         accessibilityRole="switch"
         accessibilityState={{ checked: participates, busy }}
         accessibilityLabel={label}
-        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
       >
         {participates ? (
           <Prune rounded={radius.pill}>{content}</Prune>
@@ -88,11 +96,20 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel="Quitter l’événement"
-        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
       >
         <Glass rounded={radius.pill}>
-          <View style={{ height: 40, paddingHorizontal: 16, justifyContent: 'center' }}>
-            <AppText variant="button">Quitter l’événement</AppText>
+          <View
+            style={{
+              height: 40,
+              paddingHorizontal: 10,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <AppText variant="button" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              Quitter l’événement
+            </AppText>
           </View>
         </Glass>
       </Pressable>
