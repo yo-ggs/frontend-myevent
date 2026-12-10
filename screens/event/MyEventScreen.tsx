@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Alert,
   Image,
   Platform,
@@ -16,7 +17,6 @@ import { fetch as expoFetch } from 'expo/fetch';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import {
   AppText,
-  Badge,
   Button,
   Chip,
   Field,
@@ -37,7 +37,13 @@ import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest, BACKEND_URL } from '../../utils/api';
 import { AddressSuggestion, searchAddresses } from '../../utils/addressSearch';
-import { canManage, formatLongDate, TYPE_LABELS } from '../../utils/eventFormat';
+import {
+  canManage,
+  formatLongDate,
+  formatTitle,
+  TITLE_MAX,
+  TYPE_LABELS,
+} from '../../utils/eventFormat';
 import { colors, fonts, radius } from '../../styles/theme';
 
 type Editing = 'title' | 'type' | 'date' | 'place' | 'description' | null;
@@ -118,6 +124,8 @@ export default function MyEventScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, 'MyEvent'>>();
   const eventId = params.eventId;
+  // Ouvert juste après la création : pas de retour possible vers le formulaire (04a)
+  const fromCreation = !!params.fromCreation;
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
@@ -174,6 +182,19 @@ export default function MyEventScreen() {
       clearTimeout(timer);
     };
   }, [draftText, editing, format, addressChosen]);
+
+  // Après une création : pas de geste de balayage (iPhone) ni de bouton retour (Android).
+  // On quitte l'écran par la barre d'onglets du bas ou par l'œil « Voir comme un invité ».
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !fromCreation });
+  }, [navigation, fromCreation]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!fromCreation) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => true); // true = retour ignoré
+      return () => sub.remove();
+    }, [fromCreation]),
+  );
 
   const goBack = () =>
     navigation.canGoBack()
@@ -354,7 +375,12 @@ export default function MyEventScreen() {
     <Screen gap={12} withTabBar footer={<StaticTabBar />}>
       {/* En-tête : retour · nom (crayon) · voir comme un invité */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <IconButton icon="back" label="Retour" onPress={goBack} />
+        {fromCreation ? (
+          // Pas de flèche retour après une création (même largeur pour garder le titre centré)
+          <View style={{ width: 44 }} />
+        ) : (
+          <IconButton icon="back" label="Retour" onPress={goBack} />
+        )}
         <Pressable
           onPress={() => open('title')}
           accessibilityRole="button"
@@ -367,8 +393,13 @@ export default function MyEventScreen() {
             gap: 6,
           }}
         >
-          <AppText variant="titleM" numberOfLines={1} style={{ color: colors.rose, flexShrink: 1 }}>
-            {event.title}
+          {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
+          <AppText
+            variant="titleM"
+            numberOfLines={2}
+            style={{ color: colors.rose, flexShrink: 1, textAlign: 'center' }}
+          >
+            {formatTitle(event.title)}
           </AppText>
           <Icon name="edit" size={14} />
         </Pressable>
@@ -526,39 +557,61 @@ export default function MyEventScreen() {
         </View>
       </Glass>
 
-      {/* Invitations (→ 04c) */}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable
-          style={{ flex: 1 }}
-          onPress={() => goToInvite()}
-          accessibilityRole="button"
-          accessibilityLabel="Gérer les invitations"
+      {/* Invitations (→ 04c) : une seule bulle, le nombre juste après le texte, le « + » rose tout à droite */}
+      <Pressable
+        onPress={() => goToInvite()}
+        accessibilityRole="button"
+        accessibilityLabel="Gérer les invitations"
+      >
+        <Glass
+          rounded={radius.pill}
+          style={{
+            height: 52,
+            paddingLeft: 16,
+            paddingRight: 8,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+          }}
         >
-          <Glass
-            rounded={radius.pill}
+          <Icon name="users" />
+          <AppText variant="button">Gérer les invitations</AppText>
+          {/* Nombre de participants : pastille rose, chiffre blanc centré */}
+          <View
             style={{
-              height: 52,
-              paddingHorizontal: 16,
-              flexDirection: 'row',
+              minWidth: 24,
+              height: 24,
+              paddingHorizontal: 7,
+              borderRadius: 12,
+              backgroundColor: colors.rose,
               alignItems: 'center',
-              gap: 10,
+              justifyContent: 'center',
             }}
           >
-            <Icon name="users" />
-            <AppText variant="button" style={{ flex: 1 }}>
-              Gérer les invitations
+            <AppText variant="micro" style={{ color: colors.onRose, textAlign: 'center' }}>
+              {participantsCount}
             </AppText>
-            <Badge label={String(participantsCount)} variant="rose" />
-          </Glass>
-        </Pressable>
-        <IconButton
-          icon="plus"
-          variant="rose"
-          size={52}
-          label="Inviter"
-          onPress={() => goToInvite()}
-        />
-      </View>
+          </View>
+          <View style={{ flex: 1 }} />
+          {/* « + » dans la bulle, tout à droite */}
+          <Pressable
+            onPress={() => goToInvite()}
+            accessibilityRole="button"
+            accessibilityLabel="Inviter"
+            hitSlop={8}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.rose,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="plus" size={16} color={colors.onRose} />
+          </Pressable>
+        </Glass>
+      </Pressable>
 
       {/* En personne / Virtuel : affiché, pas encore modifiable (hors sprint) */}
       <Segmented
@@ -632,7 +685,7 @@ export default function MyEventScreen() {
           placeholder="Nom de l’événement"
           value={draftText}
           onChangeText={setDraftText}
-          maxLength={80}
+          maxLength={TITLE_MAX}
           autoFocus
         />
       </EditModal>

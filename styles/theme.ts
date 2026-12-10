@@ -5,7 +5,7 @@ export const colors = {
   textSecondary: '#5E5566',
   textMuted: '#8A8090',
   rose: '#FF3D8B',
-  onRose: '#1C1022',
+  onRose: '#FFFFFF', // texte et icônes posés sur du rose : toujours blancs
   roseSoft: 'rgba(255,61,139,0.16)',
   solid: '#1C1022',
   onSolid: '#FFFFFF',

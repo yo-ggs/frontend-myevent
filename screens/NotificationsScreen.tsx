@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -42,8 +42,9 @@ function notificationTitle(item: Notification) {
 }
 
 export default function NotificationsScreen() {
+  const navigation = useNavigation();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('new');
   const { items, loading, error: loadError, refresh, updateItems } = useNotifications();
   const [actionError, setActionError] = useState('');
   const error = actionError || loadError;
@@ -73,12 +74,15 @@ export default function NotificationsScreen() {
     }
   }
 
-  function markSeen(id?: string) {
+  function setReadState(id?: string, isRead = true) {
     return runAction(async () => {
-      const path = id ? `/notifications/${encodeURIComponent(id)}/read` : '/notifications/read-all';
-      await request(token, path, { method: 'PATCH' });
+      const path = id
+        ? `/notifications/${encodeURIComponent(id)}/${isRead ? 'read' : 'unread'}`
+        : '/notifications/read-all';
+      const method = id && isRead ? 'PUT' : 'PATCH';
+      await request(token, path, { method });
       updateItems((current) =>
-        current.map((item) => (!id || item._id === id ? { ...item, isRead: true } : item)),
+        current.map((item) => (!id || item._id === id ? { ...item, isRead } : item)),
       );
     });
   }
@@ -104,7 +108,7 @@ export default function NotificationsScreen() {
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
         <AppText variant="titleL">Notifs</AppText>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => markSeen()}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setReadState()}>
           <AppText variant="small" style={styles.markAll}>
             Tout marquer vu
           </AppText>
@@ -148,10 +152,18 @@ export default function NotificationsScreen() {
             </View>
 
             <View style={styles.message}>
-              <AppText variant="small" style={styles.title}>
-                {title}
-              </AppText>
-              <AppText variant="micro">{new Date(item.createdAt).toLocaleString('fr-FR')}</AppText>
+              <Pressable
+                disabled={!eventId}
+                accessibilityRole={eventId ? "button" : undefined}
+                accessibilityLabel={eventId ? `Ouvrir l’événement : ${item.event?.title}` : undefined}
+                onPress={eventId ? () => navigation.navigate('EventDetail', { eventId }) : undefined}
+                style={styles.messageLink}
+              >
+                <AppText variant="small" style={styles.title}>
+                  {title}
+                </AppText>
+                <AppText variant="micro">{new Date(item.createdAt).toLocaleString('fr-FR')}</AppText>
+              </Pressable>
               {item.type === 'invitation' && eventId && reply === 'invited' && (
                 <View style={styles.actions}>
                   <Button
@@ -165,6 +177,16 @@ export default function NotificationsScreen() {
                     variant="verre"
                     label="Refuser"
                     onPress={() => replyToInvitation(eventId, 'declined')}
+                  />
+                </View>
+              )}
+              {item.type === 'message' && eventId && (
+                <View style={styles.actions}>
+                  <Button
+                    size="S"
+                    variant="verre"
+                    label="Ouvrir le chat"
+                    onPress={() => navigation.navigate('Chat', { eventId })}
                   />
                 </View>
               )}
@@ -182,13 +204,18 @@ export default function NotificationsScreen() {
                   icon="eye"
                   size={34}
                   label={`Marquer comme vue : ${title}`}
-                  onPress={() => markSeen(item._id)}
+                  onPress={() => setReadState(item._id)}
                 />
               </View>
             ) : (
-              <View style={styles.seen} accessibilityLabel="Notification vue" accessible>
+              <Pressable
+                style={styles.seen}
+                accessibilityRole="button"
+                accessibilityLabel={`Marquer comme non lue : ${title}`}
+                onPress={() => setReadState(item._id, false)}
+              >
                 <Icon name="check" size={16} />
-              </View>
+              </Pressable>
             )}
           </>
         );
@@ -233,6 +260,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   message: { flex: 1, gap: space.xs },
+  messageLink: { gap: space.xs },
   title: { fontFamily: 'BodyMedium' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   reply: { color: '#71214D' },

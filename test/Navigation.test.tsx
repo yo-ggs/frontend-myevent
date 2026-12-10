@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -44,7 +44,7 @@ test('pas de token, premier lancement → onboarding', async () => {
   expect(await screen.findByText('Passer')).toBeOnTheScreen();
 });
 
-test('le badge Notifs diminue après une lecture et disparaît après Tout marquer vu', async () => {
+test('Notifs synchronise les lectures et ouvre l’événement associé', async () => {
   const notifications = [1, 2].map((id) => ({
     _id: String(id),
     type: 'reminder',
@@ -54,16 +54,37 @@ test('le badge Notifs diminue après une lecture et disparaît après Tout marqu
     event: { _id: String(id), title: 'Événement ' + id },
   }));
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
-    if (options?.method === 'PATCH') {
+    if (options?.method === 'PUT' || options?.method === 'PATCH') {
       for (const notification of notifications) {
-        if (String(url).endsWith('/read-all') || String(url).endsWith('/' + notification._id + '/read')) {
+        if ((options.method === 'PATCH' && String(url).endsWith('/read-all')) || (options.method === 'PUT' && String(url).endsWith('/' + notification._id + '/read'))) {
           notification.isRead = true;
+        }
+        if (options.method === 'PATCH' && String(url).endsWith('/' + notification._id + '/unread')) {
+          notification.isRead = false;
         }
       }
     }
     return {
       ok: true,
-      json: async () => ({ result: true, notifications: notifications.map((item) => ({ ...item })) }),
+      json: async () => ({
+        result: true,
+        notifications: notifications.map((item) => ({ ...item })),
+        publications: [],
+        event: {
+          _id: '1',
+          title: 'Fiche de l’événement 1',
+          type: 'concert',
+          date: '2026-01-01T10:00:00Z',
+          format: 'virtual',
+          visibility: 'public',
+          showGuestList: false,
+          organiser: { _id: 'host', firstname: 'Sam', lastname: 'Test' },
+        },
+        myRole: 'guest',
+        myStatus: 'accepted',
+        participants: null,
+        participantsCount: 1,
+      }),
     } as Response;
   });
 
@@ -71,11 +92,25 @@ test('le badge Notifs diminue après une lecture et disparaît après Tout marqu
     await renderWithState('abc123', true);
     const user = userEvent.setup();
     await user.press(await screen.findByLabelText('Notifs, notifications non lues : 2'));
+    expect(await screen.findByRole('button', { name: 'Nouvelles notifs', selected: true })).toBeOnTheScreen();
     await user.press(await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1'));
     expect(await screen.findByLabelText('Notifs, notifications non lues : 1')).toBeOnTheScreen();
+    await user.press(screen.getByText('Vues'));
+    await user.press(await screen.findByLabelText('Marquer comme non lue : Rappel · Événement 1'));
+    expect(await screen.findByLabelText('Notifs, notifications non lues : 2')).toBeOnTheScreen();
+    expect(screen.queryByText('Rappel · Événement 1')).toBeNull();
+    await user.press(screen.getByText('Nouvelles notifs'));
+    expect(await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1')).toBeOnTheScreen();
     await user.press(screen.getByText('Tout marquer vu'));
     expect(await screen.findByLabelText('Notifs')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/notifications non lues/)).toBeNull();
+    await user.press(screen.getByText('Vues'));
+    await user.press(await screen.findByLabelText('Ouvrir l’événement : Événement 1'));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('http://backend.test/events/1', expect.anything()),
+    );
+    expect((await screen.findAllByText('Fiche de l’événement 1')).length).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls.filter(([, options]) => ['PUT', 'PATCH'].includes(options?.method ?? ''))).toHaveLength(3);
   } finally {
     fetchMock.mockRestore();
   }
@@ -108,6 +143,47 @@ test('Accueil affiche tous les événements et les filtre par rôle', async () =
     expect(screen.getByText('Événement organisé')).toBeOnTheScreen();
     expect(screen.queryByText('Invitation en attente')).toBeNull();
     expect(screen.queryByText('Invitation acceptée')).toBeNull();
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('Accueil sépare les événements du jour et les archives par rôle', async () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const events = [
+    { _id: 'today', title: 'Événement du jour', date: today.toISOString(), myRole: 'organiser', myStatus: 'accepted' },
+    { _id: 'host', title: 'Ancien événement organisé', date: yesterday.toISOString(), myRole: 'organiser', myStatus: 'accepted' },
+    { _id: 'guest', title: 'Ancien événement accepté', date: yesterday.toISOString(), myRole: 'guest', myStatus: 'accepted' },
+    { _id: 'pending', title: 'Ancienne invitation en attente', date: yesterday.toISOString(), myRole: 'guest', myStatus: 'invited' },
+  ];
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, events, notifications: [] }),
+  } as Response);
+
+  try {
+    await renderWithState('abc123', true);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Événement du jour')).toBeOnTheScreen();
+    expect(screen.getByText('Tous mes events')).toBeOnTheScreen();
+    expect(screen.queryByText('Ancien événement organisé')).toBeNull();
+
+    await user.press(screen.getByLabelText('Ouvrir les archives'));
+    expect(await screen.findByText('Ancien événement organisé')).toBeOnTheScreen();
+    expect(screen.getByText('Terminé : j’ai organisé')).toBeOnTheScreen();
+    expect(screen.queryByText('Ancien événement accepté')).toBeNull();
+
+    await user.press(screen.getByText('J’ai participé'));
+    expect(await screen.findByText('Ancien événement accepté')).toBeOnTheScreen();
+    expect(screen.getByText('Terminé : j’ai participé')).toBeOnTheScreen();
+    expect(screen.queryByText('Ancienne invitation en attente')).toBeNull();
+
+    await user.press(screen.getByLabelText('Fermer les archives'));
+    expect(screen.queryByText('Archives')).toBeNull();
+    expect(screen.getByText('Événement du jour')).toBeOnTheScreen();
   } finally {
     fetchMock.mockRestore();
   }

@@ -21,6 +21,7 @@ import {
   Toggle,
 } from '../../components/ui';
 import { UserState } from '../../reducers/user';
+import { TITLE_MAX } from '../../utils/eventFormat';
 import { colors, fonts, radius, COVER_RATIO } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -183,8 +184,10 @@ export default function CreateEventScreen() {
         return setError(data?.error ?? `Création impossible (HTTP ${response.status}).`);
       }
 
-      // 5. Redirection vers la page de l'event créé
-      navigation.navigate('MyEvent', { eventId: data.event._id });
+      // 5. Formulaire vidé (un retour sur l'onglet « Créer » repart de zéro), puis page de l'event créé.
+      //    fromCreation : 04b n'affiche pas de retour arrière vers ce formulaire.
+      resetForm();
+      navigation.navigate('MyEvent', { eventId: data.event._id, fromCreation: true });
     } catch {
       setError('Création impossible. Vérifie ta connexion.');
     } finally {
@@ -193,6 +196,24 @@ export default function CreateEventScreen() {
   };
 
   const [customType, setCustomType] = useState(''); // précision quand le type est « Autre »
+
+  // Remet le formulaire à zéro (après une création réussie)
+  function resetForm() {
+    setPhoto(null);
+    setTitle('');
+    setDay(null);
+    setTime(null);
+    setPicker(null);
+    setType(null);
+    setCustomType('');
+    setFormat('inPerson');
+    setPlace('');
+    setVisibility('private');
+    setShowGuestList(true);
+    setError('');
+    setSuggestions([]);
+    setAddressChosen(false);
+  }
 
   return (
     <Screen withTabBar>
@@ -221,6 +242,7 @@ export default function CreateEventScreen() {
         placeholder='Nom de l’event…'
         value={title}
         onChangeText={setTitle}
+        maxLength={TITLE_MAX} // 32 caractères : le titre tient sur 2 lignes de 16
         actionIcon='edit'
       />
 

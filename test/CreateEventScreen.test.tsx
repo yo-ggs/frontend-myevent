@@ -252,7 +252,10 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   expect(fields.onlineUrl).toBeUndefined();
   expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
     eventId: 'evt123',
+    fromCreation: true, // 04b sans retour arrière vers le formulaire
   });
+  // le formulaire est vidé après la création
+  expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('');
 });
 
 test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
@@ -283,6 +286,7 @@ test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
   expect(fields.address).toBeUndefined();
   expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
     eventId: 'evt456',
+    fromCreation: true,
   });
 });
 

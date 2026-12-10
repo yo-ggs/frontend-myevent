@@ -24,7 +24,8 @@ export type RootStackParams = {
   EventDetail: { eventId: string };
   Chat: { eventId: string };
   CreatePost: { eventId: string; eventTitle?: string }; // formulaire de post
-  MyEvent: { eventId: string };
+  // fromCreation : ouvert juste après la création (04a → 04b) → pas de retour arrière vers le formulaire
+  MyEvent: { eventId: string; fromCreation?: boolean };
   // MyEventScreen passe l'event déjà chargé : pas besoin de le redemander au backend
   Invite: {
     eventId: string;
