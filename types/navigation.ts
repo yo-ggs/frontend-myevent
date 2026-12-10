@@ -25,12 +25,12 @@ export type RootStackParams = {
   Chat: { eventId: string };
   CreatePost: { eventId: string; eventTitle?: string }; // formulaire de post
   MyEvent: { eventId: string };
-  // title, visibility et inviteToken : facultatifs en attendant la route GET /events/:id
+  // MyEventScreen passe l'event déjà chargé : pas besoin de le redemander au backend
   Invite: {
     eventId: string;
-    title?: string;
-    visibility?: 'public' | 'private';
-    inviteToken?: string;
+    title: string;
+    visibility: 'public' | 'private';
+    inviteToken: string; // chaque event a un lien d'invitation
   };
 };
 

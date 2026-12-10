@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
@@ -42,12 +42,8 @@ export default function InviteScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const inviteLink = inviteToken ? `${INVITE_BASE_URL}${inviteToken}` : null;
-  const subtitle = title
-    ? [title, visibility && (visibility === 'private' ? 'privé' : 'public')]
-        .filter(Boolean)
-        .join(' · ')
-    : undefined;
+  const inviteLink = `${INVITE_BASE_URL}${inviteToken}`;
+  const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
 
   // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend
   useEffect(() => {
@@ -107,7 +103,6 @@ export default function InviteScreen() {
   // ---------- Lien d'invitation ----------
 
   const copyLink = async () => {
-    if (!inviteLink) return;
     await Clipboard.setStringAsync(inviteLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -115,10 +110,9 @@ export default function InviteScreen() {
 
   // Ouvre la fenêtre de partage d'iOS ou d'Android
   const shareLink = async () => {
-    if (!inviteLink) return;
     try {
       await Share.share({
-        message: `Rejoins « ${title ?? 'mon event'} » sur myEvent : ${inviteLink}`,
+        message: `Rejoins « ${title} » sur myEvent : ${inviteLink}`,
       });
     } catch {
       setError('Partage impossible.');
@@ -203,25 +197,18 @@ export default function InviteScreen() {
 
       {/* Lien d'invitation */}
       <AppText variant="label">Lien d’invitation</AppText>
-      <View style={styles.linkRow}>
-        <Field
-          icon="link"
-          value={inviteLink ? inviteLink.replace(/^https?:\/\//, '') : 'Lien bientôt disponible'}
-          editable={false}
-          containerStyle={{ flex: 1 }}
-        />
-        <Button
-          label={copied ? 'Copié' : 'Copier'}
-          onPress={copyLink}
-          disabled={!inviteLink}
-          style={styles.copy}
-        />
-      </View>
+      <Field
+        icon="link"
+        value={inviteLink.replace(/^https?:\/\//, '')}
+        editable={false}
+        actionIcon={copied ? 'check' : 'copy'}
+        onAction={copyLink}
+        actionLabel={copied ? 'Lien copié' : 'Copier le lien'}
+      />
       <Button
         label="Partager le lien d’invitation"
         icon="share"
         onPress={shareLink}
-        disabled={!inviteLink}
       />
 
       {/* Recherche */}
@@ -305,8 +292,6 @@ export default function InviteScreen() {
 }
 
 const styles = StyleSheet.create({
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  copy: { minWidth: 100 },
   list: { paddingVertical: LIST_PADDING },
   hint: {
     color: colors.textSecondary,

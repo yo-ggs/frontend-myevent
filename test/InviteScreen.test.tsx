@@ -101,14 +101,14 @@ test('affiche le titre de l’event, sa visibilité et le lien d’invitation', 
   expect(screen.getByDisplayValue('myevent.app/i/tok123')).toBeOnTheScreen();
 });
 
-test('Copier → copie le lien complet', async () => {
+test('icône Copier → copie le lien complet', async () => {
   mockBackend();
   await renderScreen();
 
-  await fireEvent.press(button(/Copier/));
+  await fireEvent.press(button(/Copier le lien/));
 
   expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
-  expect(await screen.findByText('Copié')).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: 'Lien copié' })).toBeOnTheScreen();
 });
 
 test('Partager → ouvre le partage du téléphone avec le lien', async () => {
@@ -123,16 +123,6 @@ test('Partager → ouvre le partage du téléphone avec le lien', async () => {
   expect(shareSpy).toHaveBeenCalledWith({
     message: 'Rejoins « Rooftop d’hiver » sur myEvent : https://myevent.app/i/tok123',
   });
-});
-
-test('sans token d’invitation → Copier et Partager désactivés', async () => {
-  mockParams = { eventId: 'evt1' };
-  mockBackend();
-  await renderScreen();
-
-  expect(screen.getByDisplayValue('Lien bientôt disponible')).toBeOnTheScreen();
-  expect(button(/Copier/)).toBeDisabled();
-  expect(button(/Partager le lien/)).toBeDisabled();
 });
 
 // ---------- Recherche ----------
