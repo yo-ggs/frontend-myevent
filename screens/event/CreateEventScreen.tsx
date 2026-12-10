@@ -312,17 +312,41 @@ export default function CreateEventScreen() {
           setPlace(''); // une adresse n'est pas un lien, et inversement
         }}
       />
-      <Field
-        icon={format === 'inPerson' ? 'pin' : 'link'}
-        placeholder={format === 'inPerson' ? 'Adresse du lieu' : 'Lien de l’event (https://…)'}
-        value={place}
-        onChangeText={(text) => {
-          setPlace(text);
-          setAddressChosen(false); // on retape : on propose à nouveau
-        }}
-        autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
-        keyboardType={format === 'virtual' ? 'url' : 'default'}
-      />
+      {/* Champ + suggestions dans un même bloc : pas d'espace entre les deux */}
+      <View>
+        <Field
+          icon={format === 'inPerson' ? 'pin' : 'link'}
+          placeholder={format === 'inPerson' ? 'Adresse du lieu' : 'Lien de l’event (https://…)'}
+          value={place}
+          onChangeText={(text) => {
+            setPlace(text);
+            setAddressChosen(false); // on retape : on propose à nouveau
+          }}
+          autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
+          keyboardType={format === 'virtual' ? 'url' : 'default'}
+          containerStyle={suggestions.length > 0 && styles.fieldWithSuggestions}
+        />
+        {suggestions.length > 0 && (
+          <Glass rounded={radius.l} style={styles.suggestions}>
+            {suggestions.map((s, index) => (
+              <Pressable
+                key={s.id}
+                onPress={() => chooseAddress(s)}
+                accessibilityRole='button'
+                style={[styles.suggestion, index > 0 && styles.suggestionBorder]}
+              >
+                <Icon name='pin' size={14} color={colors.textSecondary} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant='small' style={styles.suggestionName}>
+                    {s.name}
+                  </AppText>
+                  <AppText variant='micro'>{s.context}</AppText>
+                </View>
+              </Pressable>
+            ))}
+          </Glass>
+        )}
+      </View>
 
       {suggestions.length > 0 && (
         <Glass rounded={radius.l} style={styles.suggestions}>
@@ -476,7 +500,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     padding: 0,
   },
-  suggestions: { paddingVertical: 4 },
+  suggestions: {
+    paddingVertical: 4,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderTopWidth: 0,
+  },
   suggestion: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -488,4 +517,5 @@ const styles = StyleSheet.create({
   suggestionName: { fontFamily: fonts.bodyMedium },
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },
+  fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
 });
