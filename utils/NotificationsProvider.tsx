@@ -1,0 +1,114 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
+import { request } from './notifications';
+import type { Notification } from './notifications';
+
+type UpdateItems = (items: Notification[]) => Notification[];
+type NotificationsState = {
+  token: string | null;
+  items: Notification[];
+  loading: boolean;
+  error: string;
+};
+
+const NotificationsContext = createContext<{
+  items: Notification[];
+  loading: boolean;
+  error: string;
+  refresh: () => Promise<void>;
+  updateItems: (update: UpdateItems) => void;
+} | null>(null);
+
+export function NotificationsProvider({
+  token,
+  children,
+}: PropsWithChildren<{ token: string | null }>) {
+  const [state, setState] = useState<NotificationsState>({
+    token,
+    items: [],
+    loading: !!token,
+    error: '',
+  });
+  const pending = useRef<{ token: string; controller: AbortController } | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!token || pending.current?.token === token) return;
+    pending.current?.controller.abort();
+    const controller = new AbortController();
+    pending.current = { token, controller };
+    try {
+      const data = await request<{ notifications: Notification[] }>(token, '/notifications', {
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) {
+        setState({ token, items: data.notifications, loading: false, error: '' });
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setState((current) => ({
+          token,
+          items: current.token === token ? current.items : [],
+          loading: false,
+          error: error instanceof Error ? error.message : 'Impossible de charger les notifications.',
+        }));
+      }
+    } finally {
+      if (pending.current?.controller === controller) pending.current = null;
+    }
+  }, [token]);
+
+  useEffect(() => {
+    setState((current) =>
+      current.token === token ? current : { token, items: [], loading: !!token, error: '' },
+    );
+    if (!token) return;
+    void refresh();
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void refresh();
+    }, 30_000);
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') void refresh();
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+      if (pending.current?.token === token) {
+        pending.current.controller.abort();
+        pending.current = null;
+      }
+    };
+  }, [refresh, token]);
+
+  const updateItems = useCallback(
+    (update: UpdateItems) => {
+      // Une réponse GET lancée avant la modification pourrait contenir l'ancien état.
+      if (pending.current?.token === token) {
+        pending.current.controller.abort();
+        pending.current = null;
+      }
+      setState((current) =>
+        current.token === token ? { ...current, items: update(current.items) } : current,
+      );
+    },
+    [token],
+  );
+
+  const current = state.token === token ? state : { items: [], loading: !!token, error: '' };
+  return (
+    <NotificationsContext.Provider value={{ ...current, refresh, updateItems }}>
+      {children}
+    </NotificationsContext.Provider>
+  );
+}
+
+export function useNotifications() {
+  const context = useContext(NotificationsContext);
+  if (!context) throw new Error('NotificationsProvider manquant.');
+  return context;
+}
+
+export function useUnreadNotificationCount() {
+  const context = useContext(NotificationsContext);
+  return context?.items.filter((notification) => !notification.isRead).length ?? 0;
+}

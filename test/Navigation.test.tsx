@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -22,9 +22,16 @@ const renderWithState = async (token: string | null, onboardingDone: boolean) =>
 };
 
 test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
-  await renderWithState('abc123', true);
-  // Sans prénom dans le profil, l'Accueil affiche « Salut ! »
-  expect(await screen.findByText('Salut !')).toBeOnTheScreen();
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, notifications: [], events: [] }),
+  } as Response);
+  try {
+    await renderWithState('abc123', true);
+    expect(await screen.findByText('Salut !')).toBeOnTheScreen();
+  } finally {
+    fetchMock.mockRestore();
+  }
 });
 
 test('pas de token, onboarding déjà vu → écran Explorer', async () => {
@@ -35,4 +42,73 @@ test('pas de token, onboarding déjà vu → écran Explorer', async () => {
 test('pas de token, premier lancement → onboarding', async () => {
   await renderWithState(null, false);
   expect(await screen.findByText('Passer')).toBeOnTheScreen();
+});
+
+test('le badge Notifs diminue après une lecture et disparaît après Tout marquer vu', async () => {
+  const notifications = [1, 2].map((id) => ({
+    _id: String(id),
+    type: 'reminder',
+    isRead: false,
+    createdAt: '2026-01-01T10:00:00Z',
+    sender: null,
+    event: { _id: String(id), title: 'Événement ' + id },
+  }));
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+    if (options?.method === 'PATCH') {
+      for (const notification of notifications) {
+        if (String(url).endsWith('/read-all') || String(url).endsWith('/' + notification._id + '/read')) {
+          notification.isRead = true;
+        }
+      }
+    }
+    return {
+      ok: true,
+      json: async () => ({ result: true, notifications: notifications.map((item) => ({ ...item })) }),
+    } as Response;
+  });
+
+  try {
+    await renderWithState('abc123', true);
+    const user = userEvent.setup();
+    await user.press(await screen.findByLabelText('Notifs, notifications non lues : 2'));
+    await user.press(await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1'));
+    expect(await screen.findByLabelText('Notifs, notifications non lues : 1')).toBeOnTheScreen();
+    await user.press(screen.getByText('Tout marquer vu'));
+    expect(await screen.findByLabelText('Notifs')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/notifications non lues/)).toBeNull();
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('Accueil affiche tous les événements et les filtre par rôle', async () => {
+  const events = [
+    { _id: '1', title: 'Événement organisé', myRole: 'organiser', myStatus: 'accepted' },
+    { _id: '2', title: 'Invitation en attente', myRole: 'guest', myStatus: 'invited' },
+    { _id: '3', title: 'Invitation acceptée', myRole: 'editor', myStatus: 'accepted' },
+  ];
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, events, notifications: [] }),
+  } as Response);
+
+  try {
+    await renderWithState('abc123', true);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Invitation acceptée')).toBeOnTheScreen();
+    expect(screen.getByText('Événement organisé')).toBeOnTheScreen();
+    expect(screen.getByText('Invitation en attente')).toBeOnTheScreen();
+
+    await user.press(screen.getByText('Je participe'));
+    expect(screen.queryByText('Événement organisé')).toBeNull();
+    expect(screen.getByText('Invitation en attente')).toBeOnTheScreen();
+    expect(screen.getByText('Invitation acceptée')).toBeOnTheScreen();
+
+    await user.press(screen.getByText('J’organise'));
+    expect(screen.getByText('Événement organisé')).toBeOnTheScreen();
+    expect(screen.queryByText('Invitation en attente')).toBeNull();
+    expect(screen.queryByText('Invitation acceptée')).toBeNull();
+  } finally {
+    fetchMock.mockRestore();
+  }
 });

@@ -10,12 +10,14 @@ export default function Chip({
   onPress,
   style,
   flat,
+  compact,
 }: {
   label: string;
   active?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   flat?: boolean;
+  compact?: boolean;
 }) {
   const text = (
     <AppText
@@ -28,7 +30,7 @@ export default function Chip({
   );
   const box = {
     height: 34,
-    paddingHorizontal: 14,
+    paddingHorizontal: compact ? 8 : 14,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };

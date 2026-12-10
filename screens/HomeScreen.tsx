@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import {
   AppText,
   Badge,
   Button,
+  Chip,
   DateBadge,
   Glass,
   LogoMark,
@@ -25,8 +27,19 @@ type MyEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { address?: string; city?: string } | null;
+  myRole: 'organiser' | 'admin' | 'editor' | 'guest';
+  myStatus: 'invited' | 'accepted';
+  coverImage?: { url?: string } | null;
   organiser?: { firstname?: string; lastname?: string } | null;
 };
+
+const eventFilters = [
+  { value: 'all', label: 'Tous mes events', empty: 'Aucun événement pour le moment.' },
+  { value: 'invited', label: 'Je participe', empty: 'Aucune invitation pour le moment.' },
+  { value: 'organised', label: 'J’organise', empty: 'Tu n’organises aucun événement pour le moment.' },
+] as const;
+
+type EventFilter = (typeof eventFilters)[number];
 
 const todayFormat = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long',
@@ -56,7 +69,7 @@ export default function HomeScreen() {
   const { profile, token } = useSelector((state: { user: UserState }) => state.user.value);
   const [events, setEvents] = useState<MyEvent[]>([]);
   const [now, setNow] = useState(Date.now);
-  const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState<EventFilter>(eventFilters[0]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -105,7 +118,9 @@ export default function HomeScreen() {
   );
 
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
-  const nextEvent = events.find((event) => eventTime(event) > now);
+  const nextEvent = events.find(
+    (event) => event.myStatus !== 'invited' && eventTime(event) > now,
+  );
   const millisecondsLeft = nextEvent ? eventTime(nextEvent) - now : 0;
   const secondsLeft = Math.ceil(millisecondsLeft / 1000);
   const countdown = [
@@ -114,7 +129,11 @@ export default function HomeScreen() {
     { label: 'min', value: Math.floor(secondsLeft / 60) % 60 },
     { label: 'sec', value: secondsLeft % 60 },
   ];
-  const otherEvents = events.filter((event) => event._id !== nextEvent?._id);
+  const visibleEvents = events.filter(
+    (event) =>
+      filter.value === 'all' ||
+      (filter.value === 'organised' ? event.myRole === 'organiser' : event.myRole !== 'organiser'),
+  );
   const today = todayFormat.format(now);
   const firstname = profile?.firstname?.trim();
 
@@ -200,31 +219,27 @@ export default function HomeScreen() {
         </Pressable>
       )}
 
-      <View style={styles.sectionHeading}>
-        <AppText variant="label">Je participe</AppText>
-        {otherEvents.length > 2 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showAll }}
-            hitSlop={8}
-            onPress={() => setShowAll((value) => !value)}
-          >
-            <AppText variant="small" style={styles.more}>
-              {showAll ? 'Voir moins' : 'Tout voir'}
-            </AppText>
-          </Pressable>
-        )}
-      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filters}
+      >
+        {eventFilters.map((option) => (
+          <Chip
+            key={option.value}
+            compact
+            label={option.label}
+            active={option.value === filter.value}
+            onPress={() => setFilter(option)}
+          />
+        ))}
+      </ScrollView>
 
-      {!loading && !error && otherEvents.length === 0 && (
-        <AppText style={styles.muted}>
-          {nextEvent
-            ? 'Aucun autre événement pour le moment.'
-            : 'Tu ne participes à aucun événement pour le moment.'}
-        </AppText>
+      {!loading && !error && visibleEvents.length === 0 && (
+        <AppText style={styles.muted}>{filter.empty}</AppText>
       )}
 
-      {(showAll ? otherEvents : otherEvents.slice(0, 2)).map((event, index) => {
+      {visibleEvents.map((event, index) => {
         const organiser = [event.organiser?.firstname, event.organiser?.lastname]
           .filter(Boolean)
           .join(' ');
@@ -235,6 +250,23 @@ export default function HomeScreen() {
             onPress={() => openEvent(event._id)}
           >
             <Glass rounded={radius.l} style={styles.eventRow}>
+              {!!event.coverImage?.url && (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri: event.coverImage.url }}
+                    style={styles.eventImage}
+                    resizeMode="cover"
+                    accessible={false}
+                  />
+                  <LinearGradient
+                    colors={[colors.page, colors.page, 'rgba(247,244,248,0.82)', 'rgba(247,244,248,0.18)']}
+                    locations={[0, 0.26, 0.55, 1]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </View>
+              )}
               {event.date && Number.isFinite(eventTime(event)) && (
                 <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
               )}
@@ -283,7 +315,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pruneCell,
   },
   digits: { color: colors.rose, paddingHorizontal: space.xs },
-  more: { color: '#A81858' },
+  filters: { gap: space.xs },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },
+  eventImage: { position: 'absolute', top: 0, right: 0, width: '74%', height: '100%' },
   eventText: { flex: 1, gap: space.xs },
 });
