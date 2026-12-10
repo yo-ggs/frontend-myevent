@@ -22,27 +22,35 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Ajouter : ${label}`}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+      // flexShrink : sur un petit écran, le bouton peut rétrécir au lieu de passer à la ligne
+      style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.8 : 1 })}
     >
       <Glass
         rounded={radius.pill}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 8,
+          gap: 6,
           height: 40,
-          paddingLeft: 12,
+          paddingLeft: 10,
           paddingRight: 6,
         }}
       >
-        <AppText variant="small" style={{ fontSize: 14 }}>
+        <AppText
+          variant="small"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={{ flexShrink: 1, fontSize: 14 }}
+        >
           {label}
         </AppText>
         <View
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
+            width: 24,
+            height: 24,
+            borderRadius: 12,
+            flexShrink: 0,
             backgroundColor: colors.rose,
             alignItems: 'center',
             justifyContent: 'center',
@@ -421,9 +429,10 @@ export default function EventPage() {
         ))
       )}
 
-      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché. */}
+      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché.
+          Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
           <AddButton
             label="Post"
             onPress={() =>
