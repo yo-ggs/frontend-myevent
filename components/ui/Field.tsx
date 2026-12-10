@@ -16,13 +16,14 @@ type Props = TextInputProps & {
   icon?: IconName;
   actionIcon?: IconName;
   onAction?: () => void;
+  actionLabel?: string; // nom de l'icône d'action pour l'accessibilité (et les tests)
   onDark?: boolean; // champ posé sur une photo (écrans de connexion)
   containerStyle?: StyleProp<ViewStyle>;
 };
 
 // Champ de saisie en verre dégradé, 48 px, rayon 20.
 const Field = forwardRef<ComponentRef<typeof TextInput>, Props>(
-  ({ icon, actionIcon, onAction, onDark, containerStyle, style, ...input }, ref) => {
+  ({ icon, actionIcon, onAction, actionLabel, onDark, containerStyle, style, ...input }, ref) => {
     const fg = onDark ? colors.white : colors.text;
     const inner = (
       <View style={styles.row}>
@@ -40,7 +41,12 @@ const Field = forwardRef<ComponentRef<typeof TextInput>, Props>(
           {...input}
         />
         {actionIcon && (
-          <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button">
+          <Pressable
+            onPress={onAction}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+          >
             <Icon name={actionIcon} size={18} color={fg} />
           </Pressable>
         )}
