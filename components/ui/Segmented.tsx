@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Chip from './Chip';
 import Glass from './Glass';
-import { radius } from '../../styles/theme';
+import { colors, radius } from '../../styles/theme';
 
 // Sélecteur à 2 ou 3 options (Liste / Carte, En personne / Virtuel).
 export default function Segmented<T extends string>({
@@ -26,6 +26,7 @@ export default function Segmented<T extends string>({
             flat
             onPress={() => onChange(o.value)}
             style={stretch ? { flex: 1 } : undefined}
+            activeTextColor={colors.white}
           />
         ))}
       </View>

@@ -367,16 +367,25 @@ export default function CreateEventScreen() {
           return (
             <Pressable
               key={v.value}
-              style={[styles.half, styles.visibility, active && styles.visibilityActive]}
+              style={styles.half}
               onPress={() => setVisibility(v.value)}
               accessibilityRole='button'
               accessibilityState={{ selected: active }}
             >
-              <Icon name={v.icon} size={18} color={active ? colors.rose : colors.text} />
-              <View>
-                <AppText variant='cardTitle'>{v.label}</AppText>
-                <AppText variant='micro'>{v.hint}</AppText>
-              </View>
+              <Glass
+                rounded={radius.l}
+                style={[styles.visibility, active && styles.visibilityActive]}
+              >
+                <Icon name={v.icon} size={20} color={active ? colors.rose : colors.text} />
+                <View style={{ flex: 1 }}>
+                  <AppText variant='cardTitle' style={styles.visibilityTitle}>
+                    {v.label}
+                  </AppText>
+                  <AppText variant='small' style={styles.visibilityHint} numberOfLines={1}>
+                    {v.hint}
+                  </AppText>
+                </View>
+              </Glass>
             </Pressable>
           );
         })}
@@ -439,15 +448,13 @@ const styles = StyleSheet.create({
   visibility: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.l,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   visibilityActive: {
     borderColor: colors.rose,
-    backgroundColor: colors.roseSoft,
+    borderWidth: 2,
   },
   disabledRow: { opacity: 0.55 },
   optionRow: {
@@ -479,4 +486,6 @@ const styles = StyleSheet.create({
   },
   suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
   suggestionName: { fontFamily: fonts.bodyMedium },
+  visibilityTitle: { fontSize: 18, lineHeight: 22 },
+  visibilityHint: { color: colors.textSecondary },
 });
