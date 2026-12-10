@@ -11,7 +11,7 @@ import { EventDetailResponse, Publication } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
-import { canManage, formatLongDate, TYPE_LABELS } from '../../utils/eventFormat';
+import { canManage, formatLongDate, formatTitle, TYPE_LABELS } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
@@ -220,12 +220,13 @@ export default function EventPage() {
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconButton icon="back" label="Retour" onPress={goBack} />
+        {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
         <AppText
           variant="titleM"
-          numberOfLines={1}
+          numberOfLines={2}
           style={{ flex: 1, textAlign: 'center', color: colors.rose }}
         >
-          {event.title}
+          {formatTitle(event.title)}
         </AppText>
         {isManager ? (
           <IconButton
@@ -251,8 +252,17 @@ export default function EventPage() {
             // Pas de couverture : fond prune du UI kit
             <Prune rounded={0} style={{ flex: 1 }} />
           )}
-          {/* Type + visibilité, empilés en haut à gauche de la photo */}
-          <View style={{ position: 'absolute', top: 12, left: 12, gap: 6 }}>
+          {/* Type + Privé / Public, côte à côte en haut à gauche de la photo (comme sur 04b) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 12,
+              left: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
             <Pill label={TYPE_LABELS[event.type] ?? 'Autre'} rose />
             <Pill
               label={event.visibility === 'private' ? 'Privé' : 'Public'}

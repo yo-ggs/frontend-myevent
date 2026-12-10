@@ -69,7 +69,7 @@ function Sent({ text }: { text: string }) {
         maxWidth: '80%',
       }}
     >
-      <AppText variant="small" style={{ fontSize: 11, lineHeight: 14 }}>
+      <AppText variant="small" style={{ fontSize: 11, lineHeight: 14, color: colors.onRose }}>
         {text}
       </AppText>
     </View>

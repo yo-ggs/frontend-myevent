@@ -11,13 +11,16 @@ const mockNavigation = {
   goBack: jest.fn(),
   canGoBack: () => true,
   reset: jest.fn(),
+  setOptions: jest.fn(),
 };
+// Paramètres reçus par l'écran (fromCreation : ouvert juste après la création)
+let mockParams: { eventId: string; fromCreation?: boolean } = { eventId: 'ev1' };
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
   return {
     ...jest.requireActual('@react-navigation/native'),
     useNavigation: () => mockNavigation,
-    useRoute: () => ({ params: { eventId: 'ev1' } }),
+    useRoute: () => ({ params: mockParams }),
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
   };
 });
@@ -300,4 +303,36 @@ test("barre de navigation en bas : un appui sur Explorer ramène à l'onglet Exp
   await screen.findByText('Rooftop d’hiver');
   await fireEvent.press(screen.getByLabelText('Explorer'));
   expect(mockNavigation.navigate).toHaveBeenCalledWith('TabNavigator', { screen: 'ExploreTab' });
+});
+
+describe('ouvert juste après la création (fromCreation)', () => {
+  afterEach(() => {
+    mockParams = { eventId: 'ev1' };
+  });
+
+  test('pas de flèche retour, et le geste de retour est désactivé', async () => {
+    mockParams = { eventId: 'ev1', fromCreation: true };
+    fetchMock('organiser');
+    await renderAs('u-createur');
+    await screen.findByText(/Rooftop/);
+    expect(screen.queryByLabelText('Retour')).toBeNull();
+    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ gestureEnabled: false });
+    // la barre d'onglets reste là pour quitter l'écran
+    expect(screen.getByLabelText('Accueil')).toBeOnTheScreen();
+  });
+
+  test('ouvert depuis le détail (crayon) : la flèche retour est là', async () => {
+    fetchMock('organiser');
+    await renderAs('u-createur');
+    await screen.findByText(/Rooftop/);
+    expect(screen.getByLabelText('Retour')).toBeOnTheScreen();
+    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ gestureEnabled: true });
+  });
+});
+
+test('le nom est limité à 32 caractères dans la fenêtre d’édition', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByLabelText('Modifier le nom'));
+  expect(screen.getByPlaceholderText('Nom de l’événement').props.maxLength).toBe(32);
 });
