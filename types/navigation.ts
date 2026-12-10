@@ -26,6 +26,8 @@ export type RootStackParams = {
   CreatePost: { eventId: string; eventTitle?: string }; // formulaire de post
   // fromCreation : ouvert juste après la création (04a → 04b) → pas de retour arrière vers le formulaire
   MyEvent: { eventId: string; fromCreation?: boolean };
+  // Écran « Les invités » (liste par statut). title / visibility : pour l'en-tête « Rooftop d'hiver · privé »
+  Guests: { eventId: string; title?: string; visibility?: 'public' | 'private' };
   // MyEventScreen passe l'event déjà chargé : pas besoin de le redemander au backend
   Invite: {
     eventId: string;
