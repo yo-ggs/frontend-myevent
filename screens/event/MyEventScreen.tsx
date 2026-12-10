@@ -246,8 +246,8 @@ export default function MyEventScreen() {
     });
   };
 
-  // Enregistre des champs texte (PUT /events/:id en JSON) et met l'écran à jour avec la réponse
-  const save = async (fields: Record<string, string>) => {
+  // Enregistre des champs (PUT /events/:id en JSON) et met l'écran à jour avec la réponse
+  const save = async (fields: Record<string, string | boolean>) => {
     setSaving(true);
     try {
       const data = await apiRequest<{ event: EventItem }>(`/events/${event._id}`, {
@@ -665,7 +665,7 @@ export default function MyEventScreen() {
         }}
       >
         <AppText variant="body">Afficher la liste des invités</AppText>
-        <Toggle value={event.showGuestList} onChange={soon} />
+        <Toggle value={event.showGuestList} onChange={(value) => save({ showGuestList: value })} />
       </Glass>
 
       {/* Supprimer l'event : créateur uniquement, à la fin du contenu (juste au-dessus de la barre) */}

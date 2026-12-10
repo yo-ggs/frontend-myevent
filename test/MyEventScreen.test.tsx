@@ -336,3 +336,15 @@ test('le nom est limité à 32 caractères dans la fenêtre d’édition', async
   await fireEvent.press(await screen.findByLabelText('Modifier le nom'));
   expect(screen.getByPlaceholderText('Nom de l’événement').props.maxLength).toBe(32);
 });
+
+test('« Afficher la liste des invités » → PUT /events/:id { showGuestList: false }', async () => {
+  const spy = fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByRole('switch'));
+  await waitFor(() =>
+    expect(putCalls(spy)).toEqual([
+      { url: 'http://backend.test/events/ev1', body: { showGuestList: false } },
+    ]),
+  );
+  expect(screen.getByRole('switch')).not.toBeChecked();
+});

@@ -32,6 +32,7 @@ import EventDetailScreen from './screens/event/EventDetailScreen';
 import ChatScreen from './screens/event/ChatScreen';
 import CreatePostScreen from './screens/event/CreatePostScreen';
 import MyEventScreen from './screens/event/MyEventScreen';
+import GuestListScreen from './screens/event/GuestListScreen';
 import InviteScreen from './screens/event/InviteScreen';
 
 // redux
@@ -119,6 +120,7 @@ export const StackNavigator = () => {
           <Stack.Screen name="Chat" component={ChatScreen} />
           <Stack.Screen name="CreatePost" component={CreatePostScreen} />
           <Stack.Screen name="MyEvent" component={MyEventScreen} />
+          <Stack.Screen name="Guests" component={GuestListScreen} />
           <Stack.Screen name="Invite" component={InviteScreen} />
         </Stack.Navigator>
       </NavigationContainer>
