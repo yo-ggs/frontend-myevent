@@ -90,6 +90,13 @@ Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le St
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 
+### Onglet Profil
+
+[ProfileScreen](../screens/ProfileScreen.tsx) affiche deux types de données :
+
+- **nom, email, avatar** : lus dans Redux (`user.value.profile`), déjà remplis à la connexion. Les modales de modification (carte Trello « gérer mon compte ») doivent donc mettre Redux à jour après chaque changement, sinon l'écran affiche l'ancienne valeur.
+- **compteurs « events créés » / « participations »** : chargés une fois à l'ouverture avec `GET /users/me`, qui renvoie `stats: { created, participations }`. Tant que le back ne répond pas, ils restent à `00`.
+
 ## Store Redux
 
 Le store est créé dans [App.tsx](../App.tsx) avec Redux Toolkit, puis sauvegardé dans le téléphone avec **redux-persist** (stockage `AsyncStorage`). L'utilisateur reste donc connecté quand il ferme et rouvre l'app.

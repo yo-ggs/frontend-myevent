@@ -12,16 +12,28 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
 }));
 
-afterEach(() => {
-  jest.clearAllMocks();
-});
+// Faux backend : GET /users/me renvoie les compteurs passés en paramètre
+function mockMe(body: object) {
+  globalThis.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ result: true, ...body }),
+  }) as jest.Mock;
+}
 
-test('Se déconnecter → efface le token et renvoie vers Explorer', async () => {
-  // Utilisateur connecté (comme après un signin)
+// Utilisateur connecté (comme après un signin) : nom, email et avatar viennent de Redux
+async function renderProfile() {
   const store = configureStore({
     reducer: { user, app },
     preloadedState: {
-      user: { value: { token: 'abc123', email: 'alice@test.fr', photos: [], profile: null } },
+      user: {
+        value: {
+          token: 'abc123',
+          email: 'sam.laurent@gmail.com',
+          photos: [],
+          profile: { id: '1', firstname: 'Sam', lastname: 'Laurent', email: 'sam.laurent@gmail.com' },
+        },
+      },
       app: { value: { onboardingDone: true } },
     },
   });
@@ -30,8 +42,48 @@ test('Se déconnecter → efface le token et renvoie vers Explorer', async () =>
       <ProfileScreen />
     </Provider>,
   );
+  return store;
+}
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Se déconnecter' }));
+beforeEach(() => {
+  mockMe({ stats: { created: 7, participations: 23 } });
+});
+
+afterEach(() => {
+  jest.clearAllMocks();
+});
+
+test('affiche le nom et l’email du user connecté (depuis Redux)', async () => {
+  await renderProfile();
+
+  expect(await screen.findByText('Sam Laurent')).toBeTruthy();
+  expect(screen.getByText('sam.laurent@gmail.com')).toBeTruthy();
+});
+
+test('affiche les compteurs renvoyés par GET /users/me, sur 2 chiffres', async () => {
+  await renderProfile();
+
+  expect(await screen.findByText('07')).toBeTruthy();
+  expect(screen.getByText('23')).toBeTruthy();
+  // L'appel part bien avec le token
+  expect(globalThis.fetch).toHaveBeenCalledWith(
+    'http://backend.test/users/me',
+    expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer abc123' }) }),
+  );
+});
+
+test('le back ne renvoie pas encore de stats → les compteurs restent à 00', async () => {
+  mockMe({ user: { id: '1' } }); // réponse actuelle de GET /users/me, sans stats
+  await renderProfile();
+
+  expect(await screen.findAllByText('00')).toHaveLength(2);
+});
+
+test('Se déconnecter → efface le token et renvoie vers Explorer', async () => {
+  const store = await renderProfile();
+
+  // Regex : le nom du bouton contient aussi le caractère de l'icône (voir docs/architecture.md)
+  await fireEvent.press(screen.getByRole('button', { name: /Se déconnecter/ }));
 
   // Sans token, App.tsx ouvrira Explorer au prochain lancement
   expect(store.getState().user.value.token).toBeNull();
