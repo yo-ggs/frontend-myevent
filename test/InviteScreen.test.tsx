@@ -109,6 +109,16 @@ test('icône Copier → copie le lien complet', async () => {
 
   expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
   expect(await screen.findByRole('button', { name: 'Lien copié' })).toBeOnTheScreen();
+  expect(screen.getByText('Lien copié')).toBeOnTheScreen(); // petite notif
+});
+
+test('appui sur le texte du lien → copie aussi le lien', async () => {
+  mockBackend();
+  await renderScreen();
+
+  await fireEvent.press(screen.getByDisplayValue('myevent.app/i/tok123'));
+
+  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
 });
 
 test('Partager → ouvre le partage du téléphone avec le lien', async () => {

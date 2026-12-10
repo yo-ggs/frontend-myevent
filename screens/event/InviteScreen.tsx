@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
 
-import { AppText, Button, Field, Glass, Header, Screen, SearchBar } from '../../components/ui';
+import { AppText, Badge, Button, Field, Glass, Header, Screen, SearchBar } from '../../components/ui';
 import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
 import { UserState } from '../../reducers/user';
 import { RootStackParams } from '../../types/navigation';
@@ -195,16 +195,26 @@ export default function InviteScreen() {
         }
       />
 
-      {/* Lien d'invitation */}
-      <AppText variant="label">Lien d’invitation</AppText>
-      <Field
-        icon="link"
-        value={inviteLink.replace(/^https?:\/\//, '')}
-        editable={false}
-        actionIcon={copied ? 'check' : 'copy'}
-        onAction={copyLink}
-        actionLabel={copied ? 'Lien copié' : 'Copier le lien'}
-      />
+      {/* Lien d'invitation : un appui n'importe où sur le champ copie le lien */}
+      <View style={styles.labelRow}>
+        <AppText variant="label">Lien d’invitation</AppText>
+        {copied && <Badge label="Lien copié" variant="rose" />}
+      </View>
+      <Pressable
+        onPress={copyLink}
+        accessibilityRole="button"
+        accessibilityLabel={copied ? 'Lien copié' : 'Copier le lien'}
+      >
+        {/* pointerEvents none : le texte et l'icône ne gardent pas le tap pour eux */}
+        <View pointerEvents="none">
+          <Field
+            icon="link"
+            value={inviteLink.replace(/^https?:\/\//, '')}
+            editable={false}
+            actionIcon={copied ? 'check' : 'copy'}
+          />
+        </View>
+      </Pressable>
       <Button
         label="Partager le lien d’invitation"
         icon="share"
@@ -292,6 +302,7 @@ export default function InviteScreen() {
 }
 
 const styles = StyleSheet.create({
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   list: { paddingVertical: LIST_PADDING },
   hint: {
     color: colors.textSecondary,
