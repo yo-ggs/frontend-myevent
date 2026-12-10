@@ -393,3 +393,51 @@ test('moins de 3 lettres → aucune recherche', async () => {
   expect(searchSpy).not.toHaveBeenCalled();
   expect(screen.queryByText('1 Rue de Rivoli')).toBeNull();
 });
+
+// ---------- Type « Autre » ----------
+
+test('« Autre » → fenêtre, « Créer le type » → la chip affiche le type et il est envoyé', async () => {
+  mockBackend({ status: 201, body: { result: true, event: { _id: 'evt999' } } });
+  await renderScreen();
+
+  await typeTitle('Baptême de Noah');
+  await chooseDateAndTime();
+  await chooseType('Autre');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Précise le type (ex. Baptême)'),
+    'Baptême',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Créer le type' }));
+
+  expect(screen.getByText('Baptême')).toBeOnTheScreen(); // la chip affiche le nouveau type
+  expect(screen.queryByPlaceholderText('Précise le type (ex. Baptême)')).toBeNull(); // fenêtre fermée
+
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse du lieu'),
+    '1 rue de Rivoli, Paris',
+  );
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields.type).toBe('Baptême');
+});
+
+test('fenêtre vide → « Créer le type » désactivé', async () => {
+  await renderScreen();
+
+  await chooseType('Autre');
+
+  expect(screen.getByRole('button', { name: 'Créer le type' })).toBeDisabled();
+});
+
+test('« Annuler » → aucun type choisi', async () => {
+  mockBackend({ status: 200, body: {} });
+  await renderScreen();
+
+  await typeTitle('Soirée');
+  await chooseDateAndTime();
+  await chooseType('Autre');
+  await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
+  await submit();
+
+  expect(await screen.findByText('Choisis un type d’event.')).toBeOnTheScreen();
+});

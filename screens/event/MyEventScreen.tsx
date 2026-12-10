@@ -4,6 +4,7 @@ import {
   BackHandler,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   TextInput,
@@ -43,6 +44,9 @@ import {
   formatTitle,
   TITLE_MAX,
   TYPE_LABELS,
+  isCustomType,
+  LISTED_TYPES,
+  typeLabel,
 } from '../../utils/eventFormat';
 import { colors, fonts, radius } from '../../styles/theme';
 
@@ -63,13 +67,13 @@ function EditableRow({
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole='button'
       accessibilityLabel={label}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
     >
       {icon && <Icon name={icon} size={18} />}
       <View style={{ flex: 1 }}>{children}</View>
-      <Icon name="edit" size={16} />
+      <Icon name='edit' size={16} />
     </Pressable>
   );
 }
@@ -92,7 +96,7 @@ function VisibilityOption({
     <Pressable
       onPress={onPress}
       style={{ flex: 1 }}
-      accessibilityRole="radio"
+      accessibilityRole='radio'
       accessibilityState={{ checked: active }}
       accessibilityLabel={title}
     >
@@ -109,8 +113,8 @@ function VisibilityOption({
       >
         <Icon name={icon} size={18} color={active ? colors.rose : colors.text} />
         <View>
-          <AppText variant="cardTitle">{title}</AppText>
-          <AppText variant="micro">{hint}</AppText>
+          <AppText variant='cardTitle'>{title}</AppText>
+          <AppText variant='micro'>{hint}</AppText>
         </View>
       </Glass>
     </Pressable>
@@ -137,6 +141,9 @@ export default function MyEventScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [draftText, setDraftText] = useState(''); // nom, lieu ou description
   const [draftType, setDraftType] = useState<EventType>('autre');
+  const [draftCustomType, setDraftCustomType] = useState(''); // type créé via « Autre » (ex. « Finance »)
+  const [typePopupOpen, setTypePopupOpen] = useState(false); // fenêtre « Nouveau / Modifier le type »
+  const [popupText, setPopupText] = useState(''); // texte tapé dans cette fenêtre
   const [draftDate, setDraftDate] = useState(new Date());
   const [picker, setPicker] = useState<'date' | 'time' | null>(null); // sélecteur de date / heure ouvert
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
@@ -209,21 +216,21 @@ export default function MyEventScreen() {
           <ActivityIndicator color={colors.rose} accessibilityLabel="Chargement de l'événement" />
         ) : (
           <View style={{ gap: 12, alignItems: 'center' }}>
-            <AppText variant="body" style={{ textAlign: 'center' }}>
+            <AppText variant='body' style={{ textAlign: 'center' }}>
               {error ??
                 'Seuls l’organisateur, les admins et les éditeurs peuvent modifier cet événement.'}
             </AppText>
             {error && (
               <Button
-                label="Réessayer"
-                size="S"
+                label='Réessayer'
+                size='S'
                 onPress={() => {
                   setLoading(true);
                   load();
                 }}
               />
             )}
-            <Button label="Retour" size="S" variant="verre" onPress={goBack} />
+            <Button label='Retour' size='S' variant='verre' onPress={goBack} />
           </View>
         )}
       </Screen>
@@ -307,7 +314,13 @@ export default function MyEventScreen() {
       setDraftText(
         event.format === 'virtual' ? (event.onlineUrl ?? '') : (event.location?.address ?? ''),
       );
-    if (what === 'type') setDraftType(event.type);
+    if (what === 'type') {
+      // Type créé (« Finance ») → sa chip remplace « Autre » et est sélectionnée
+      const custom = isCustomType(event.type);
+      setDraftCustomType(custom ? event.type : '');
+      setDraftType(custom ? 'autre' : (event.type as EventType));
+      setTypePopupOpen(false);
+    }
     if (what === 'date') setDraftDate(new Date(event.date));
     setAddressChosen(what === 'place'); // l'adresse actuelle est déjà valide : pas de suggestions tant qu'on ne retape pas
     setEditing(what);
@@ -330,10 +343,28 @@ export default function MyEventScreen() {
     setSuggestions([]);
   };
 
+  // Chip « Autre » ou chip du type créé : ouvre la fenêtre, pré-remplie avec le type créé
+  const openTypePopup = () => {
+    setPopupText(draftCustomType);
+    setTypePopupOpen(true);
+  };
+
+  // « Valider » : crée ou modifie le type, et le sélectionne
+  const confirmTypePopup = () => {
+    if (!popupText.trim()) return;
+    setDraftCustomType(popupText.trim());
+    setDraftType('autre');
+    setTypePopupOpen(false);
+  };
+
   const saveCurrent = () => {
     if (editing === 'title') return save({ title: draftText });
     if (editing === 'description') return save({ description: draftText });
-    if (editing === 'type') return save({ type: draftType });
+    if (editing === 'type') {
+      if (draftType !== 'autre') return save({ type: draftType });
+      if (!draftCustomType.trim()) return; // « Autre » sans type créé : rien à enregistrer
+      return save({ type: draftCustomType.trim() });
+    }
     if (editing === 'date') return save({ date: draftDate.toISOString() });
     if (editing === 'place')
       return save(event.format === 'virtual' ? { onlineUrl: draftText } : { address: draftText });
@@ -379,12 +410,12 @@ export default function MyEventScreen() {
           // Pas de flèche retour après une création (même largeur pour garder le titre centré)
           <View style={{ width: 44 }} />
         ) : (
-          <IconButton icon="back" label="Retour" onPress={goBack} />
+          <IconButton icon='back' label='Retour' onPress={goBack} />
         )}
         <Pressable
           onPress={() => open('title')}
-          accessibilityRole="button"
-          accessibilityLabel="Modifier le nom"
+          accessibilityRole='button'
+          accessibilityLabel='Modifier le nom'
           style={{
             flex: 1,
             flexDirection: 'row',
@@ -395,17 +426,17 @@ export default function MyEventScreen() {
         >
           {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
           <AppText
-            variant="titleM"
+            variant='titleM'
             numberOfLines={2}
             style={{ color: colors.rose, flexShrink: 1, textAlign: 'center' }}
           >
             {formatTitle(event.title)}
           </AppText>
-          <Icon name="edit" size={14} />
+          <Icon name='edit' size={14} />
         </Pressable>
         <IconButton
-          icon="eye"
-          label="Voir comme un invité"
+          icon='eye'
+          label='Voir comme un invité'
           onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
         />
       </View>
@@ -417,7 +448,7 @@ export default function MyEventScreen() {
             <Image
               source={{ uri: event.coverImage.url }}
               style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
+              resizeMode='cover'
             />
           ) : (
             <Prune rounded={0} style={{ flex: 1 }} />
@@ -435,19 +466,19 @@ export default function MyEventScreen() {
           >
             <Pressable
               onPress={() => open('type')}
-              accessibilityRole="button"
-              accessibilityLabel="Modifier le type"
+              accessibilityRole='button'
+              accessibilityLabel='Modifier le type'
             >
-              <Pill label={TYPE_LABELS[event.type] ?? 'Autre'} rose />
+              <Pill label={typeLabel(event.type)} rose />
             </Pressable>
             <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'globe'} />
           </View>
           <View style={{ position: 'absolute', top: 10, right: 10 }}>
             <IconButton
-              icon="image"
-              variant="rose"
+              icon='image'
+              variant='rose'
               size={36}
-              label="Changer la couverture"
+              label='Changer la couverture'
               onPress={changeCover}
             />
           </View>
@@ -474,8 +505,8 @@ export default function MyEventScreen() {
                 <Pressable
                   style={{ flex: 1 }}
                   onPress={() => setPicker('date')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Choisir la date"
+                  accessibilityRole='button'
+                  accessibilityLabel='Choisir la date'
                 >
                   <Glass
                     rounded={radius.l}
@@ -487,14 +518,14 @@ export default function MyEventScreen() {
                       paddingHorizontal: 14,
                     }}
                   >
-                    <Icon name="calendar" size={18} color={colors.textSecondary} />
+                    <Icon name='calendar' size={18} color={colors.textSecondary} />
                     <AppText>{draftDate.toLocaleDateString('fr-FR')}</AppText>
                   </Glass>
                 </Pressable>
                 <Pressable
                   style={{ flex: 1 }}
                   onPress={() => setPicker('time')}
-                  accessibilityRole="button"
+                  accessibilityRole='button'
                   accessibilityLabel="Choisir l'heure"
                 >
                   <Glass
@@ -507,7 +538,7 @@ export default function MyEventScreen() {
                       paddingHorizontal: 14,
                     }}
                   >
-                    <Icon name="clock" size={18} color={colors.textSecondary} />
+                    <Icon name='clock' size={18} color={colors.textSecondary} />
                     <AppText>
                       {draftDate.toLocaleTimeString('fr-FR', {
                         hour: '2-digit',
@@ -519,15 +550,15 @@ export default function MyEventScreen() {
               </View>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Button
-                  label="Annuler"
-                  size="S"
-                  variant="verre"
+                  label='Annuler'
+                  size='S'
+                  variant='verre'
                   onPress={() => setEditing(null)}
                   style={{ flex: 1 }}
                 />
                 <Button
-                  label="Enregistrer"
-                  size="S"
+                  label='Enregistrer'
+                  size='S'
                   loading={saving}
                   onPress={saveCurrent}
                   style={{ flex: 1 }}
@@ -535,20 +566,20 @@ export default function MyEventScreen() {
               </View>
             </View>
           ) : (
-            <EditableRow icon="clock" label="Modifier la date" onPress={() => open('date')}>
-              <AppText variant="body">{formatLongDate(event.date)}</AppText>
+            <EditableRow icon='clock' label='Modifier la date' onPress={() => open('date')}>
+              <AppText variant='body'>{formatLongDate(event.date)}</AppText>
             </EditableRow>
           )}
           <EditableRow
             icon={event.format === 'virtual' ? 'link' : 'pin'}
-            label="Modifier le lieu"
+            label='Modifier le lieu'
             onPress={() => open('place')}
           >
-            <AppText variant="body">{place}</AppText>
+            <AppText variant='body'>{place}</AppText>
           </EditableRow>
-          <EditableRow label="Modifier la description" onPress={() => open('description')}>
+          <EditableRow label='Modifier la description' onPress={() => open('description')}>
             <AppText
-              variant="cardTitle"
+              variant='cardTitle'
               style={{ lineHeight: 22, color: event.description ? colors.text : colors.textMuted }}
             >
               {event.description || 'Ajoute une description pour tes invités'}
@@ -560,8 +591,8 @@ export default function MyEventScreen() {
       {/* Invitations (→ 04c) : une seule bulle, le nombre juste après le texte, le « + » rose tout à droite */}
       <Pressable
         onPress={() => goToInvite()}
-        accessibilityRole="button"
-        accessibilityLabel="Gérer les invitations"
+        accessibilityRole='button'
+        accessibilityLabel='Gérer les invitations'
       >
         <Glass
           rounded={radius.pill}
@@ -574,8 +605,8 @@ export default function MyEventScreen() {
             gap: 10,
           }}
         >
-          <Icon name="users" />
-          <AppText variant="button">Gérer les invitations</AppText>
+          <Icon name='users' />
+          <AppText variant='button'>Gérer les invitations</AppText>
           {/* Nombre de participants : pastille rose, chiffre blanc centré */}
           <View
             style={{
@@ -588,7 +619,7 @@ export default function MyEventScreen() {
               justifyContent: 'center',
             }}
           >
-            <AppText variant="micro" style={{ color: colors.onRose, textAlign: 'center' }}>
+            <AppText variant='micro' style={{ color: colors.onRose, textAlign: 'center' }}>
               {participantsCount}
             </AppText>
           </View>
@@ -596,8 +627,8 @@ export default function MyEventScreen() {
           {/* « + » dans la bulle, tout à droite */}
           <Pressable
             onPress={() => goToInvite()}
-            accessibilityRole="button"
-            accessibilityLabel="Inviter"
+            accessibilityRole='button'
+            accessibilityLabel='Inviter'
             hitSlop={8}
             style={{
               width: 34,
@@ -608,7 +639,7 @@ export default function MyEventScreen() {
               justifyContent: 'center',
             }}
           >
-            <Icon name="plus" size={16} color={colors.onRose} />
+            <Icon name='plus' size={16} color={colors.onRose} />
           </Pressable>
         </Glass>
       </Pressable>
@@ -628,16 +659,16 @@ export default function MyEventScreen() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <VisibilityOption
           active={!isPrivate}
-          icon="globe"
-          title="Public"
-          hint="Visible dans Explorer"
+          icon='globe'
+          title='Public'
+          hint='Visible dans Explorer'
           onPress={() => isPrivate && save({ visibility: 'public' })}
         />
         <VisibilityOption
           active={isPrivate}
-          icon="lock"
-          title="Privé"
-          hint="Sur invitation"
+          icon='lock'
+          title='Privé'
+          hint='Sur invitation'
           onPress={() => !isPrivate && save({ visibility: 'private' })}
         />
       </View>
@@ -645,14 +676,14 @@ export default function MyEventScreen() {
       {/* Coorganisateur et liste des invités : affichés, pas encore branchés (hors sprint) */}
       <Pressable
         onPress={soon}
-        accessibilityRole="button"
-        accessibilityLabel="Ajouter un coorganisateur"
+        accessibilityRole='button'
+        accessibilityLabel='Ajouter un coorganisateur'
       >
         <Field
-          icon="users"
-          placeholder="Ajouter un coorganisateur"
+          icon='users'
+          placeholder='Ajouter un coorganisateur'
           editable={false}
-          pointerEvents="none"
+          pointerEvents='none'
         />
       </Pressable>
       <Glass
@@ -664,25 +695,25 @@ export default function MyEventScreen() {
           justifyContent: 'space-between',
         }}
       >
-        <AppText variant="body">Afficher la liste des invités</AppText>
+        <AppText variant='body'>Afficher la liste des invités</AppText>
         <Toggle value={event.showGuestList} onChange={soon} />
       </Glass>
 
       {/* Supprimer l'event : créateur uniquement, à la fin du contenu (juste au-dessus de la barre) */}
       {isCreator && (
-        <Button label="Supprimer mon événement" icon="trash" onPress={confirmDeleteEvent} />
+        <Button label='Supprimer mon événement' icon='trash' onPress={confirmDeleteEvent} />
       )}
 
       {/* Fenêtres d'édition */}
       <EditModal
         visible={editing === 'title'}
-        title="Nom de l’événement"
+        title='Nom de l’événement'
         onClose={() => setEditing(null)}
         onSave={saveCurrent}
         saving={saving}
       >
         <Field
-          placeholder="Nom de l’événement"
+          placeholder='Nom de l’événement'
           value={draftText}
           onChangeText={setDraftText}
           maxLength={TITLE_MAX}
@@ -692,7 +723,7 @@ export default function MyEventScreen() {
 
       <EditModal
         visible={editing === 'description'}
-        title="Description"
+        title='Description'
         onClose={() => setEditing(null)}
         onSave={saveCurrent}
         saving={saving}
@@ -701,7 +732,7 @@ export default function MyEventScreen() {
           <TextInput
             value={draftText}
             onChangeText={setDraftText}
-            placeholder="Ce que tes invités doivent savoir…"
+            placeholder='Ce que tes invités doivent savoir…'
             placeholderTextColor={colors.textMuted}
             multiline
             maxLength={1000}
@@ -718,13 +749,61 @@ export default function MyEventScreen() {
 
       <EditModal
         visible={editing === 'type'}
-        title="Ajout type"
+        title='Ajout type'
         onClose={() => setEditing(null)}
         onSave={saveCurrent}
         saving={saving}
+        overlay={
+          typePopupOpen && (
+            <KeyboardAvoidingView
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                justifyContent: 'center',
+                padding: 24,
+                backgroundColor: 'rgba(28, 16, 34, 0.55)',
+              }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+              <View
+                style={{
+                  backgroundColor: colors.page,
+                  borderRadius: radius.xl,
+                  padding: 20,
+                  gap: 14,
+                }}
+              >
+                <AppText variant='titleM'>
+                  {draftCustomType ? 'Modifier le type' : 'Nouveau type d’event'}
+                </AppText>
+                <Glass
+                  rounded={radius.pill}
+                  style={{ height: 38, justifyContent: 'center', paddingHorizontal: 14 }}
+                >
+                  <TextInput
+                    placeholder='Précise le type (ex. Baptême)'
+                    placeholderTextColor={colors.textMuted}
+                    value={popupText}
+                    onChangeText={setPopupText}
+                    maxLength={30}
+                    autoFocus
+                    returnKeyType='done'
+                    onSubmitEditing={confirmTypePopup}
+                    style={{ fontFamily: fonts.body, fontSize: 14, color: colors.text, padding: 0 }}
+                  />
+                </Glass>
+                <Button label='Valider' onPress={confirmTypePopup} disabled={!popupText.trim()} />
+                <Button label='Annuler' variant='verre' onPress={() => setTypePopupOpen(false)} />
+              </View>
+            </KeyboardAvoidingView>
+          )
+        }
       >
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {(Object.keys(TYPE_LABELS) as EventType[]).map((t) => (
+          {LISTED_TYPES.map((t) => (
             <Chip
               key={t}
               label={TYPE_LABELS[t]}
@@ -732,31 +811,37 @@ export default function MyEventScreen() {
               onPress={() => setDraftType(t)}
             />
           ))}
+          {/* Type créé (« Finance ») à la place de « Autre » ; un appui ouvre la fenêtre pour le modifier */}
+          <Chip
+            label={draftCustomType || TYPE_LABELS.autre}
+            active={draftType === 'autre'}
+            onPress={openTypePopup}
+          />
         </View>
       </EditModal>
 
       <EditModal
         visible={editing === 'place'}
-        title="Ajout lieux"
+        title='Ajout lieux'
         onClose={() => setEditing(null)}
         onSave={saveCurrent}
         saving={saving}
       >
         {event.format === 'virtual' ? (
           <Field
-            icon="link"
-            placeholder="https://…"
+            icon='link'
+            placeholder='https://…'
             value={draftText}
             onChangeText={setDraftText}
-            keyboardType="url"
-            autoCapitalize="none"
+            keyboardType='url'
+            autoCapitalize='none'
             autoCorrect={false}
           />
         ) : (
           <View style={{ gap: 8 }}>
             <Field
-              icon="pin"
-              placeholder="Adresse du lieu"
+              icon='pin'
+              placeholder='Adresse du lieu'
               value={draftText}
               onChangeText={(text) => {
                 setDraftText(text);
@@ -769,7 +854,7 @@ export default function MyEventScreen() {
                   <Pressable
                     key={s.id}
                     onPress={() => chooseAddress(s)}
-                    accessibilityRole="button"
+                    accessibilityRole='button'
                     accessibilityLabel={s.label}
                     style={{
                       flexDirection: 'row',
@@ -782,12 +867,12 @@ export default function MyEventScreen() {
                         : {}),
                     }}
                   >
-                    <Icon name="pin" size={14} color={colors.textSecondary} />
+                    <Icon name='pin' size={14} color={colors.textSecondary} />
                     <View style={{ flex: 1 }}>
-                      <AppText variant="small" style={{ fontFamily: fonts.bodyMedium }}>
+                      <AppText variant='small' style={{ fontFamily: fonts.bodyMedium }}>
                         {s.name}
                       </AppText>
-                      <AppText variant="micro">{s.context}</AppText>
+                      <AppText variant='micro'>{s.context}</AppText>
                     </View>
                   </Pressable>
                 ))}
@@ -804,13 +889,13 @@ export default function MyEventScreen() {
         date={draftDate}
         minimumDate={picker === 'date' ? new Date() : undefined}
         display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
-        locale="fr-FR"
+        locale='fr-FR'
         is24Hour
-        themeVariant="light"
+        themeVariant='light'
         isDarkModeEnabled={false}
         accentColor={colors.rose}
-        confirmTextIOS="Valider"
-        cancelTextIOS="Annuler"
+        confirmTextIOS='Valider'
+        cancelTextIOS='Annuler'
         onConfirm={onConfirmPicker}
         onCancel={() => setPicker(null)}
       />

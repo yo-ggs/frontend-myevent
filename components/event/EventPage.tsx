@@ -11,7 +11,7 @@ import { EventDetailResponse, Publication } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
-import { canManage, formatLongDate, formatTitle, TYPE_LABELS } from '../../utils/eventFormat';
+import { canManage, formatLongDate, formatTitle, typeLabel } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
@@ -19,7 +19,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole='button'
       accessibilityLabel={`Ajouter : ${label}`}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
@@ -34,7 +34,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
           paddingRight: 6,
         }}
       >
-        <AppText variant="small" style={{ fontSize: 14 }}>
+        <AppText variant='small' style={{ fontSize: 14 }}>
           {label}
         </AppText>
         <View
@@ -47,7 +47,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
             justifyContent: 'center',
           }}
         >
-          <Icon name="plus" size={13} color={colors.white} />
+          <Icon name='plus' size={13} color={colors.white} />
         </View>
       </Glass>
     </Pressable>
@@ -108,18 +108,18 @@ export default function EventPage() {
           <ActivityIndicator color={colors.rose} accessibilityLabel="Chargement de l'événement" />
         ) : (
           <View style={{ gap: 12, alignItems: 'center' }}>
-            <AppText variant="body" style={{ textAlign: 'center' }}>
+            <AppText variant='body' style={{ textAlign: 'center' }}>
               {error}
             </AppText>
             <Button
-              label="Réessayer"
-              size="S"
+              label='Réessayer'
+              size='S'
               onPress={() => {
                 setLoading(true);
                 load();
               }}
             />
-            <Button label="Retour" size="S" variant="verre" onPress={goBack} />
+            <Button label='Retour' size='S' variant='verre' onPress={goBack} />
           </View>
         )}
       </Screen>
@@ -210,8 +210,8 @@ export default function EventPage() {
           }}
         >
           <Button
-            label="Messagerie de l’event"
-            icon="message"
+            label='Messagerie de l’event'
+            icon='message'
             onPress={() => navigation.navigate('Chat', { eventId: event._id })}
           />
         </View>
@@ -219,10 +219,10 @@ export default function EventPage() {
     >
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconButton icon="back" label="Retour" onPress={goBack} />
+        <IconButton icon='back' label='Retour' onPress={goBack} />
         {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
         <AppText
-          variant="titleM"
+          variant='titleM'
           numberOfLines={2}
           style={{ flex: 1, textAlign: 'center', color: colors.rose }}
         >
@@ -230,7 +230,7 @@ export default function EventPage() {
         </AppText>
         {isManager ? (
           <IconButton
-            icon="edit"
+            icon='edit'
             label="Modifier l'event"
             onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
           />
@@ -246,7 +246,7 @@ export default function EventPage() {
             <Image
               source={{ uri: event.coverImage.url }}
               style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
+              resizeMode='cover'
             />
           ) : (
             // Pas de couverture : fond prune du UI kit
@@ -263,7 +263,7 @@ export default function EventPage() {
               gap: 6,
             }}
           >
-            <Pill label={TYPE_LABELS[event.type] ?? 'Autre'} rose />
+            <Pill label={typeLabel(event.type)} rose />
             <Pill
               label={event.visibility === 'private' ? 'Privé' : 'Public'}
               icon={event.visibility === 'private' ? 'lock' : 'globe'}
@@ -273,17 +273,17 @@ export default function EventPage() {
 
         <View style={{ padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Icon name="clock" size={18} />
-            <AppText variant="body">{formatLongDate(event.date)}</AppText>
+            <Icon name='clock' size={18} />
+            <AppText variant='body'>{formatLongDate(event.date)}</AppText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
-            <AppText variant="body" style={{ flex: 1 }}>
+            <AppText variant='body' style={{ flex: 1 }}>
               {place}
             </AppText>
           </View>
           {!!event.description && (
-            <AppText variant="cardTitle" style={{ lineHeight: 22 }}>
+            <AppText variant='cardTitle' style={{ lineHeight: 22 }}>
               {event.description}
             </AppText>
           )}
@@ -305,8 +305,8 @@ export default function EventPage() {
           }}
         >
           <View style={{ gap: 2 }}>
-            <AppText variant="label">Ils participent</AppText>
-            <AppText variant="cardTitle" style={{ fontSize: 18, lineHeight: 22 }}>
+            <AppText variant='label'>Ils participent</AppText>
+            <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
               {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
             </AppText>
           </View>
@@ -322,7 +322,7 @@ export default function EventPage() {
           La page défile s'il y en a plusieurs. */}
       {feed.length === 0 ? (
         <Glass rounded={radius.l} style={{ padding: 16 }}>
-          <AppText variant="small" style={{ color: colors.textSecondary }}>
+          <AppText variant='small' style={{ color: colors.textSecondary }}>
             Aucune publication pour l’instant.
           </AppText>
         </Glass>
@@ -343,13 +343,13 @@ export default function EventPage() {
       {isManager && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <AddButton
-            label="Post"
+            label='Post'
             onPress={() =>
               navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
             }
           />
-          <AddButton label="Sondage" onPress={soon} />
-          <AddButton label="Compte à rebours" onPress={soon} />
+          <AddButton label='Sondage' onPress={soon} />
+          <AddButton label='Compte à rebours' onPress={soon} />
         </View>
       )}
     </Screen>

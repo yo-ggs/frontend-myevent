@@ -13,6 +13,15 @@ export const TYPE_LABELS: Record<EventType, string> = {
   autre: 'Autre',
 };
 
+// Les 4 types toujours proposés (« Autre » est remplacé par le type créé, s'il y en a un)
+export const LISTED_TYPES: EventType[] = ['anniv', 'mariage', 'apero', 'concert'];
+
+// Libellé à afficher : celui de la liste, ou le type créé tel quel (« Finance »)
+export const typeLabel = (type: string) => TYPE_LABELS[type as EventType] ?? type;
+
+// Vrai si c'est un type créé via « Autre » (pas un des 5 types de la liste)
+export const isCustomType = (type: string) => !(type in TYPE_LABELS);
+
 // Formate une date ISO en "Samedi 12 décembre · 21:00" (sans dépendre de la langue du téléphone)
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const MONTHS = [
