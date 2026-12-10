@@ -7,7 +7,9 @@ import { AppText, Button, Chip, Glass, Icon, IconButton, Screen } from '../compo
 import { colors, radius, space } from '../styles/theme';
 import type { UserState } from '../reducers/user';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { useNotifications } from '../utils/NotificationsProvider';
+import { request } from '../utils/notifications';
+import type { Notification, Reply } from '../utils/notifications';
 
 const filters = [
   { value: 'new', label: 'Nouvelles notifs' },
@@ -16,17 +18,6 @@ const filters = [
 ] as const;
 
 type Filter = (typeof filters)[number]['value'];
-type Reply = 'accepted' | 'declined';
-type Notification = {
-  _id: string;
-  type: 'invitation' | 'joined' | 'reminder' | 'message';
-  isRead: boolean;
-  createdAt: string;
-  sender: { firstname?: string; lastname?: string } | null;
-  event: { _id: string; title: string; date?: string } | null;
-  participationStatus?: 'invited' | Reply | null;
-};
-
 const icons = {
   invitation: 'bell',
   joined: 'users',
@@ -50,65 +41,19 @@ function notificationTitle(item: Notification) {
   }
 }
 
-async function request<T>(
-  token: string | null,
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
-  if (!BACKEND_URL?.trim()) throw new Error('Adresse du backend manquante.');
-  if (!token) throw new Error('Connecte-toi pour voir tes notifications.');
-
-  const response = await fetch(`${BACKEND_URL.trim().replace(/\/+$/, '')}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.result) {
-    throw new Error(data?.error ?? `Action impossible (HTTP ${response.status}).`);
-  }
-  return data;
-}
-
 export default function NotificationsScreen() {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const [filter, setFilter] = useState<Filter>('all');
-  const [items, setItems] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { items, loading, error: loadError, refresh, updateItems } = useNotifications();
+  const [actionError, setActionError] = useState('');
+  const error = actionError || loadError;
   const pendingAction = useRef(false);
-
-  const loadNotifications = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
-      setError('');
-      try {
-        const data = await request<{ notifications: Notification[] }>(token, '/notifications', {
-          signal,
-        });
-        if (!signal?.aborted) setItems(data.notifications);
-      } catch (error) {
-        if (!signal?.aborted) {
-          setError(
-            error instanceof Error ? error.message : 'Impossible de charger les notifications.',
-          );
-        }
-      } finally {
-        if (!signal?.aborted) setLoading(false);
-      }
-    },
-    [token],
-  );
 
   useFocusEffect(
     useCallback(() => {
-      const controller = new AbortController();
-      setItems([]);
-      void loadNotifications(controller.signal);
-      return () => controller.abort();
-    }, [loadNotifications]),
+      setActionError('');
+      void refresh();
+    }, [refresh]),
   );
 
   const visibleItems = items.filter(
@@ -118,11 +63,11 @@ export default function NotificationsScreen() {
   async function runAction(action: () => Promise<void>) {
     if (pendingAction.current || loading) return;
     pendingAction.current = true;
-    setError('');
+    setActionError('');
     try {
       await action();
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Impossible de terminer la demande.');
+      setActionError(error instanceof Error ? error.message : 'Impossible de terminer la demande.');
     } finally {
       pendingAction.current = false;
     }
@@ -132,7 +77,7 @@ export default function NotificationsScreen() {
     return runAction(async () => {
       const path = id ? `/notifications/${encodeURIComponent(id)}/read` : '/notifications/read-all';
       await request(token, path, { method: 'PATCH' });
-      setItems((current) =>
+      updateItems((current) =>
         current.map((item) => (!id || item._id === id ? { ...item, isRead: true } : item)),
       );
     });
@@ -145,7 +90,7 @@ export default function NotificationsScreen() {
         `/events/${encodeURIComponent(eventId)}/participation`,
         { method: 'PUT', body: JSON.stringify({ status }) },
       );
-      setItems((current) =>
+      updateItems((current) =>
         current.map((item) =>
           item.type === 'invitation' && item.event?._id === eventId
             ? { ...item, participationStatus: data.participant.status }

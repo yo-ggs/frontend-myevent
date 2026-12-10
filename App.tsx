@@ -9,6 +9,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { RootStackParams, TabParams } from './types/navigation';
 import TabBar from './components/TabBar';
+import { NotificationsProvider } from './utils/NotificationsProvider';
 
 // UI kit
 
@@ -98,28 +99,30 @@ export const StackNavigator = () => {
   const initialRoute = token ? 'TabNavigator' : onboardingDone ? 'Explore' : 'Onboarding';
 
   return (
-    <NavigationContainer theme={theme}>
-      <Stack.Navigator
-        initialRouteName={initialRoute}
-        screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
-      >
-        {/* Tout premier lancement */}
-        <Stack.Screen name="Onboarding" component={OnboardingScreen} />
-        {/* Sans compte */}
-        <Stack.Screen name="Explore" component={ExploreScreen} />
-        <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />
-        <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
-        <Stack.Screen name="SignUp" component={SignUpScreen} />
-        <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
-        {/* Connecté */}
-        <Stack.Screen name="TabNavigator" component={TabNavigator} />
-        <Stack.Screen name="EventDetail" component={EventDetailScreen} />
-        <Stack.Screen name="Chat" component={ChatScreen} />
-        <Stack.Screen name="CreatePost" component={CreatePostScreen} />
-        <Stack.Screen name="MyEvent" component={MyEventScreen} />
-        <Stack.Screen name="Invite" component={InviteScreen} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <NotificationsProvider token={token}>
+      <NavigationContainer theme={theme}>
+        <Stack.Navigator
+          initialRouteName={initialRoute}
+          screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
+        >
+          {/* Tout premier lancement */}
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          {/* Sans compte */}
+          <Stack.Screen name="Explore" component={ExploreScreen} />
+          <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen name="SignUp" component={SignUpScreen} />
+          <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+          {/* Connecté */}
+          <Stack.Screen name="TabNavigator" component={TabNavigator} />
+          <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+          <Stack.Screen name="Chat" component={ChatScreen} />
+          <Stack.Screen name="CreatePost" component={CreatePostScreen} />
+          <Stack.Screen name="MyEvent" component={MyEventScreen} />
+          <Stack.Screen name="Invite" component={InviteScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </NotificationsProvider>
   );
 };
 

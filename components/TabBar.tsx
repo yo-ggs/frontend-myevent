@@ -6,6 +6,7 @@ import { AppText, Icon, Prune } from './ui';
 import { IconName } from './ui/Icon';
 import { TabParams } from '../types/navigation';
 import { colors, radius } from '../styles/theme';
+import { useUnreadNotificationCount } from '../utils/NotificationsProvider';
 
 const ICONS: Record<string, IconName> = {
   Home: 'home',
@@ -29,21 +30,34 @@ type Item = { key: string; name: string; label: string; focused: boolean; onPres
 // Dessin de la barre du bas flottante en dégradé prune (composant « Barre de navigation » du UI kit)
 function TabBarView({ items }: { items: Item[] }) {
   const insets = useSafeAreaInsets();
+  const unreadCount = useUnreadNotificationCount();
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       <Prune rounded={radius.xl} style={styles.bar}>
         {items.map((item) => {
           const color = item.focused ? colors.rose : colors.onPruneSecondary;
+          const showBadge = item.name === 'Notifications' && unreadCount > 0;
           return (
             <Pressable
               key={item.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: item.focused }}
-              accessibilityLabel={item.label}
+              accessibilityLabel={
+                showBadge ? `${item.label}, notifications non lues : ${unreadCount}` : item.label
+              }
               onPress={item.onPress}
               style={styles.item}
             >
-              <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
+              <View>
+                <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
+                {showBadge && (
+                  <View style={styles.badge}>
+                    <AppText variant="micro" style={styles.badgeText}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </AppText>
+                  </View>
+                )}
+              </View>
               <AppText variant="micro" style={{ color }}>
                 {item.label}
               </AppText>
@@ -97,5 +111,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingHorizontal: 8,
   },
+  badge: {
+    position: 'absolute',
+    top: -5,
+    left: 15,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.rose,
+    borderRadius: radius.pill,
+  },
+  badgeText: { color: colors.onRose },
   item: { alignItems: 'center', gap: 3, minWidth: 56, paddingVertical: 6 },
 });
