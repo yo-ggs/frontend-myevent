@@ -165,7 +165,7 @@ test("invité (guest) → ne voit ni Modifier, ni les boutons d'ajout, ni les pu
 });
 
 test("poubelle : visible sur ses propres posts, et sur tous les posts pour l'organisateur", async () => {
-  mockRole = 'coorganiser'; // admin : seulement son propre post (pub1, auteur u-me)
+  mockRole = 'coorganiser'; // coorganisateur : seulement son propre post (pub1, auteur u-me)
   fetchMock();
   await renderScreen();
   expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(1);

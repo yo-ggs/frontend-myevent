@@ -121,7 +121,7 @@ function VisibilityOption({
   );
 }
 
-// 04b · Personnaliser mon event (organiser, admin, editor).
+// 04b · Personnaliser mon event (organiser, coorganiser).
 // Chaque modification est enregistrée tout de suite avec PUT /events/:id.
 // Les publications ne sont pas ici : elles s'ajoutent depuis le détail (5a).
 export default function MyEventScreen() {

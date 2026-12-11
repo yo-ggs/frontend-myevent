@@ -186,7 +186,7 @@ test("modifier le nom → fenêtre d'édition puis PUT /events/:id { title }", a
 
 test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async () => {
   const spy = fetchMock('coorganiser');
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByText('Concert'));
   await fireEvent.press(screen.getByText('Enregistrer'));
@@ -195,7 +195,7 @@ test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async (
 
 test('type créé (« Finance ») → sa chip remplace « Autre » dans « Ajout type »', async () => {
   fetchMock('coorganiser', { type: 'Finance' });
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
 
   expect(screen.getByRole('button', { name: 'Finance' })).toBeOnTheScreen();
@@ -205,7 +205,7 @@ test('type créé (« Finance ») → sa chip remplace « Autre » dans « Ajout
 
 test('modifier le type créé → fenêtre pré-remplie, puis PUT { type: "Bourse" }', async () => {
   const spy = fetchMock('coorganiser', { type: 'Finance' });
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByRole('button', { name: 'Finance' }));
 
@@ -224,7 +224,7 @@ test('modifier le type créé → fenêtre pré-remplie, puis PUT { type: "Bours
 
 test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }', async () => {
   const spy = fetchMock('coorganiser', { type: 'apero' });
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByRole('button', { name: 'Autre' }));
 
@@ -311,20 +311,20 @@ test('la bulle Privé est juste à droite de la bulle du type, sur la photo', as
 
 test("passer en Public → PUT { visibility: 'public' }", async () => {
   const spy = fetchMock('coorganiser');
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await fireEvent.press(await screen.findByLabelText('Public'));
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ visibility: 'public' }));
 });
 
-test("créateur → bouton « Supprimer mon événement » ; un admin ne l'a pas", async () => {
+test("créateur → bouton « Supprimer mon événement » ; un coorganisateur ne l'a pas", async () => {
   fetchMock('organiser');
   await renderAs('u-createur');
   expect(await screen.findByText('Supprimer mon événement')).toBeOnTheScreen();
 });
 
-test('admin (pas le créateur) → pas de bouton Supprimer', async () => {
+test('coorganisateur (pas le créateur) → pas de bouton Supprimer', async () => {
   fetchMock('coorganiser');
-  await renderAs('u-admin');
+  await renderAs('u-coorga');
   await screen.findByText('Rooftop d’hiver');
   expect(screen.queryByText('Supprimer mon événement')).toBeNull();
 });
