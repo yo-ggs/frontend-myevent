@@ -280,24 +280,23 @@ export default function HomeScreen() {
         </Pressable>
       )}
 
-      <View style={styles.filterRow}>
-        <ScrollView
-          horizontal
-          style={styles.activeFilters}
-          contentContainerStyle={styles.filters}
-        >
-          {eventFilters.map((option) => (
-            <Chip
-              key={option.value}
-              compact
-              label={option.label}
-              active={option.value === filter.value}
-              onPress={() => setFilter(option)}
-            />
-          ))}
-        </ScrollView>
-        <IconButton icon="archive" size={34} label="Ouvrir les archives" onPress={() => setArchivesOpen(true)} />
-      </View>
+      <ScrollView horizontal contentContainerStyle={styles.filters}>
+        {eventFilters.map((option) => (
+          <Chip
+            key={option.value}
+            compact
+            label={option.label}
+            active={option.value === filter.value}
+            onPress={() => setFilter(option)}
+          />
+        ))}
+        <IconButton
+          icon="archive"
+          size={34}
+          label="Ouvrir les archives"
+          onPress={() => setArchivesOpen(true)}
+        />
+      </ScrollView>
 
       {!loading && !error && visibleEvents.length === 0 && (
         <AppText style={styles.muted}>{filter.empty}</AppText>
@@ -386,10 +385,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.pruneCell,
   },
-  digits: { color: colors.rose, paddingHorizontal: space.xs },
-  filterRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  activeFilters: { flex: 1, minWidth: 0 },
-  filters: { gap: space.xs, paddingRight: space.xs },
+  digits: { color: colors.onPrune, paddingHorizontal: space.xs },
+  filters: { alignItems: 'center', gap: space.xs, paddingRight: space.xs },
   modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,16,34,0.35)' },
   sheet: {
     height: '75%',

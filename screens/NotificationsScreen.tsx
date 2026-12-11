@@ -197,15 +197,12 @@ export default function NotificationsScreen() {
             </View>
 
             {!item.isRead ? (
-              <View style={styles.readAction}>
-                <View style={styles.dot} />
-                <IconButton
-                  icon="eye"
-                  size={34}
-                  label={`Marquer comme vue : ${title}`}
-                  onPress={() => setReadState(item._id)}
-                />
-              </View>
+              <IconButton
+                icon="eye"
+                size={34}
+                label={`Marquer comme vue : ${title}`}
+                onPress={() => setReadState(item._id)}
+              />
             ) : (
               <Pressable
                 style={styles.seen}
@@ -263,8 +260,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'BodyMedium' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   reply: { color: '#71214D' },
-  readAction: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
-  dot: { backgroundColor: colors.rose, width: 7, height: 7, borderRadius: 4, marginTop: space.xs },
   seen: {
     width: 34,
     height: 34,
