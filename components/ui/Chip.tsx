@@ -35,7 +35,7 @@ export default function Chip({
   );
   const box = {
     height: 34,
-    paddingHorizontal: compact ? 8 : 14,
+    paddingHorizontal: compact ? 5 : 14,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
