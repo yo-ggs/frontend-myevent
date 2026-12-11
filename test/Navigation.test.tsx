@@ -34,9 +34,27 @@ test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
   }
 });
 
-test('pas de token, onboarding déjà vu → écran Explorer', async () => {
-  await renderWithState(null, true);
-  expect(await screen.findByText('ExploreScreen')).toBeOnTheScreen();
+test('un visiteur peut rechercher des événements dans Explorer', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const query = new URL(String(url)).searchParams.get('q');
+    const events = query === 'jazz' ? [{ _id: 'event-1', title: 'Concert jazz', type: 'concert' }] : [];
+    return { ok: true, json: async () => ({ result: true, events }) } as Response;
+  });
+
+  try {
+    await renderWithState(null, true);
+    expect(await screen.findByText('Explorer')).toBeOnTheScreen();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Rechercher un événement'), 'jazz');
+    expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Go' })).toBeOnTheScreen();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://backend.test/events/explore?q=jazz',
+      expect.objectContaining({ headers: {} }),
+    );
+  } finally {
+    fetchMock.mockRestore();
+  }
 });
 
 test('pas de token, premier lancement → onboarding', async () => {
@@ -184,6 +202,26 @@ test('Accueil sépare les événements du jour et les archives par rôle', async
     await user.press(screen.getByLabelText('Fermer les archives'));
     expect(screen.queryByText('Archives')).toBeNull();
     expect(screen.getByText('Événement du jour')).toBeOnTheScreen();
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('Explorer vide la recherche après un changement d’onglet', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, events: [], notifications: [] }),
+  } as Response);
+
+  try {
+    await renderWithState('abc123', true);
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('tab', { name: 'Explorer' }));
+    await user.type(await screen.findByLabelText('Rechercher un événement'), 'jazz');
+    expect(screen.getByDisplayValue('jazz')).toBeOnTheScreen();
+    await user.press(screen.getByRole('tab', { name: 'Accueil' }));
+    await user.press(await screen.findByRole('tab', { name: 'Explorer' }));
+    expect(await screen.findByLabelText('Rechercher un événement')).toHaveProp('value', '');
   } finally {
     fetchMock.mockRestore();
   }
