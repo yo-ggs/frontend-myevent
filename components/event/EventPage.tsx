@@ -373,7 +373,7 @@ export default function EventPage() {
         <ParticipationButtons
           status={myStatus}
           onToggle={toggleParticipation}
-          onLeave={confirmLeave}
+          onLeave={event.visibility === 'private' ? confirmLeave : undefined}
           busy={participationBusy}
         />
       )}

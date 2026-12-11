@@ -37,7 +37,12 @@ test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
 test('un visiteur peut rechercher des événements dans Explorer', async () => {
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     const query = new URL(String(url)).searchParams.get('q');
-    const events = query === 'jazz' ? [{ _id: 'event-1', title: 'Concert jazz', type: 'concert' }] : [];
+    const event = {
+      _id: 'event-1', title: 'Concert jazz', type: 'concert',
+      location: { city: 'Lyon', coordinates: [4.83, 45.76] },
+      distanceMeters: 800, participantsCount: 2,
+    };
+    const events = query === 'jazz' ? [event] : [];
     return { ok: true, json: async () => ({ result: true, events }) } as Response;
   });
 
@@ -47,11 +52,23 @@ test('un visiteur peut rechercher des événements dans Explorer', async () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Rechercher un événement'), 'jazz');
     expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Go' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Voir' })).toBeOnTheScreen();
     expect(fetchMock).toHaveBeenCalledWith(
       'http://backend.test/events/explore?q=jazz',
       expect.objectContaining({ headers: {} }),
     );
+    expect(screen.getByText(/0\.8 km.*2 participants/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Type' }));
+    for (const name of ['Anniv', 'Mariage', 'Apéro', 'Concert', 'Autre']) {
+      expect(await screen.findByRole('button', { name })).toBeOnTheScreen();
+    }
+    await user.press(screen.getByRole('button', { name: 'Concert' }));
+    expect(await screen.findByRole('button', { name: 'Concert', selected: true })).toBeOnTheScreen();
+    expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Carte' }));
+    expect(await screen.findByText('ExploreMapScreen')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Retour à la liste' }));
+    expect(await screen.findByDisplayValue('jazz')).toBeOnTheScreen();
   } finally {
     fetchMock.mockRestore();
   }
