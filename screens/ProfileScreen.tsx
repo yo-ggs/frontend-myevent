@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 
-import { AppText, Avatar, Button, Field, Prune, Screen } from '../components/ui';
+import { AppText, Avatar, Button, Field, Prune, Screen, PasswordField } from '../components/ui';
 import EditModal from '../components/event/EditModal';
 import { logout, updateProfile, type UserState } from '../reducers/user';
 import * as ImagePicker from 'expo-image-picker';
@@ -32,14 +32,36 @@ export default function ProfileScreen() {
     }
   }
 
-  // Les compteurs viennent du back
-  useEffect(() => {
-    apiRequest<{ stats: { created: number; participations: number } }>('/users/me', { token })
+  // Adresse en attente de validation (renvoyée par GET /users/me)
+  const [pendingEmail, setPendingEmail] = useState('');
+
+  // Recharge les compteurs et l'adresse email depuis le back
+  const loadMe = useCallback(() => {
+    apiRequest<{
+      stats: { created: number; participations: number };
+      user?: { email: string; pendingEmail?: string };
+    }>('/users/me', { token })
       .then((data) => {
         if (data.stats) setStats(data.stats);
+        if (data.user) {
+          setPendingEmail(data.user.pendingEmail ?? '');
+          // si le lien a été validé depuis, l'adresse a changé : on met Redux à jour
+          dispatch(updateProfile({ email: data.user.email }));
+        }
       })
-      .catch(() => {}); // si le back ne répond pas, on garde 00
+      .catch(() => {}); // si le back ne répond pas, on garde les valeurs affichées
   }, [token]);
+
+  // À chaque arrivée sur l'onglet Profil
+  useFocusEffect(loadMe);
+
+  // Au retour dans l'app (ex. après avoir cliqué sur le lien dans sa boîte mail)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') loadMe();
+    });
+    return () => subscription.remove(); // on arrête d'écouter quand l'écran disparaît
+  }, [loadMe]);
 
   const fullName = profile ? `${profile.firstname} ${profile.lastname}` : '';
 
@@ -129,6 +151,38 @@ export default function ProfileScreen() {
     setSaving(false);
   }
 
+  // Modale « Modifier mon adresse email »
+  const [emailVisible, setEmailVisible] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+
+  function openEmail() {
+    setNewEmail('');
+    setEmailPassword('');
+    setError('');
+    setEmailVisible(true);
+  }
+
+  async function handleSaveEmail() {
+    setSaving(true);
+    try {
+      const data = await apiRequest<{ pendingEmail: string }>('/users/me/email', {
+        token,
+        method: 'PUT',
+        body: { newEmail, password: emailPassword },
+      });
+      setPendingEmail(data.pendingEmail);
+      setEmailVisible(false);
+      Alert.alert(
+        'Vérifie ta boîte mail',
+        `Un lien a été envoyé à ${data.pendingEmail}. Ton adresse actuelle reste active jusqu'à la validation.`,
+      );
+    } catch (e) {
+      setError((e as Error).message); // ex. « Cet email est déjà utilisé. »
+    }
+    setSaving(false);
+  }
+
   async function handleLogout() {
     try {
       // invalide le token côté back
@@ -166,23 +220,50 @@ export default function ProfileScreen() {
         onSave={handleSavePassword}
         saving={saving}
       >
-        <Field
+        <PasswordField
           placeholder="Mot de passe actuel"
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          secureTextEntry
         />
-        <Field
+        <PasswordField
           placeholder="Nouveau mot de passe"
           value={newPassword}
           onChangeText={setNewPassword}
-          secureTextEntry
         />
-        <Field
+        <PasswordField
           placeholder="Confirmer le nouveau mot de passe"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
-          secureTextEntry
+        />
+        {error ? <AppText variant="small">{error}</AppText> : null}
+      </EditModal>
+      <EditModal
+        visible={emailVisible}
+        title="Modifier mon adresse email"
+        saveLabel="Confirmer"
+        onClose={() => setEmailVisible(false)}
+        onSave={handleSaveEmail}
+        saving={saving}
+      >
+        {/* demande déjà en cours : on le rappelle, mais on peut en faire une nouvelle */}
+        {pendingEmail ? (
+          <AppText variant="small">
+            Un lien a été envoyé à {pendingEmail}. Ton adresse actuelle reste active jusqu'à la
+            validation.
+          </AppText>
+        ) : null}
+        <Field
+          placeholder="Nouvelle adresse email"
+          value={newEmail}
+          onChangeText={setNewEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <PasswordField
+          placeholder="Mot de passe"
+          value={emailPassword}
+          onChangeText={setEmailPassword}
         />
         {error ? <AppText variant="small">{error}</AppText> : null}
       </EditModal>
@@ -222,7 +303,7 @@ export default function ProfileScreen() {
           </Prune>
         </View>
 
-        <Button label="Modifier mon adresse email" variant="verre" icon="at" />
+        <Button label="Modifier mon adresse email" variant="verre" icon="at" onPress={openEmail} />
         <Button
           label="Modifier mon mot de passe"
           variant="verre"

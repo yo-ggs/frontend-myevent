@@ -1,21 +1,26 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { Alert, AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
 import app from '../reducers/app';
 import ProfileScreen from '../screens/ProfileScreen';
 
-// Fausse navigation : on vérifie seulement que l'écran l'appelle correctement
+// Fausse navigation : on vérifie seulement que l'écran l'appelle correctement.
+// useFocusEffect devient un useEffect : il charge GET /users/me au montage, comme à l'arrivée sur l'onglet
 const mockNavigation = {
   reset: jest.fn(),
   navigate: jest.fn(),
   goBack: jest.fn(),
 };
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => mockNavigation,
-}));
+jest.mock('@react-navigation/native', () => {
+  const React = require('react');
+  return {
+    ...jest.requireActual('@react-navigation/native'),
+    useNavigation: () => mockNavigation,
+    useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
+  };
+});
 
 // Fausse galerie photo
 const mockPickImage = jest.fn();
@@ -471,4 +476,179 @@ test('mot de passe → Annuler n’envoie rien, et les champs sont vidés à la 
   await openPasswordModal();
   expect(screen.getByPlaceholderText('Mot de passe actuel').props.value).toBe('');
   expect(screen.getByPlaceholderText('Nouveau mot de passe').props.value).toBe('');
+});
+
+// --- Adresse email (PUT /users/me/email) ---
+
+// Faux backend : GET /users/me renvoie `me`, PUT /users/me/email renvoie `put`
+function mockEmailBackend(
+  me: object,
+  put: { ok: boolean; status: number; body: object } = { ok: true, status: 200, body: {} },
+) {
+  globalThis.fetch = jest
+    .fn()
+    .mockImplementation(async (_url: string, options: { method: string }) =>
+      options.method === 'PUT'
+        ? { ok: put.ok, status: put.status, json: async () => put.body }
+        : {
+            ok: true,
+            status: 200,
+            json: async () => ({ result: true, stats: { created: 0, participations: 0 }, ...me }),
+          },
+    ) as jest.Mock;
+}
+
+const openEmailModal = () =>
+  fireEvent.press(screen.getByRole('button', { name: /Modifier mon adresse email/ }));
+
+const pendingMessage = /Un lien a été envoyé à nouvelle@test.fr/;
+
+test('demande en cours (pendingEmail renvoyé par GET /users/me) → rappel en haut de la modale', async () => {
+  mockEmailBackend({ user: { email: 'sam.laurent@gmail.com', pendingEmail: 'nouvelle@test.fr' } });
+  await renderProfile();
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+
+  await openEmailModal();
+
+  expect(await screen.findByText(pendingMessage)).toBeTruthy();
+  // on peut quand même saisir une autre adresse
+  expect(screen.getByPlaceholderText('Nouvelle adresse email').props.value).toBe('');
+});
+
+test('pas de demande en cours → pas de rappel dans la modale', async () => {
+  mockEmailBackend({ user: { email: 'sam.laurent@gmail.com' } });
+  await renderProfile();
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+
+  await openEmailModal();
+
+  expect(screen.getByPlaceholderText('Nouvelle adresse email')).toBeTruthy();
+  expect(screen.queryByText(/Un lien a été envoyé/)).toBeNull();
+});
+
+test('lien validé entre-temps → GET /users/me renvoie la nouvelle adresse, Redux et l’écran sont mis à jour', async () => {
+  mockEmailBackend({ user: { email: 'nouvelle@test.fr' } });
+  const store = await renderProfile();
+
+  expect(await screen.findByText('nouvelle@test.fr')).toBeTruthy();
+  expect(store.getState().user.value.profile?.email).toBe('nouvelle@test.fr');
+});
+
+test('email → Confirmer envoie PUT /users/me/email, affiche le message et ferme la modale', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockEmailBackend(
+    { user: { email: 'sam.laurent@gmail.com' } },
+    { ok: true, status: 200, body: { result: true, pendingEmail: 'nouvelle@test.fr' } },
+  );
+  const store = await renderProfile();
+
+  await openEmailModal();
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Nouvelle adresse email'),
+    'nouvelle@test.fr',
+  );
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe'), 'motdepasse');
+  await fireEvent.press(screen.getByRole('button', { name: /Confirmer/ }));
+
+  await waitFor(() =>
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Vérifie ta boîte mail',
+      expect.stringMatching(pendingMessage),
+    ),
+  );
+  expect(globalThis.fetch).toHaveBeenCalledWith(
+    'http://backend.test/users/me/email',
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ newEmail: 'nouvelle@test.fr', password: 'motdepasse' }),
+    }),
+  );
+  expect(screen.queryByPlaceholderText('Nouvelle adresse email')).toBeNull(); // modale fermée
+  // l'adresse ne change qu'au clic sur le lien
+  expect(store.getState().user.value.profile?.email).toBe('sam.laurent@gmail.com');
+
+  // à la réouverture, la demande en cours est rappelée
+  await openEmailModal();
+  expect(screen.getByText(pendingMessage)).toBeTruthy();
+  alertSpy.mockRestore();
+});
+
+test('email → adresse déjà utilisée : message du back, la modale reste ouverte', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockEmailBackend(
+    { user: { email: 'sam.laurent@gmail.com' } },
+    { ok: false, status: 409, body: { result: false, error: 'Cet email est déjà utilisé.' } },
+  );
+  await renderProfile();
+
+  await openEmailModal();
+  await fireEvent.changeText(screen.getByPlaceholderText('Nouvelle adresse email'), 'bob@test.fr');
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe'), 'motdepasse');
+  await fireEvent.press(screen.getByRole('button', { name: /Confirmer/ }));
+
+  expect(await screen.findByText('Cet email est déjà utilisé.')).toBeTruthy();
+  expect(screen.getByPlaceholderText('Nouvelle adresse email')).toBeTruthy();
+  expect(alertSpy).not.toHaveBeenCalled();
+  alertSpy.mockRestore();
+});
+
+test('email → Annuler n’envoie rien', async () => {
+  mockEmailBackend({ user: { email: 'sam.laurent@gmail.com' } });
+  await renderProfile();
+
+  await openEmailModal();
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Nouvelle adresse email'),
+    'nouvelle@test.fr',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: /Annuler/ }));
+
+  expect(screen.queryByPlaceholderText('Nouvelle adresse email')).toBeNull();
+  expect(globalThis.fetch).not.toHaveBeenCalledWith(
+    'http://backend.test/users/me/email',
+    expect.anything(),
+  );
+});
+
+// --- Rechargement au retour dans l'app (AppState) ---
+
+test('retour dans l’app après avoir validé le lien → la nouvelle adresse s’affiche sans relancer l’app', async () => {
+  // On capture la fonction que l'écran donne à AppState, pour simuler le retour dans l'app
+  let onAppStateChange: (status: string) => void = () => {};
+  const listenerSpy = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_type, listener) => {
+      onAppStateChange = listener as (status: string) => void;
+      return { remove: jest.fn() } as any;
+    });
+  // 1er appel : demande en cours, adresse inchangée
+  mockEmailBackend({ user: { email: 'sam.laurent@gmail.com', pendingEmail: 'nouvelle@test.fr' } });
+  const store = await renderProfile();
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1));
+
+  // l'utilisateur clique sur le lien dans sa boîte mail, puis revient dans MyEvent
+  mockEmailBackend({ user: { email: 'nouvelle@test.fr' } });
+  await act(async () => onAppStateChange('active'));
+
+  expect(await screen.findByText('nouvelle@test.fr')).toBeTruthy();
+  expect(store.getState().user.value.profile?.email).toBe('nouvelle@test.fr');
+  listenerSpy.mockRestore();
+});
+
+test('l’app passe en arrière-plan → pas de rechargement', async () => {
+  let onAppStateChange: (status: string) => void = () => {};
+  const listenerSpy = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_type, listener) => {
+      onAppStateChange = listener as (status: string) => void;
+      return { remove: jest.fn() } as any;
+    });
+  mockEmailBackend({ user: { email: 'sam.laurent@gmail.com' } });
+  await renderProfile();
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1));
+
+  await act(async () => onAppStateChange('background'));
+
+  expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  listenerSpy.mockRestore();
 });

@@ -27,6 +27,7 @@ export type IconName =
   | 'send'
   | 'settings'
   | 'eye'
+  | 'eyeOff'
   | 'link'
   | 'euro'
   | 'ticket'
@@ -71,6 +72,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   send: 'send',
   settings: 'cog',
   eye: 'eye',
+  eyeOff: 'eye-slash',
   link: 'link',
   euro: 'euro',
   ticket: 'ticket',

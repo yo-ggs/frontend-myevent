@@ -41,6 +41,18 @@ Tailles : `M` (50 px, par défaut) ou `S` (36 px, en pilule). Une icône s'ajout
 
 > Dans les tests, le nom d'un bouton avec icône contient aussi le caractère de l'icône : le chercher avec une regex, ex. `getByRole('button', { name: /Retirer/ })`.
 
+### Mot de passe : `PasswordField`
+
+Un `Field` avec un œil à droite pour afficher ou masquer la saisie. Chaque champ gère son propre œil : l'écran n'a pas d'état à ajouter. **Tous les champs de mot de passe de l'app l'utilisent** (connexion, inscription, modales du Profil) : ne pas remettre un `Field` avec `secureTextEntry`.
+
+```tsx
+<PasswordField placeholder="Mot de passe" value={password} onChangeText={setPassword} />
+```
+
+- Il accepte les mêmes props que `Field` (`onDark`, `containerStyle`, `returnKeyType`…), sauf `secureTextEntry`, `actionIcon` et `onAction`, qu'il gère lui-même.
+- `autoCapitalize="none"` et `autoCorrect={false}` sont mis par défaut.
+- L'icône passe de `eye` à `eyeOff` (œil barré) quand le mot de passe est visible. Dans les tests, l'œil se trouve avec `getByRole('button', { name: 'Afficher le mot de passe' })`, puis `'Masquer le mot de passe'`.
+
 ### Barre de recherche : `SearchBar`
 
 Une loupe, un champ et un séparateur en bas, sans fond propre : elle se pose en haut d'une carte `Glass`, au-dessus de la liste des résultats.
@@ -95,13 +107,22 @@ Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../t
 [ProfileScreen](../screens/ProfileScreen.tsx) affiche deux types de données :
 
 - **nom, email, avatar** : lus dans Redux (`user.value.profile`), déjà remplis à la connexion. Les modales de modification (carte Trello « gérer mon compte ») doivent donc mettre Redux à jour après chaque changement, sinon l'écran affiche l'ancienne valeur.
-- **compteurs « events créés » / « participations »** : chargés une fois à l'ouverture avec `GET /users/me`, qui renvoie `stats: { created, participations }`. Tant que le back ne répond pas, ils restent à `00`.
+- **compteurs « events créés » / « participations »** : chargés avec `GET /users/me`, qui renvoie `stats: { created, participations }`. Tant que le back ne répond pas, ils restent à `00`.
+- **adresse email** : ce même appel renvoie l'adresse actuelle, qui remplace celle de Redux (`updateProfile`), et `pendingEmail` si un changement est en cours.
+
+`GET /users/me` est rappelé dans deux cas (fonction `loadMe`) :
+
+- **à chaque arrivée sur l'onglet**, avec `useFocusEffect` : un onglet reste chargé quand on en change, un simple `useEffect` ne se relancerait pas ;
+- **au retour dans l'app**, avec `AppState` (statut `active`) : après avoir cliqué sur le lien dans sa boîte mail, l'utilisateur revient sur l'onglet Profil qu'il n'a jamais quitté, donc `useFocusEffect` ne se relance pas.
+
+La nouvelle adresse s'affiche ainsi dès le retour dans l'app. Dans les tests, `useFocusEffect` est remplacé par un `useEffect` (même principe que `MyEventScreen.test.tsx`).
 
 Les boutons de l'écran :
 
 | Bouton | Ce qu'il fait |
 |---|---|
 | Modifier | Ouvre une [EditModal](../components/event/EditModal.tsx) (bouton « Confirmer » grâce à la prop `saveLabel`) pré-remplie avec le prénom et le nom. « Changer la photo » ouvre la galerie : la photo choisie s'affiche en aperçu dans l'avatar, mais n'est envoyée qu'au clic sur Confirmer (Annuler n'envoie rien, et la sélection est oubliée à la réouverture). Confirmer appelle `PUT /users/me`, puis, si une photo a été choisie, `PUT /users/me/avatar` en formulaire (champ `photo`, avec le `fetch` d'`expo/fetch` comme pour la couverture d'un event). Chaque réponse passe dans `updateProfile`. En cas d'erreur, le message du back s'affiche dans la modale, qui reste ouverte. |
+| Modifier mon adresse email | Ouvre une EditModal avec la nouvelle adresse (clavier email, sans majuscule automatique) et le mot de passe. Confirmer appelle `PUT /users/me/email`, ferme la modale et affiche l'alerte « Vérifie ta boîte mail ». **L'adresse ne change pas tout de suite** : le back l'a mise en attente et a envoyé un lien à la nouvelle adresse. Tant que la demande est en cours (`pendingEmail` renvoyé par `GET /users/me`, ou par la réponse du PUT), la modale rappelle en haut « Un lien a été envoyé à … Ton adresse actuelle reste active jusqu'à la validation. » On peut quand même faire une nouvelle demande, qui remplace l'ancienne. Une erreur (mot de passe faux, adresse déjà prise) s'affiche dans la modale. |
 | Modifier mon mot de passe | Ouvre une EditModal avec 3 champs masqués (`secureTextEntry`), vides à chaque ouverture : mot de passe actuel, nouveau, confirmation. La confirmation est vérifiée dans l'app seulement (elle n'est pas envoyée au back). Confirmer appelle `PUT /users/me/password` avec `currentPassword` et `newPassword`, ferme la modale et affiche une alerte « Mot de passe modifié ». Un mauvais mot de passe actuel (403) affiche le message du back dans la modale. Rien à mettre à jour dans Redux : le token ne change pas. |
 | Se déconnecter | Appelle `POST /users/signout` (le back remplace le token, l'ancien ne marche plus), puis `logout()` et retour à Explorer. Si le back ne répond pas, l'appareil est déconnecté quand même. Pas de modale de confirmation. |
 
