@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View, Alert } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
@@ -8,6 +8,7 @@ import {
   AppText,
   Badge,
   Button,
+  Explosion,
   Field,
   Glass,
   Header,
@@ -50,6 +51,7 @@ export default function InviteScreen() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [celebrate, setCelebrate] = useState(false); // explosion de confettis après l'envoi
 
   const inviteLink = `${INVITE_BASE_URL}${inviteToken}`;
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
@@ -165,11 +167,26 @@ export default function InviteScreen() {
         text += `${text ? ' ' : ''}${data.alreadyParticipants.length} déjà invité(s).`;
       }
       setMessage(text);
+      if (count > 0) setCelebrate(true); // pas de fête si tout le monde était déjà invité
     } catch {
       setError('Invitations impossibles. Vérifie ta connexion.');
     } finally {
       setLoading(false);
     }
+  };
+
+  // Terminé : prévient si des invitations n'ont pas été envoyées
+  const handleDone = () => {
+    if (toInvite.length === 0) return navigation.goBack();
+
+    Alert.alert(
+      'Invitations non envoyées',
+      `Tu as encore ${toInvite.length} personne(s) dans ta liste d’invitation. Elles ne recevront rien si tu quittes.`,
+      [
+        { text: 'Revenir à la liste', style: 'cancel' },
+        { text: 'Quitter sans envoyer', style: 'destructive', onPress: () => navigation.goBack() },
+      ],
+    );
   };
 
   // Bouton à droite d'un résultat de recherche : Invité (déjà envoyé) / Ajouté (dans la liste) / Ajouter
@@ -199,9 +216,7 @@ export default function InviteScreen() {
       <Header
         title="Inviter"
         subtitle={subtitle}
-        right={
-          <Button size="S" variant="verre" label="Terminé" onPress={() => navigation.goBack()} />
-        }
+        right={<Button size="S" variant="verre" label="Terminé" onPress={handleDone} />}
       />
 
       {/* Lien d'invitation : un appui n'importe où sur le champ copie le lien */}
@@ -302,6 +317,9 @@ export default function InviteScreen() {
         loading={loading}
         disabled={toInvite.length === 0}
       />
+
+      {/* Invitations envoyées : le logo explose par-dessus l'écran, sans fond */}
+      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }

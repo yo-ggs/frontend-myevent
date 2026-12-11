@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
@@ -15,6 +16,7 @@ import { NotificationsProvider } from './utils/NotificationsProvider';
 
 import { useAppFonts } from './styles/fonts';
 import { colors } from './styles/theme';
+import { AppText, LogoMark } from './components/ui';
 
 // screens
 
@@ -34,6 +36,7 @@ import CreatePostScreen from './screens/event/CreatePostScreen';
 import MyEventScreen from './screens/event/MyEventScreen';
 import GuestListScreen from './screens/event/GuestListScreen';
 import InviteScreen from './screens/event/InviteScreen';
+import CoorganisersScreen from './screens/event/CoorganisersScreen';
 
 // redux
 
@@ -73,19 +76,19 @@ const theme = {
 const TabNavigator = () => {
   return (
     <Tab.Navigator
-      initialRouteName="Home"
+      initialRouteName='Home'
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Accueil' }} />
-      <Tab.Screen name="ExploreTab" component={ExploreScreen} options={{ title: 'Explorer' }} />
-      <Tab.Screen name="Create" component={CreateEventScreen} options={{ title: 'Créer' }} />
+      <Tab.Screen name='Home' component={HomeScreen} options={{ title: 'Accueil' }} />
+      <Tab.Screen name='ExploreTab' component={ExploreScreen} options={{ title: 'Explorer' }} />
+      <Tab.Screen name='Create' component={CreateEventScreen} options={{ title: 'Créer' }} />
       <Tab.Screen
-        name="Notifications"
+        name='Notifications'
         component={NotificationsScreen}
         options={{ title: 'Notifs' }}
       />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+      <Tab.Screen name='Profile' component={ProfileScreen} options={{ title: 'Profil' }} />
     </Tab.Navigator>
   );
 };
@@ -107,21 +110,22 @@ export const StackNavigator = () => {
           screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
         >
           {/* Tout premier lancement */}
-          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          <Stack.Screen name='Onboarding' component={OnboardingScreen} />
           {/* Sans compte */}
-          <Stack.Screen name="Explore" component={ExploreScreen} />
-          <Stack.Screen name="ExploreMap" component={ExploreMapScreen} />
-          <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
-          <Stack.Screen name="SignUp" component={SignUpScreen} />
-          <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+          <Stack.Screen name='Explore' component={ExploreScreen} />
+          <Stack.Screen name='ExploreMap' component={ExploreMapScreen} />
+          <Stack.Screen name='Login' component={LoginScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen name='SignUp' component={SignUpScreen} />
+          <Stack.Screen name='VerifyEmail' component={VerifyEmailScreen} />
           {/* Connecté */}
-          <Stack.Screen name="TabNavigator" component={TabNavigator} />
-          <Stack.Screen name="EventDetail" component={EventDetailScreen} />
-          <Stack.Screen name="Chat" component={ChatScreen} />
-          <Stack.Screen name="CreatePost" component={CreatePostScreen} />
-          <Stack.Screen name="MyEvent" component={MyEventScreen} />
-          <Stack.Screen name="Guests" component={GuestListScreen} />
-          <Stack.Screen name="Invite" component={InviteScreen} />
+          <Stack.Screen name='TabNavigator' component={TabNavigator} />
+          <Stack.Screen name='EventDetail' component={EventDetailScreen} />
+          <Stack.Screen name='Chat' component={ChatScreen} />
+          <Stack.Screen name='CreatePost' component={CreatePostScreen} />
+          <Stack.Screen name='MyEvent' component={MyEventScreen} />
+          <Stack.Screen name='Guests' component={GuestListScreen} />
+          <Stack.Screen name='Invite' component={InviteScreen} />
+          <Stack.Screen name='Coorganisers' component={CoorganisersScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </NotificationsProvider>
@@ -130,17 +134,31 @@ export const StackNavigator = () => {
 
 export default function App() {
   const fontsLoaded = useAppFonts();
-  if (!fontsLoaded) {
+  // Ouverture de l'app : le logo reste affiché au moins 4 secondes
+  const [introDone, setIntroDone] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!fontsLoaded || !introDone) {
     return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.page,
-        }}
-      >
-        <ActivityIndicator color={colors.rose} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+        {/* Fond dégradé sur tout l'écran */}
+        <Image
+          source={require('./assets/android-icon-background.png')}
+          resizeMode='stretch'
+          style={StyleSheet.absoluteFill}
+        />
+        <StatusBar style='light' />
+        <LogoMark size={160} square={false} />
+        {/* Le titre attend les polices, sinon il change de police en cours de route */}
+        {fontsLoaded && (
+          <AppText variant='titleXL' style={{ color: colors.white }}>
+            myEvent
+          </AppText>
+        )}
       </View>
     );
   }
@@ -149,7 +167,7 @@ export default function App() {
     <Provider store={store}>
       <PersistGate loading={null} persistor={persistor}>
         <SafeAreaProvider>
-          <StatusBar style="dark" />
+          <StatusBar style='dark' />
           <StackNavigator />
         </SafeAreaProvider>
       </PersistGate>

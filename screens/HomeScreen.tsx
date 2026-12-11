@@ -1,11 +1,31 @@
-import { useCallback, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, Chip, DateBadge, Glass, IconButton, LogoMark, Prune, Screen } from '../components/ui';
+import {
+  AppText,
+  Button,
+  Chip,
+  DateBadge,
+  Glass,
+  IconButton,
+  LogoMark,
+  Prune,
+  Screen,
+} from '../components/ui';
 import type { UserState } from '../reducers/user';
 import { colors, radius, space } from '../styles/theme';
 
@@ -17,7 +37,7 @@ type MyEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { address?: string; city?: string } | null;
-  myRole: 'organiser' | 'admin' | 'editor' | 'guest';
+  myRole: 'organiser' | 'coorganiser' | 'guest';
   myStatus: 'invited' | 'accepted';
   coverImage?: { url?: string } | null;
   organiser?: { firstname?: string; lastname?: string } | null;
@@ -69,7 +89,9 @@ function EventCard({
   archived?: boolean;
   onPress: () => void;
 }) {
-  const organiser = [event.organiser?.firstname, event.organiser?.lastname].filter(Boolean).join(' ');
+  const organiser = [event.organiser?.firstname, event.organiser?.lastname]
+    .filter(Boolean)
+    .join(' ');
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
       <Glass rounded={radius.l} style={styles.eventRow}>
@@ -96,12 +118,17 @@ function EventCard({
           </View>
         )}
         {event.date && Number.isFinite(eventTime(event)) && (
-          <DateBadge date={event.date} variant={archived ? 'muted' : index % 2 === 0 ? 'rose' : 'prune'} />
+          <DateBadge
+            date={event.date}
+            variant={archived ? 'muted' : index % 2 === 0 ? 'rose' : 'prune'}
+          />
         )}
         <View style={styles.eventText}>
           {archived && (
             <AppText variant="micro" style={styles.archiveStatus}>
-              {event.myRole === 'organiser' ? 'Terminé : j’ai organisé' : 'Terminé : j’ai participé'}
+              {event.myRole === 'organiser'
+                ? 'Terminé : j’ai organisé'
+                : 'Terminé : j’ai participé'}
             </AppText>
           )}
           <AppText variant="cardTitle">{event.title}</AppText>
@@ -112,6 +139,51 @@ function EventCard({
         </View>
       </Glass>
     </Pressable>
+  );
+}
+
+// Hauteur du bloc date + titre : 18 (small) + 4 (space.xs) + 36 (titleXL)
+const LOGO_SIZE = 18 + space.xs + 36;
+
+// Titre sur une ligne : s'il est plus large que l'écran, il défile en aller-retour
+function ScrollingTitle({ text }: { text: string }) {
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [textWidth, setTextWidth] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const overflow = textWidth - boxWidth; // nombre de pixels cachés
+
+  useEffect(() => {
+    x.setValue(0);
+    if (boxWidth === 0 || overflow <= 0) return; // le titre tient : rien à faire
+
+    const duration = overflow * 30; // environ 33 px par seconde
+    const easing = Easing.inOut(Easing.quad);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1500),
+        Animated.timing(x, { toValue: -overflow, duration, easing, useNativeDriver: true }),
+        Animated.delay(1500),
+        Animated.timing(x, { toValue: 0, duration, easing, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [overflow, boxWidth]);
+
+  return (
+    <ScrollView
+      horizontal
+      scrollEnabled={false}
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}
+    >
+      <Animated.View
+        style={{ transform: [{ translateX: x }] }}
+        onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}
+      >
+        <AppText variant="titleXL">{text}</AppText>
+      </Animated.View>
+    </ScrollView>
   );
 }
 
@@ -198,7 +270,9 @@ export default function HomeScreen() {
     .filter(
       (event) =>
         filter.value === 'all' ||
-        (filter.value === 'organised' ? event.myRole === 'organiser' : event.myRole !== 'organiser'),
+        (filter.value === 'organised'
+          ? event.myRole === 'organiser'
+          : event.myRole !== 'organiser'),
     );
   const today = todayFormat.format(now);
   const firstname = profile?.firstname?.trim();
@@ -214,9 +288,9 @@ export default function HomeScreen() {
           <AppText variant="small" style={styles.muted}>
             {today.charAt(0).toUpperCase() + today.slice(1)}
           </AppText>
-          <AppText variant="titleXL">{firstname ? `Salut ${firstname}` : 'Salut !'}</AppText>
+          <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={34} />
+        <LogoMark size={LOGO_SIZE} />
       </View>
 
       <Button
@@ -303,7 +377,12 @@ export default function HomeScreen() {
       )}
 
       {visibleEvents.map((event, index) => (
-        <EventCard key={event._id} event={event} index={index} onPress={() => openEvent(event._id)} />
+        <EventCard
+          key={event._id}
+          event={event}
+          index={index}
+          onPress={() => openEvent(event._id)}
+        />
       ))}
 
       <Modal
@@ -318,14 +397,32 @@ export default function HomeScreen() {
             onPress={() => setArchivesOpen(false)}
             accessible={false}
           />
-          <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+          <View
+            accessibilityViewIsModal
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}
+          >
             <View style={styles.sectionHeading}>
-              <AppText variant="titleM" accessibilityRole="header">Archives</AppText>
-              <IconButton icon="x" size={34} label="Fermer les archives" onPress={() => setArchivesOpen(false)} />
+              <AppText variant="titleM" accessibilityRole="header">
+                Archives
+              </AppText>
+              <IconButton
+                icon="x"
+                size={34}
+                label="Fermer les archives"
+                onPress={() => setArchivesOpen(false)}
+              />
             </View>
             <View style={styles.archiveFilters}>
-              <Chip label="J’ai organisé" active={archiveFilter === 'organised'} onPress={() => setArchiveFilter('organised')} />
-              <Chip label="J’ai participé" active={archiveFilter === 'participated'} onPress={() => setArchiveFilter('participated')} />
+              <Chip
+                label="J’ai organisé"
+                active={archiveFilter === 'organised'}
+                onPress={() => setArchiveFilter('organised')}
+              />
+              <Chip
+                label="J’ai participé"
+                active={archiveFilter === 'participated'}
+                onPress={() => setArchiveFilter('participated')}
+              />
             </View>
             <FlatList
               data={archivedEvents}
@@ -333,7 +430,9 @@ export default function HomeScreen() {
               contentContainerStyle={styles.archiveList}
               ListEmptyComponent={
                 <AppText style={styles.muted}>
-                  {loading ? 'Chargement des événements…' : error || 'Aucun événement terminé dans ce filtre.'}
+                  {loading
+                    ? 'Chargement des événements…'
+                    : error || 'Aucun événement terminé dans ce filtre.'}
                 </AppText>
               }
               renderItem={({ item, index }) => (

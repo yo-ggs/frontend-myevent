@@ -1,7 +1,7 @@
 import { EventType, Role } from '../types/event';
 
 // Rôles qui gèrent un event : modifier, publier, épingler (même liste que le backend)
-export const MANAGER_ROLES: Role[] = ['organiser', 'admin', 'editor'];
+export const MANAGER_ROLES: Role[] = ['organiser', 'coorganiser'];
 export const canManage = (role: Role | null) => !!role && MANAGER_ROLES.includes(role);
 
 // Libellés des types d'event (enum "type" du modèle events)

@@ -2,7 +2,7 @@ import { Image, View } from 'react-native';
 import AppText from './AppText';
 import Prune from './Prune';
 import Glass from './Glass';
-import { colors } from '../../styles/theme';
+import { colors, fonts } from '../../styles/theme';
 
 // Avatar rond : photo si disponible, sinon initiales sur rose / prune / verre.
 export default function Avatar({
@@ -33,12 +33,14 @@ export default function Avatar({
     justifyContent: 'center' as const,
   };
   if (uri) return <Image source={{ uri }} style={ring} />;
+  const fontSize = Math.max(12, size * 0.4);
   const label = (
     <AppText
       variant="small"
       style={{
-        fontFamily: 'BodyMedium',
-        fontSize: Math.max(11, size * 0.32),
+        fontFamily: fonts.title, // police des titres, comme les compteurs du profil
+        fontSize,
+        lineHeight: Math.round(fontSize * 1.2), // sinon le lineHeight 18 de « small » coupe les grandes initiales
         color: color === 'rose' ? colors.onRose : color === 'prune' ? colors.onPrune : colors.text,
       }}
     >
@@ -62,10 +64,12 @@ export default function Avatar({
 
 export function AvatarStack({
   names,
+  uris = [],
   extra,
   size = 36,
 }: {
   names: string[];
+  uris?: (string | undefined)[]; // photo de chaque personne, dans le même ordre que names
   extra?: number;
   size?: number;
 }) {
@@ -74,7 +78,7 @@ export function AvatarStack({
     <View style={{ flexDirection: 'row' }}>
       {names.map((n, i) => (
         <View key={n + i} style={{ marginLeft: i ? -10 : 0 }}>
-          <Avatar name={n} size={size} color={palette[i % 3]} />
+          <Avatar name={n} uri={uris[i]} size={size} color={palette[i % 3]} />
         </View>
       ))}
       {!!extra && (

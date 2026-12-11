@@ -29,13 +29,16 @@ export type EventItem = {
   inviteToken?: string; // envoyé seulement aux gestionnaires
 };
 
-export type Role = 'organiser' | 'admin' | 'editor' | 'guest';
+export type Role = 'organiser' | 'coorganiser' | 'guest';
 export type ParticipationStatus = 'invited' | 'accepted' | 'declined';
 
 export type Participant = { _id: string; user: UserLite; role: Role };
 
 // Une ligne de GET /events/:id/participants (écran « Les invités »), avec le statut de chacun
-export type GuestRow = Participant & { status: ParticipationStatus };
+export type GuestRow = Participant & {
+  status: ParticipationStatus;
+  coorganiserRequest?: boolean; // demande de coorganisation en attente de réponse
+};
 
 export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
 

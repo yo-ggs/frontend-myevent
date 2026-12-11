@@ -61,7 +61,7 @@ export default function OnboardingScreen() {
           minHeight: 56,
         }}
       >
-        <Logo size={20} />
+        <Logo size={28} />
         {!isLast && (
           <AppText variant="button" onPress={finish} accessibilityRole="button">
             Passer

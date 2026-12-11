@@ -121,7 +121,7 @@ function VisibilityOption({
   );
 }
 
-// 04b · Personnaliser mon event (organiser, admin, editor).
+// 04b · Personnaliser mon event (organiser, coorganiser).
 // Chaque modification est enregistrée tout de suite avec PUT /events/:id.
 // Les publications ne sont pas ici : elles s'ajoutent depuis le détail (5a).
 export default function MyEventScreen() {
@@ -218,7 +218,7 @@ export default function MyEventScreen() {
           <View style={{ gap: 12, alignItems: 'center' }}>
             <AppText variant='body' style={{ textAlign: 'center' }}>
               {error ??
-                'Seuls l’organisateur, les admins et les éditeurs peuvent modifier cet événement.'}
+                'Seuls l’organisateur et les coorganisateurs peuvent modifier cet événement.'}
             </AppText>
             {error && (
               <Button
@@ -673,19 +673,27 @@ export default function MyEventScreen() {
         />
       </View>
 
-      {/* Coorganisateur et liste des invités : affichés, pas encore branchés (hors sprint) */}
-      <Pressable
-        onPress={soon}
-        accessibilityRole='button'
-        accessibilityLabel='Ajouter un coorganisateur'
-      >
-        <Field
-          icon='users'
-          placeholder='Ajouter un coorganisateur'
-          editable={false}
-          pointerEvents='none'
-        />
-      </Pressable>
+      {/* Coorganisateurs : page dédiée, pour l'organisateur et les coorganisateurs */}
+      {(detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
+        <Pressable
+          onPress={() =>
+            navigation.navigate('Coorganisers', {
+              eventId: event._id,
+              title: event.title,
+              visibility: event.visibility,
+            })
+          }
+          accessibilityRole='button'
+          accessibilityLabel='Ajouter un coorganisateur'
+        >
+          <Field
+            icon='users'
+            placeholder='Ajouter un coorganisateur'
+            editable={false}
+            pointerEvents='none'
+          />
+        </Pressable>
+      )}
       <Glass
         rounded={radius.l}
         style={{

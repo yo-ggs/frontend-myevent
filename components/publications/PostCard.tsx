@@ -5,7 +5,7 @@ import { timeAgo } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Publication de type "post" : texte, photos, lien, likes et commentaires (affichés seulement pour l'instant).
-// canPin : organiser / admin / editor → la punaise est visible et permet d'épingler / désépingler le post.
+// canPin : organiser / coorganiser → la punaise est visible et permet d'épingler / désépingler le post.
 // canDelete : l'auteur du post ou l'organisateur de l'event → la poubelle est visible.
 type Props = {
   publication: Publication;
@@ -34,7 +34,7 @@ export default function PostCard({ publication, canPin, onTogglePin, canDelete, 
 
       {/* Auteur + date + punaise (gestionnaires) + poubelle (auteur ou organisateur) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Avatar name={author} size={32} />
+        <Avatar name={author} uri={publication.author.avatar?.url} size={32} />
         <View style={{ flex: 1 }}>
           <AppText variant="cardTitle" style={{ fontSize: 14 }}>
             {author}

@@ -41,6 +41,18 @@ Tailles : `M` (50 px, par défaut) ou `S` (36 px, en pilule). Une icône s'ajout
 
 > Dans les tests, le nom d'un bouton avec icône contient aussi le caractère de l'icône : le chercher avec une regex, ex. `getByRole('button', { name: /Retirer/ })`.
 
+### Mot de passe : `PasswordField`
+
+Un `Field` avec un œil à droite pour afficher ou masquer la saisie. Chaque champ gère son propre œil : l'écran n'a pas d'état à ajouter. **Tous les champs de mot de passe de l'app l'utilisent** (connexion, inscription, modales du Profil) : ne pas remettre un `Field` avec `secureTextEntry`.
+
+```tsx
+<PasswordField placeholder="Mot de passe" value={password} onChangeText={setPassword} />
+```
+
+- Il accepte les mêmes props que `Field` (`onDark`, `containerStyle`, `returnKeyType`…), sauf `secureTextEntry`, `actionIcon` et `onAction`, qu'il gère lui-même.
+- `autoCapitalize="none"` et `autoCorrect={false}` sont mis par défaut.
+- L'icône passe de `eye` à `eyeOff` (œil barré) quand le mot de passe est visible. Dans les tests, l'œil se trouve avec `getByRole('button', { name: 'Afficher le mot de passe' })`, puis `'Masquer le mot de passe'`.
+
 ### Barre de recherche : `SearchBar`
 
 Une loupe, un champ et un séparateur en bas, sans fond propre : elle se pose en haut d'une carte `Glass`, au-dessus de la liste des résultats.
@@ -57,6 +69,68 @@ Une loupe, un champ et un séparateur en bas, sans fond propre : elle se pose en
   </ScrollView>
 </Glass>
 ```
+
+### Logo animé : `LogoMark` et `Logo`
+
+Le logo est un cornet rose et 7 confettis, posés sur le carré prune. Les formes et les réglages de l'animation sont dans [logoShapes.ts](../components/ui/logoShapes.ts). La source est le fichier Figma `design/logo-myevent-confetti-nuit 3.svg`, rangé dans le dossier `myevent`, hors du dépôt.
+
+```tsx
+<LogoMark size={88} />                                     // pop + flottement (par défaut)
+<LogoMark size={96} onEnd={() => setIntroDone(true)} />   // onEnd : fin du pop
+<LogoMark size={48} animation="none" />                    // logo fixe
+<Logo size={28} />                                         // symbole + « myEvent »
+```
+
+| Prop | Valeurs | Rôle |
+|---|---|---|
+| `size` | nombre (36 par défaut) | Taille en px. Les formes sont dessinées dans un carré de 48 : on multiplie par `size / 48`. |
+| `square` | `true` (défaut) / `false` | Carré prune derrière le cornet. L'explosion n'en a pas. |
+| `animation` | `'popFloat'` (défaut), `'explosion'`, `'none'` | Voir ci-dessous. |
+| `onEnd` | fonction | `popFloat` : appelée à la fin du pop (le flottement continue). `explosion` : appelée à la fin. |
+
+- **Pop + flottement** : le cornet grossit en tournant un peu (0,5 s). Les confettis sortent ensuite du cornet un par un, avec un petit rebond (de 0,45 à 1,2 s). Puis chacun flotte en boucle, à son propre rythme pour qu'ils ne bougent pas ensemble.
+- **Explosion** : 8 billes jaillissent du cornet puis retombent en disparaissant. Ensuite, les confettis se posent, sans flottement. `onEnd` est appelé environ 2 s après le début.
+- **Comment c'est fait** : chaque morceau est un calque à part (`Animated.View` en `position: absolute`, avec son propre `<Svg>`). Son `transformOrigin` est placé sur le centre du morceau, pour qu'il grossisse et tourne sur lui-même. On utilise `Animated` de React Native et `react-native-svg`, **sans aucune librairie en plus**, et toutes les animations tournent avec `useNativeDriver: true`.
+- Les animations démarrent au montage du composant et s'arrêtent quand il disparaît (`stop()` dans le `return` du `useEffect`).
+
+Où il apparaît :
+
+| Écran | Taille |
+|---|---|
+| Ouverture de l'app ([App.tsx](../App.tsx)) | 96 |
+| Connexion, inscription, validation de l'e-mail | 88 |
+| Onboarding (en-tête, `<Logo size={28} />`) | 39 |
+| Accueil (en-tête) | 34 |
+
+**Ouverture de l'app** : `App.tsx` affiche le logo tant que les polices ne sont pas chargées **ou** que le pop n'est pas fini (`introDone`). Le pop n'est donc jamais coupé, même si les polices chargent vite.
+
+### Explosion de confettis : `Explosion`
+
+Une fenêtre (`Modal`) par-dessus toute l'app, qui joue `<LogoMark animation="explosion" square={false} size={160} />`. Elle appelle `onFinish` à la fin, environ 2 s plus tard.
+
+```tsx
+const [celebrate, setCelebrate] = useState(false);
+// … après la réponse du backend : setCelebrate(true)
+<Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
+```
+
+| Moment | Écran | Fond | Après |
+|---|---|---|---|
+| Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
+| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
+| Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | On reste sur l'écran |
+| « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
+| Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
+
+- **Transition** (compte, event) : on garde le résultat du backend dans un état (`newEmail`, `createdId`), qui sert aussi à rendre l'explosion visible (`visible={!!createdId}`). La navigation se fait dans `onFinish`, et l'état est remis à vide. Sinon, l'explosion resterait par-dessus l'écran suivant, car l'écran d'avant reste monté dans la pile.
+- L'explosion part **après** la réponse du backend, jamais avant : on ne fête pas une erreur. Elle ne part pas quand on passe à « Je ne participe pas », ni quand toutes les personnes étaient déjà invitées.
+- Les billes de l'explosion sont roses, violettes et pêche, **jamais blanches** : sans fond, elles seraient invisibles sur les écrans clairs.
+
+> **Tests** : [jest.setup.js](../jest.setup.js) remplace `Explosion` par un faux (`jest.fn`). Ce faux appelle `onFinish` dès qu'il est visible et n'affiche rien, pour que la suite du parcours continue. Pour vérifier qu'elle a été affichée, chaque fichier de test a un petit outil `explosionShown(withBackground)` qui lit `(Explosion as jest.Mock).mock.calls`. Le vrai logo animé est testé dans [test/Logo.test.tsx](../test/Logo.test.tsx), avec de fausses horloges (`jest.useFakeTimers`).
+
+### Icônes de l'app
+
+Les icônes iOS et Android (`assets/icon.png`, `android-icon-*.png`), `splash-icon.png` et `favicon.png` sont générées à partir du même SVG. Le fond de l'icône adaptative Android est prune (`#2A1338`, dans [app.json](../app.json)). Pour les refaire après un changement de logo : exporter chaque fichier depuis Figma, aux mêmes tailles et avec le même nom.
 
 ### Ligne de personne : `UserRow` (dans `components/`)
 
@@ -89,6 +163,33 @@ NavigationContainer
 Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets : la barre d'onglets n'y est donc pas visible.
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
+
+### Onglet Profil
+
+[ProfileScreen](../screens/ProfileScreen.tsx) affiche deux types de données :
+
+- **nom, email, avatar** : lus dans Redux (`user.value.profile`), déjà remplis à la connexion. Les modales de modification (carte Trello « gérer mon compte ») doivent donc mettre Redux à jour après chaque changement, sinon l'écran affiche l'ancienne valeur.
+- **compteurs « events créés » / « participations »** : chargés avec `GET /users/me`, qui renvoie `stats: { created, participations }`. Tant que le back ne répond pas, ils restent à `00`.
+- **adresse email** : ce même appel renvoie l'adresse actuelle, qui remplace celle de Redux (`updateProfile`), et `pendingEmail` si un changement est en cours.
+
+`GET /users/me` est rappelé dans deux cas (fonction `loadMe`) :
+
+- **à chaque arrivée sur l'onglet**, avec `useFocusEffect` : un onglet reste chargé quand on en change, un simple `useEffect` ne se relancerait pas ;
+- **au retour dans l'app**, avec `AppState` (statut `active`) : après avoir cliqué sur le lien dans sa boîte mail, l'utilisateur revient sur l'onglet Profil qu'il n'a jamais quitté, donc `useFocusEffect` ne se relance pas.
+
+La nouvelle adresse s'affiche ainsi dès le retour dans l'app. Dans les tests, `useFocusEffect` est remplacé par un `useEffect` (même principe que `MyEventScreen.test.tsx`). Pour simuler le retour dans l'app, les tests remplacent `AppState.addEventListener` avec `jest.mocked(...).mockImplementationOnce(...)`, et non `jest.spyOn(...)` + `mockRestore()` : c'est déjà un faux fourni par React Native, et `mockRestore()` lui ferait renvoyer `undefined` dans tous les tests suivants (`subscription.remove` plante).
+
+Les boutons de l'écran :
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| Modifier | Ouvre une [EditModal](../components/event/EditModal.tsx) (bouton « Confirmer » grâce à la prop `saveLabel`) pré-remplie avec le prénom et le nom. « Changer la photo » ouvre la galerie : la photo choisie s'affiche en aperçu dans l'avatar, mais n'est envoyée qu'au clic sur Confirmer (Annuler n'envoie rien, et la sélection est oubliée à la réouverture). Confirmer appelle `PUT /users/me`, puis, si une photo a été choisie, `PUT /users/me/avatar` en formulaire (champ `photo`, avec le `fetch` d'`expo/fetch` comme pour la couverture d'un event). Chaque réponse passe dans `updateProfile`. En cas d'erreur, le message du back s'affiche dans la modale, qui reste ouverte. |
+| Modifier mon adresse email | Ouvre une EditModal avec la nouvelle adresse (clavier email, sans majuscule automatique) et le mot de passe. Confirmer appelle `PUT /users/me/email`, ferme la modale et affiche l'alerte « Vérifie ta boîte mail ». **L'adresse ne change pas tout de suite** : le back l'a mise en attente et a envoyé un lien à la nouvelle adresse. Tant que la demande est en cours (`pendingEmail` renvoyé par `GET /users/me`, ou par la réponse du PUT), la modale rappelle en haut « Un lien a été envoyé à … Ton adresse actuelle reste active jusqu'à la validation. » On peut quand même faire une nouvelle demande, qui remplace l'ancienne. Une erreur (mot de passe faux, adresse déjà prise) s'affiche dans la modale. |
+| Modifier mon mot de passe | Ouvre une EditModal avec 3 champs masqués (`secureTextEntry`), vides à chaque ouverture : mot de passe actuel, nouveau, confirmation. La confirmation est vérifiée dans l'app seulement (elle n'est pas envoyée au back). Confirmer appelle `PUT /users/me/password` avec `currentPassword` et `newPassword`, ferme la modale et affiche une alerte « Mot de passe modifié ». Un mauvais mot de passe actuel (403) affiche le message du back dans la modale. Rien à mettre à jour dans Redux : le token ne change pas. |
+| Supprimer mon compte | Ouvre une EditModal (bouton « Supprimer ») avec un avertissement : l'action est définitive, et les events que l'on organise sont supprimés pour tous leurs invités. Un seul champ, le mot de passe (vide à chaque ouverture). Supprimer appelle `DELETE /users/me` avec `{ password }`, puis `logout()`, retour à Explorer et alerte « Compte supprimé ». Pas d'appel à `/users/signout` : le compte et son token n'existent plus. Un mauvais mot de passe (403) affiche le message du back dans la modale, et on reste connecté. `setSaving(false)` est appelé avant `logout()`, car l'écran disparaît ensuite. |
+| Se déconnecter | Appelle `POST /users/signout` (le back remplace le token, l'ancien ne marche plus), puis `logout()` et retour à Explorer. Si le back ne répond pas, l'appareil est déconnecté quand même. Une alerte native (`Alert.alert`) demande d'abord confirmation : « Annuler » ferme l'alerte sans rien faire, « Se déconnecter » (en rouge sur iOS, `style: 'destructive'`) lance la déconnexion. Dans les tests, on espionne `Alert.alert` et on appelle l'`onPress` du bouton voulu. |
+
+L'action `updateProfile` de `reducers/user.ts` fusionne les champs reçus dans `profile` sans toucher aux autres : elle sert après chaque modification (nom, photo, email).
 
 ## Store Redux
 

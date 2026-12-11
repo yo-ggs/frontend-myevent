@@ -22,6 +22,7 @@ import {
   AppText,
   Button,
   Chip,
+  Explosion,
   Field,
   Glass,
   Header,
@@ -89,6 +90,8 @@ export default function CreateEventScreen() {
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
   const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
+  const [createdId, setCreatedId] = useState(''); // event créé : explosion, puis sa page
+  const [createdTitle, setCreatedTitle] = useState(''); // son nom, affiché sous le logo
 
   // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre)
   useEffect(() => {
@@ -194,9 +197,10 @@ export default function CreateEventScreen() {
       }
 
       // 5. Formulaire vidé (un retour sur l'onglet « Créer » repart de zéro), puis page de l'event créé.
-      //    fromCreation : 04b n'affiche pas de retour arrière vers ce formulaire.
+      //    On affiche d'abord l'explosion de confettis : la navigation se fait à la fin (voir <Explosion />).
       resetForm();
-      navigation.navigate('MyEvent', { eventId: data.event._id, fromCreation: true });
+      setCreatedTitle(data.event.title);
+      setCreatedId(data.event._id);
     } catch {
       setError('Création impossible. Vérifie ta connexion.');
     } finally {
@@ -483,6 +487,19 @@ export default function CreateEventScreen() {
       )}
 
       <Button label='Créer un événement' onPress={handleCreate} loading={loading} />
+
+      {/* Event créé : explosion plein écran, puis sa page.
+          fromCreation : 04b n'affiche pas de retour arrière vers ce formulaire. */}
+      <Explosion
+        visible={!!createdId}
+        withBackground
+        title={createdTitle}
+        message="Ton nouvel event est créé !"
+        onFinish={() => {
+          navigation.navigate('MyEvent', { eventId: createdId, fromCreation: true });
+          setCreatedId('');
+        }}
+      />
     </Screen>
   );
 }
