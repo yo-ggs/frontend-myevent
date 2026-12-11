@@ -26,3 +26,19 @@ jest.mock('react-native-maps', () => {
 
 // Adresse du backend pour les tests (le .env n'est pas lu par Jest)
 process.env.EXPO_PUBLIC_BACKEND_URL = 'http://backend.test';
+
+// Explosion de confettis (components/ui/Explosion) : dans les tests, on ne joue pas l'animation.
+// Dès qu'elle s'affiche, elle se termine tout de suite (onFinish), pour que la suite du parcours continue.
+// C'est un jest.fn : un test peut vérifier qu'elle a été affichée, avec ou sans fond (voir explosionShown dans les tests).
+jest.mock('./components/ui/Explosion', () => {
+  const React = require('react');
+  return {
+    __esModule: true,
+    default: jest.fn(({ visible, onFinish }) => {
+      React.useEffect(() => {
+        if (visible) onFinish();
+      }, [visible]);
+      return null;
+    }),
+  };
+});

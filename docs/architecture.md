@@ -70,6 +70,68 @@ Une loupe, un champ et un séparateur en bas, sans fond propre : elle se pose en
 </Glass>
 ```
 
+### Logo animé : `LogoMark` et `Logo`
+
+Le logo est un cornet rose et 7 confettis, posés sur le carré prune. Les formes et les réglages de l'animation sont dans [logoShapes.ts](../components/ui/logoShapes.ts). La source est le fichier Figma `design/logo-myevent-confetti-nuit 3.svg`, rangé dans le dossier `myevent`, hors du dépôt.
+
+```tsx
+<LogoMark size={88} />                                     // pop + flottement (par défaut)
+<LogoMark size={96} onEnd={() => setIntroDone(true)} />   // onEnd : fin du pop
+<LogoMark size={48} animation="none" />                    // logo fixe
+<Logo size={28} />                                         // symbole + « myEvent »
+```
+
+| Prop | Valeurs | Rôle |
+|---|---|---|
+| `size` | nombre (36 par défaut) | Taille en px. Les formes sont dessinées dans un carré de 48 : on multiplie par `size / 48`. |
+| `square` | `true` (défaut) / `false` | Carré prune derrière le cornet. L'explosion n'en a pas. |
+| `animation` | `'popFloat'` (défaut), `'explosion'`, `'none'` | Voir ci-dessous. |
+| `onEnd` | fonction | `popFloat` : appelée à la fin du pop (le flottement continue). `explosion` : appelée à la fin. |
+
+- **Pop + flottement** : le cornet grossit en tournant un peu (0,5 s). Les confettis sortent ensuite du cornet un par un, avec un petit rebond (de 0,45 à 1,2 s). Puis chacun flotte en boucle, à son propre rythme pour qu'ils ne bougent pas ensemble.
+- **Explosion** : 8 billes jaillissent du cornet puis retombent en disparaissant. Ensuite, les confettis se posent, sans flottement. `onEnd` est appelé environ 2 s après le début.
+- **Comment c'est fait** : chaque morceau est un calque à part (`Animated.View` en `position: absolute`, avec son propre `<Svg>`). Son `transformOrigin` est placé sur le centre du morceau, pour qu'il grossisse et tourne sur lui-même. On utilise `Animated` de React Native et `react-native-svg`, **sans aucune librairie en plus**, et toutes les animations tournent avec `useNativeDriver: true`.
+- Les animations démarrent au montage du composant et s'arrêtent quand il disparaît (`stop()` dans le `return` du `useEffect`).
+
+Où il apparaît :
+
+| Écran | Taille |
+|---|---|
+| Ouverture de l'app ([App.tsx](../App.tsx)) | 96 |
+| Connexion, inscription, validation de l'e-mail | 88 |
+| Onboarding (en-tête, `<Logo size={28} />`) | 39 |
+| Accueil (en-tête) | 34 |
+
+**Ouverture de l'app** : `App.tsx` affiche le logo tant que les polices ne sont pas chargées **ou** que le pop n'est pas fini (`introDone`). Le pop n'est donc jamais coupé, même si les polices chargent vite.
+
+### Explosion de confettis : `Explosion`
+
+Une fenêtre (`Modal`) par-dessus toute l'app, qui joue `<LogoMark animation="explosion" square={false} size={160} />`. Elle appelle `onFinish` à la fin, environ 2 s plus tard.
+
+```tsx
+const [celebrate, setCelebrate] = useState(false);
+// … après la réponse du backend : setCelebrate(true)
+<Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
+```
+
+| Moment | Écran | Fond | Après |
+|---|---|---|---|
+| Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
+| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
+| Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | On reste sur l'écran |
+| « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
+| Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
+
+- **Transition** (compte, event) : on garde le résultat du backend dans un état (`newEmail`, `createdId`), qui sert aussi à rendre l'explosion visible (`visible={!!createdId}`). La navigation se fait dans `onFinish`, et l'état est remis à vide. Sinon, l'explosion resterait par-dessus l'écran suivant, car l'écran d'avant reste monté dans la pile.
+- L'explosion part **après** la réponse du backend, jamais avant : on ne fête pas une erreur. Elle ne part pas quand on passe à « Je ne participe pas », ni quand toutes les personnes étaient déjà invitées.
+- Les billes de l'explosion sont roses, violettes et pêche, **jamais blanches** : sans fond, elles seraient invisibles sur les écrans clairs.
+
+> **Tests** : [jest.setup.js](../jest.setup.js) remplace `Explosion` par un faux (`jest.fn`). Ce faux appelle `onFinish` dès qu'il est visible et n'affiche rien, pour que la suite du parcours continue. Pour vérifier qu'elle a été affichée, chaque fichier de test a un petit outil `explosionShown(withBackground)` qui lit `(Explosion as jest.Mock).mock.calls`. Le vrai logo animé est testé dans [test/Logo.test.tsx](../test/Logo.test.tsx), avec de fausses horloges (`jest.useFakeTimers`).
+
+### Icônes de l'app
+
+Les icônes iOS et Android (`assets/icon.png`, `android-icon-*.png`), `splash-icon.png` et `favicon.png` sont générées à partir du même SVG. Le fond de l'icône adaptative Android est prune (`#2A1338`, dans [app.json](../app.json)). Pour les refaire après un changement de logo : exporter chaque fichier depuis Figma, aux mêmes tailles et avec le même nom.
+
 ### Ligne de personne : `UserRow` (dans `components/`)
 
 Avatar + « Prénom Nom » + une action à droite (passée en `children`).

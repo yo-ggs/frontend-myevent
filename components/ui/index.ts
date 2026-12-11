@@ -12,6 +12,7 @@ export { default as DateBadge } from './DateBadge';
 export { default as Avatar, AvatarStack } from './Avatar';
 export { default as Badge } from './Badge';
 export { default as Logo, LogoMark } from './Logo';
+export { default as Explosion } from './Explosion';
 export { default as Screen } from './Screen';
 export { default as Header } from './Header';
 export { default as SearchBar } from './SearchBar';

@@ -3,7 +3,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import EventDetailScreen from '../screens/event/EventDetailScreen';
+
+// L'explosion de confettis est remplacée par un faux dans jest.setup.js (elle se termine tout de suite).
+// Vrai si elle a été affichée, avec (true) ou sans (false) le fond prune
+const explosionShown = (withBackground: boolean) =>
+  (Explosion as jest.Mock).mock.calls.some(
+    ([props]) => props.visible && !!props.withBackground === withBackground,
+  );
 
 // Fausse navigation : l'écran reçoit eventId en paramètre, et useFocusEffect charge les données au montage
 const mockNavigate = jest.fn();
@@ -123,6 +131,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   mockNavigate.mockClear();
   mockReset.mockClear();
+  (Explosion as jest.Mock).mockClear();
   mockStatus = null;
 });
 
@@ -252,6 +261,7 @@ test('participant confirmé → « Je participe » (activé) ; un appui passe à
       { method: 'PUT', body: { status: 'declined' } },
     ]),
   );
+  expect(explosionShown(false)).toBe(false); // « Je ne participe pas » : pas de confettis
 });
 
 test.each(['declined', 'invited'])(
@@ -271,6 +281,8 @@ test.each(['declined', 'invited'])(
         { method: 'PUT', body: { status: 'accepted' } },
       ]),
     );
+    // « Je participe » : confettis par-dessus l'écran, sans fond
+    await waitFor(() => expect(explosionShown(false)).toBe(true));
   },
 );
 

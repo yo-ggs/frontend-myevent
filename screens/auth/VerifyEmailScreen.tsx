@@ -82,7 +82,7 @@ export default function VerifyEmailScreen() {
         >
           {/* En-tête : logo + nom + slogan */}
           <View style={styles.header}>
-            <LogoMark size={48} />
+            <LogoMark size={88} />
             <AppText variant="titleXL" style={styles.brand}>
               myEvent
             </AppText>
