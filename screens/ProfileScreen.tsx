@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -93,6 +93,42 @@ export default function ProfileScreen() {
     setSaving(false);
   }
 
+  // Modale « Modifier mon mot de passe »
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  function openPassword() {
+    // champs vides à chaque ouverture
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+    setPasswordVisible(true);
+  }
+
+  async function handleSavePassword() {
+    // vérifié dans l'app seulement : le back ne reçoit pas la confirmation
+    if (newPassword !== confirmPassword) {
+      setError('Les deux nouveaux mots de passe ne sont pas identiques.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiRequest('/users/me/password', {
+        token,
+        method: 'PUT',
+        body: { currentPassword, newPassword },
+      });
+      setPasswordVisible(false);
+      Alert.alert('Mot de passe modifié', 'Ton nouveau mot de passe est enregistré.');
+    } catch (e) {
+      setError((e as Error).message); // ex. « Mot de passe actuel incorrect. »
+    }
+    setSaving(false);
+  }
+
   async function handleLogout() {
     try {
       // invalide le token côté back
@@ -120,6 +156,34 @@ export default function ProfileScreen() {
         </View>
         <Field placeholder="Prénom" value={firstname} onChangeText={setFirstname} />
         <Field placeholder="Nom" value={lastname} onChangeText={setLastname} />
+        {error ? <AppText variant="small">{error}</AppText> : null}
+      </EditModal>
+      <EditModal
+        visible={passwordVisible}
+        title="Modifier mon mot de passe"
+        saveLabel="Confirmer"
+        onClose={() => setPasswordVisible(false)}
+        onSave={handleSavePassword}
+        saving={saving}
+      >
+        <Field
+          placeholder="Mot de passe actuel"
+          value={currentPassword}
+          onChangeText={setCurrentPassword}
+          secureTextEntry
+        />
+        <Field
+          placeholder="Nouveau mot de passe"
+          value={newPassword}
+          onChangeText={setNewPassword}
+          secureTextEntry
+        />
+        <Field
+          placeholder="Confirmer le nouveau mot de passe"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+        />
         {error ? <AppText variant="small">{error}</AppText> : null}
       </EditModal>
       <Screen withTabBar scroll={false}>
@@ -159,7 +223,12 @@ export default function ProfileScreen() {
         </View>
 
         <Button label="Modifier mon adresse email" variant="verre" icon="at" />
-        <Button label="Modifier mon mot de passe" variant="verre" icon="key" />
+        <Button
+          label="Modifier mon mot de passe"
+          variant="verre"
+          icon="key"
+          onPress={openPassword}
+        />
         <Button label="Supprimer mon compte" variant="verreRose" icon="shield" />
         <Button label="Se déconnecter" variant="verre" icon="logout" onPress={handleLogout} />
       </Screen>

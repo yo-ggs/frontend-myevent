@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -361,4 +362,113 @@ test('le back refuse la photo → message dans la modale, qui reste ouverte', as
   expect(await screen.findByText('Une image est obligatoire.')).toBeTruthy();
   expect(screen.getByText('Modifier mon profil')).toBeTruthy();
   expect(store.getState().user.value.profile?.avatar).toBeUndefined();
+});
+
+// --- Mot de passe (PUT /users/me/password) ---
+
+const openPasswordModal = () =>
+  fireEvent.press(screen.getByRole('button', { name: /Modifier mon mot de passe/ }));
+
+const fillPasswords = async (current: string, next: string, confirm: string) => {
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe actuel'), current);
+  await fireEvent.changeText(screen.getByPlaceholderText('Nouveau mot de passe'), next);
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Confirmer le nouveau mot de passe'),
+    confirm,
+  );
+};
+
+// Y a-t-il eu un appel à PUT /users/me/password ?
+const passwordCalls = () =>
+  (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) =>
+    String(url).endsWith('/users/me/password'),
+  );
+
+test('Modifier mon mot de passe → ouvre la modale avec 3 champs vides et masqués', async () => {
+  await renderProfile();
+
+  await openPasswordModal();
+
+  // le titre reprend le texte du bouton : on vérifie les champs plutôt que le titre
+  for (const placeholder of [
+    'Mot de passe actuel',
+    'Nouveau mot de passe',
+    'Confirmer le nouveau mot de passe',
+  ]) {
+    const field = screen.getByPlaceholderText(placeholder);
+    expect(field.props.value).toBe('');
+    expect(field.props.secureTextEntry).toBe(true);
+  }
+});
+
+test('mot de passe → Confirmer envoie PUT /users/me/password, ferme la modale et affiche une confirmation', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockPutMe({ ok: true, status: 200, body: { result: true } });
+  await renderProfile();
+
+  await openPasswordModal();
+  await fillPasswords('ancien-mdp', 'nouveau-mdp', 'nouveau-mdp');
+  await fireEvent.press(screen.getByRole('button', { name: /Confirmer/ }));
+
+  await waitFor(() =>
+    expect(alertSpy).toHaveBeenCalledWith('Mot de passe modifié', expect.any(String)),
+  );
+  expect(globalThis.fetch).toHaveBeenCalledWith(
+    'http://backend.test/users/me/password',
+    expect.objectContaining({
+      method: 'PUT',
+      // la confirmation n'est pas envoyée au back
+      body: JSON.stringify({ currentPassword: 'ancien-mdp', newPassword: 'nouveau-mdp' }),
+    }),
+  );
+  expect(screen.queryByPlaceholderText('Mot de passe actuel')).toBeNull(); // modale fermée
+  alertSpy.mockRestore();
+});
+
+test('mot de passe → confirmation différente : message, et rien n’est envoyé au back', async () => {
+  mockPutMe({ ok: true, status: 200, body: { result: true } });
+  await renderProfile();
+
+  await openPasswordModal();
+  await fillPasswords('ancien-mdp', 'nouveau-mdp', 'nouveau-mdpp');
+  await fireEvent.press(screen.getByRole('button', { name: /Confirmer/ }));
+
+  expect(
+    await screen.findByText('Les deux nouveaux mots de passe ne sont pas identiques.'),
+  ).toBeTruthy();
+  expect(passwordCalls()).toHaveLength(0);
+});
+
+test('mot de passe → mauvais mot de passe actuel : message du back, la modale reste ouverte', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockPutMe({
+    ok: false,
+    status: 403,
+    body: { result: false, error: 'Mot de passe actuel incorrect.' },
+  });
+  await renderProfile();
+
+  await openPasswordModal();
+  await fillPasswords('mauvais-mdp', 'nouveau-mdp', 'nouveau-mdp');
+  await fireEvent.press(screen.getByRole('button', { name: /Confirmer/ }));
+
+  expect(await screen.findByText('Mot de passe actuel incorrect.')).toBeTruthy();
+  expect(screen.getByPlaceholderText('Mot de passe actuel')).toBeTruthy();
+  expect(alertSpy).not.toHaveBeenCalled();
+  alertSpy.mockRestore();
+});
+
+test('mot de passe → Annuler n’envoie rien, et les champs sont vidés à la réouverture', async () => {
+  await renderProfile();
+
+  await openPasswordModal();
+  await fillPasswords('ancien-mdp', 'nouveau-mdp', 'nouveau-mdp');
+  await fireEvent.press(screen.getByRole('button', { name: /Annuler/ }));
+
+  expect(screen.queryByPlaceholderText('Mot de passe actuel')).toBeNull();
+  expect(passwordCalls()).toHaveLength(0);
+
+  await openPasswordModal();
+  expect(screen.getByPlaceholderText('Mot de passe actuel').props.value).toBe('');
+  expect(screen.getByPlaceholderText('Nouveau mot de passe').props.value).toBe('');
 });
