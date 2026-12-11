@@ -173,6 +173,7 @@ export default function HomeScreen() {
 
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
   const nextEvent = events.find((event) => event.myStatus !== 'invited' && eventTime(event) > now);
+  const nextEventCover = nextEvent?.coverImage?.url?.trim();
   const millisecondsLeft = nextEvent ? eventTime(nextEvent) - now : 0;
   const secondsLeft = Math.ceil(millisecondsLeft / 1000);
   const countdown = [
@@ -237,8 +238,11 @@ export default function HomeScreen() {
         <Pressable accessibilityRole="button" onPress={() => openEvent(nextEvent._id)}>
           <Prune>
             <Image
-              source={require('../assets/background.png')}
-              style={styles.heroImage}
+              source={
+                nextEventCover ? { uri: nextEventCover } : require('../assets/background.png')
+              }
+              style={[styles.heroImage, nextEventCover && styles.heroCover]}
+              pointerEvents="none"
               resizeMode="cover"
               accessible={false}
             />
@@ -280,7 +284,6 @@ export default function HomeScreen() {
         <ScrollView
           horizontal
           style={styles.activeFilters}
-          showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
         >
           {eventFilters.map((option) => (
@@ -369,7 +372,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.s,
   },
-  heroImage: { position: 'absolute', width: '100%', height: '100%', opacity: 0.26 },
+  heroImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', opacity: 0.26 },
+  heroCover: { opacity: 0.55 },
   hero: { padding: space.l, gap: space.s },
   onPrune: { color: colors.onPrune },
   onPruneSecondary: { color: colors.onPruneSecondary },
@@ -384,8 +388,8 @@ const styles = StyleSheet.create({
   },
   digits: { color: colors.rose, paddingHorizontal: space.xs },
   filterRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  activeFilters: { flex: 1 },
-  filters: { gap: space.xs },
+  activeFilters: { flex: 1, minWidth: 0 },
+  filters: { gap: space.xs, paddingRight: space.xs },
   modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,16,34,0.35)' },
   sheet: {
     height: '75%',
