@@ -64,10 +64,12 @@ export default function Avatar({
 
 export function AvatarStack({
   names,
+  uris = [],
   extra,
   size = 36,
 }: {
   names: string[];
+  uris?: (string | undefined)[]; // photo de chaque personne, dans le même ordre que names
   extra?: number;
   size?: number;
 }) {
@@ -76,7 +78,7 @@ export function AvatarStack({
     <View style={{ flexDirection: 'row' }}>
       {names.map((n, i) => (
         <View key={n + i} style={{ marginLeft: i ? -10 : 0 }}>
-          <Avatar name={n} size={size} color={palette[i % 3]} />
+          <Avatar name={n} uri={uris[i]} size={size} color={palette[i % 3]} />
         </View>
       ))}
       {!!extra && (

@@ -3,7 +3,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import EventDetailScreen from '../screens/event/EventDetailScreen';
+
+// L'explosion de confettis est remplacée par un faux dans jest.setup.js (elle se termine tout de suite).
+// Vrai si elle a été affichée, avec (true) ou sans (false) le fond prune
+const explosionShown = (withBackground: boolean) =>
+  (Explosion as jest.Mock).mock.calls.some(
+    ([props]) => props.visible && !!props.withBackground === withBackground,
+  );
 
 // Fausse navigation : l'écran reçoit eventId en paramètre, et useFocusEffect charge les données au montage
 const mockNavigate = jest.fn();
@@ -24,7 +32,8 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const user1 = { _id: 'u-me', firstname: 'Sam', lastname: 'Laurent' };
-const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin' };
+const LOU_PHOTO = 'https://res.cloudinary.com/demo/lou.jpg';
+const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url: LOU_PHOTO } };
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -123,6 +132,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   mockNavigate.mockClear();
   mockReset.mockClear();
+  (Explosion as jest.Mock).mockClear();
   mockStatus = null;
 });
 
@@ -252,6 +262,7 @@ test('participant confirmé → « Je participe » (activé) ; un appui passe à
       { method: 'PUT', body: { status: 'declined' } },
     ]),
   );
+  expect(explosionShown(false)).toBe(false); // « Je ne participe pas » : pas de confettis
 });
 
 test.each(['declined', 'invited'])(
@@ -271,6 +282,8 @@ test.each(['declined', 'invited'])(
         { method: 'PUT', body: { status: 'accepted' } },
       ]),
     );
+    // « Je participe » : confettis par-dessus l'écran, sans fond
+    await waitFor(() => expect(explosionShown(false)).toBe(true));
   },
 );
 
@@ -301,4 +314,16 @@ test('barre « Les invités » → ouvre la liste des invités', async () => {
     title: 'Rooftop d’hiver',
     visibility: 'private',
   });
+});
+
+test('photo de profil : affichée dans « Les invités » et sur ses posts (sinon initiales)', async () => {
+  mockRole = 'guest';
+  fetchMock();
+  await renderScreen();
+
+  // Lou a une photo : une fois dans la pile « Les invités », une fois sur son post
+  const rendered = JSON.stringify(screen.toJSON());
+  expect(rendered.split(LOU_PHOTO).length - 1).toBe(2);
+  // Sam n'a pas de photo : ses initiales restent affichées
+  expect(screen.getAllByText('SL').length).toBeGreaterThan(0);
 });

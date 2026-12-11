@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
@@ -15,6 +16,7 @@ import { NotificationsProvider } from './utils/NotificationsProvider';
 
 import { useAppFonts } from './styles/fonts';
 import { colors } from './styles/theme';
+import { AppText, LogoMark } from './components/ui';
 
 // screens
 
@@ -132,17 +134,31 @@ export const StackNavigator = () => {
 
 export default function App() {
   const fontsLoaded = useAppFonts();
-  if (!fontsLoaded) {
+  // Ouverture de l'app : le logo reste affiché au moins 4 secondes
+  const [introDone, setIntroDone] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!fontsLoaded || !introDone) {
     return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.page,
-        }}
-      >
-        <ActivityIndicator color={colors.rose} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+        {/* Fond dégradé sur tout l'écran */}
+        <Image
+          source={require('./assets/android-icon-background.png')}
+          resizeMode='stretch'
+          style={StyleSheet.absoluteFill}
+        />
+        <StatusBar style='light' />
+        <LogoMark size={160} square={false} />
+        {/* Le titre attend les polices, sinon il change de police en cours de route */}
+        {fontsLoaded && (
+          <AppText variant='titleXL' style={{ color: colors.white }}>
+            myEvent
+          </AppText>
+        )}
       </View>
     );
   }

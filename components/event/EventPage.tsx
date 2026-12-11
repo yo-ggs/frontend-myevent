@@ -3,7 +3,17 @@ import { ActivityIndicator, Alert, Image, Pressable, View } from 'react-native';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
-import { AppText, AvatarStack, Button, Glass, Icon, IconButton, Prune, Screen } from '../ui';
+import {
+  AppText,
+  AvatarStack,
+  Button,
+  Explosion,
+  Glass,
+  Icon,
+  IconButton,
+  Prune,
+  Screen,
+} from '../ui';
 import Pill from './Pill';
 import ParticipationButtons from './ParticipationButtons';
 import PublicationCard from '../publications/PublicationCard';
@@ -79,6 +89,7 @@ export default function EventPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [participationBusy, setParticipationBusy] = useState(false); // envoi en cours (interrupteur / quitter)
+  const [celebrate, setCelebrate] = useState(false); // explosion de confettis après « Je participe »
 
   // Charge l'event (GET /events/:id) et ses publications (GET /events/:id/publications) en même temps
   const load = useCallback(async () => {
@@ -190,6 +201,7 @@ export default function EventPage() {
         method: 'PUT',
         body: { status },
       });
+      if (status === 'accepted') setCelebrate(true);
       await load();
     } catch (e) {
       setDetail({ ...detail, myStatus }); // on remet l'ancien statut
@@ -402,6 +414,7 @@ export default function EventPage() {
             <AvatarStack
               size={34}
               names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
+              uris={participants.slice(0, 4).map((p) => p.user.avatar?.url)}
               extra={Math.max(0, participantsCount - 4)}
             />
           </Glass>
@@ -443,6 +456,9 @@ export default function EventPage() {
           <AddButton label="Compte à rebours" onPress={soon} />
         </View>
       )}
+
+      {/* « Je participe » : le logo explose par-dessus l'écran, sans fond */}
+      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }

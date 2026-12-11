@@ -63,3 +63,10 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Contexte** : tout le code de l'app (et ce qu'il contient) est téléchargé sur le téléphone de l'utilisateur.
 - **Décision** : aucune clé secrète dans le front (Cloudinary, MongoDB…). Tout ce qui demande une clé passe par le backend, qui garde son `.env`.
 - **Conséquence** : pour envoyer une image, l'app passe par `POST /api/upload` au lieu d'appeler Cloudinary directement.
+
+## Logo animé codé avec `Animated`, sans Lottie
+
+- **Contexte** : nouveau logo (cornet + confettis), 11/12. On veut un « pop » suivi d'un flottement partout où le logo apparaît, et une explosion de confettis à certains moments (compte créé, event créé, invitations envoyées, « je participe »).
+- **Décision** : les animations sont codées avec `Animated` de React Native et `react-native-svg` (déjà installé). Le logo est découpé en calques (un par morceau). LottieFiles a été écarté.
+- **Pourquoi** : aucune dépendance à ajouter, ça marche dans Expo Go, et on peut régler chaque morceau dans le code ([logoShapes.ts](../components/ui/logoShapes.ts)). Avec Lottie, il aurait fallu animer le logo dans un autre outil et ajouter `lottie-react-native`.
+- **Conséquence** : pour changer le logo, on met à jour les tracés et les réglages dans `logoShapes.ts`, et on refait les icônes PNG de `assets/`. Le splash natif (avant le démarrage du JS) reste une image fixe : l'animation commence dans `App.tsx`.

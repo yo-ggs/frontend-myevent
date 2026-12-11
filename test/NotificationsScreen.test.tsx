@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import { NotificationsProvider } from '../utils/NotificationsProvider';
 
@@ -59,7 +60,10 @@ const putBody = (spy: jest.SpyInstance) => {
   return { url: String(call?.[0]), body: JSON.parse(String((call?.[1] as RequestInit).body)) };
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  (Explosion as jest.Mock).mockClear();
+});
 
 test.each([
   ['Invité + coorganisateur', 'both', 'coorganiser', 'Tu es coorganisateur'],
@@ -78,4 +82,83 @@ test.each([
   });
   // Les 3 boutons disparaissent une fois la réponse donnée
   expect(screen.queryByRole('button', { name: 'Invité seulement' })).toBeNull();
+});
+
+// ---------- Invitation : « Accepter » lance l'explosion de confettis ----------
+
+// Une invitation pas encore répondue
+const invitation = {
+  _id: 'n2',
+  type: 'invitation',
+  isRead: false,
+  createdAt: '2026-12-11T10:00:00.000Z',
+  sender: { firstname: 'Bob', lastname: 'Martin' },
+  event: { _id: 'ev2', title: 'Apéro' },
+  participationStatus: 'invited',
+};
+
+// GET /notifications → l'invitation ; PUT ou DELETE /participation → la réponse donnée (ok ou erreur)
+const mockInvitationBackend = (answer: object = { result: true }) =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const body = init?.method ? answer : { result: true, notifications: [invitation] };
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+
+const renderWithInvitation = async () => {
+  const store = configureStore({
+    reducer: { user },
+    preloadedState: {
+      user: { value: { token: 'abc', email: 'x@test.fr', photos: [], profile: null } },
+    },
+  });
+  await render(
+    <Provider store={store}>
+      <NotificationsProvider token='abc'>
+        <NotificationsScreen />
+      </NotificationsProvider>
+    </Provider>,
+  );
+  await screen.findByText('Bob Martin t’invite à Apéro');
+};
+
+// L'explosion est remplacée par un faux dans jest.setup.js : vrai si elle a été affichée sans fond
+const explosionShown = () =>
+  (Explosion as jest.Mock).mock.calls.some(([props]) => props.visible && !props.withBackground);
+
+// Récupère l'appel PUT ou DELETE /events/ev2/participation
+const participationCall = (spy: jest.SpyInstance) =>
+  spy.mock.calls.find(([url]) => String(url).endsWith('/events/ev2/participation'));
+
+test('invitation : Accepter → PUT { status: accepted }, puis explosion sans fond', async () => {
+  const spy = mockInvitationBackend();
+  await renderWithInvitation();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Accepter' }));
+
+  await waitFor(() => expect(screen.getByText('Invitation acceptée')).toBeOnTheScreen());
+  const [, init] = participationCall(spy);
+  expect(init.method).toBe('PUT');
+  expect(JSON.parse(init.body)).toEqual({ status: 'accepted' });
+  expect(explosionShown()).toBe(true);
+});
+
+test('invitation : Refuser → DELETE, pas d’explosion', async () => {
+  const spy = mockInvitationBackend();
+  await renderWithInvitation();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Refuser' }));
+
+  await waitFor(() => expect(screen.getByText('Invitation refusée')).toBeOnTheScreen());
+  expect(participationCall(spy)[1].method).toBe('DELETE');
+  expect(explosionShown()).toBe(false);
+});
+
+test('invitation : le backend refuse « Accepter » → message d’erreur, pas d’explosion', async () => {
+  mockInvitationBackend({ result: false, error: 'Invitation introuvable.' });
+  await renderWithInvitation();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Accepter' }));
+
+  expect(await screen.findByText('Invitation introuvable.')).toBeOnTheScreen();
+  expect(explosionShown()).toBe(false);
 });

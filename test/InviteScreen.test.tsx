@@ -3,7 +3,15 @@ import { Share } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import InviteScreen from '../screens/event/InviteScreen';
+
+// L'explosion de confettis est remplacée par un faux dans jest.setup.js (elle se termine tout de suite).
+// Vrai si elle a été affichée, avec (true) ou sans (false) le fond prune
+const explosionShown = (withBackground: boolean) =>
+  (Explosion as jest.Mock).mock.calls.some(
+    ([props]) => props.visible && !!props.withBackground === withBackground,
+  );
 
 // ---------- Faux modules ----------
 
@@ -252,6 +260,9 @@ test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » b
   const invited = buttons(/Invité/);
   expect(invited).toHaveLength(2);
   invited.forEach((b) => expect(b).toBeDisabled());
+
+  // confettis par-dessus l'écran, sans fond
+  expect(explosionShown(false)).toBe(true);
 });
 
 test('personne déjà participante → signalée et bloquée en « Invité »', async () => {
@@ -264,6 +275,7 @@ test('personne déjà participante → signalée et bloquée en « Invité »', 
 
   expect(await screen.findByText('1 déjà invité(s).')).toBeOnTheScreen();
   expect(button(/Invité/)).toBeDisabled();
+  expect(explosionShown(false)).toBe(false); // personne de nouveau : pas de confettis
 });
 
 test('à l’ouverture : les personnes déjà invitées en base sont en « Invité »', async () => {

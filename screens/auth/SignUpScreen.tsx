@@ -71,6 +71,7 @@ export default function SignUpScreen() {
       }
 
       dispatch(saveSession({ user: data.user, token: data.token }));
+      // Les confettis viendront après la validation de l'e-mail (VerifyEmailScreen)
       navigation.navigate('VerifyEmail', { email: data.user.email });
     } catch (error) {
       console.error('Erreur signup', error instanceof Error ? error.message : String(error));
@@ -102,7 +103,7 @@ export default function SignUpScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.brand}>
-                <LogoMark size={52} />
+                <LogoMark size={88} />
                 <AppText variant="titleXL" style={styles.white}>
                   myEvent
                 </AppText>

@@ -1,5 +1,15 @@
-import { useCallback, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -132,6 +142,51 @@ function EventCard({
   );
 }
 
+// Hauteur du bloc date + titre : 18 (small) + 4 (space.xs) + 36 (titleXL)
+const LOGO_SIZE = 18 + space.xs + 36;
+
+// Titre sur une ligne : s'il est plus large que l'écran, il défile en aller-retour
+function ScrollingTitle({ text }: { text: string }) {
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [textWidth, setTextWidth] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const overflow = textWidth - boxWidth; // nombre de pixels cachés
+
+  useEffect(() => {
+    x.setValue(0);
+    if (boxWidth === 0 || overflow <= 0) return; // le titre tient : rien à faire
+
+    const duration = overflow * 30; // environ 33 px par seconde
+    const easing = Easing.inOut(Easing.quad);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1500),
+        Animated.timing(x, { toValue: -overflow, duration, easing, useNativeDriver: true }),
+        Animated.delay(1500),
+        Animated.timing(x, { toValue: 0, duration, easing, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [overflow, boxWidth]);
+
+  return (
+    <ScrollView
+      horizontal
+      scrollEnabled={false}
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}
+    >
+      <Animated.View
+        style={{ transform: [{ translateX: x }] }}
+        onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}
+      >
+        <AppText variant="titleXL">{text}</AppText>
+      </Animated.View>
+    </ScrollView>
+  );
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -233,9 +288,9 @@ export default function HomeScreen() {
           <AppText variant="small" style={styles.muted}>
             {today.charAt(0).toUpperCase() + today.slice(1)}
           </AppText>
-          <AppText variant="titleXL">{firstname ? `Salut ${firstname}` : 'Salut !'}</AppText>
+          <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={34} />
+        <LogoMark size={LOGO_SIZE} />
       </View>
 
       <Button

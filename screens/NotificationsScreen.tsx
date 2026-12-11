@@ -3,7 +3,16 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Chip, Glass, Icon, IconButton, Screen } from '../components/ui';
+import {
+  AppText,
+  Button,
+  Chip,
+  Explosion,
+  Glass,
+  Icon,
+  IconButton,
+  Screen,
+} from '../components/ui';
 import { colors, radius, space } from '../styles/theme';
 import type { UserState } from '../reducers/user';
 
@@ -50,6 +59,7 @@ export default function NotificationsScreen() {
   const [filter, setFilter] = useState<Filter>('new');
   const { items, loading, error: loadError, refresh, updateItems } = useNotifications();
   const [actionError, setActionError] = useState('');
+  const [celebrate, setCelebrate] = useState(false); // explosion de confettis après « Accepter »
   const error = actionError || loadError;
   const pendingAction = useRef(false);
 
@@ -95,7 +105,10 @@ export default function NotificationsScreen() {
       const path = `/events/${encodeURIComponent(eventId)}/participation`;
       // Accepter : statut « participe ». Refuser = quitter l'event (on n'en fait plus partie du tout).
       if (status === 'declined') await request(token, path, { method: 'DELETE' });
-      else await request(token, path, { method: 'PUT', body: JSON.stringify({ status }) });
+      else {
+        await request(token, path, { method: 'PUT', body: JSON.stringify({ status }) });
+        if (status === 'accepted') setCelebrate(true);
+      }
       updateItems((current) =>
         current.map((item) =>
           item.type === 'invitation' && item.event?._id === eventId
@@ -289,6 +302,9 @@ export default function NotificationsScreen() {
           </View>
         );
       })}
+
+      {/* Invitation acceptée : le logo explose par-dessus l'écran, sans fond */}
+      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }

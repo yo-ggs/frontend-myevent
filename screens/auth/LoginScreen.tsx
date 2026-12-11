@@ -88,7 +88,7 @@ export default function LoginScreen() {
             >
               {/* Marque */}
               <View style={styles.brand}>
-                <LogoMark size={52} />
+                <LogoMark size={88} />
                 <AppText variant="titleXL" style={styles.white}>
                   myEvent
                 </AppText>
