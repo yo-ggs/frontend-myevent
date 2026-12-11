@@ -414,6 +414,7 @@ export default function EventPage() {
             <AvatarStack
               size={34}
               names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
+              uris={participants.slice(0, 4).map((p) => p.user.avatar?.url)}
               extra={Math.max(0, participantsCount - 4)}
             />
           </Glass>

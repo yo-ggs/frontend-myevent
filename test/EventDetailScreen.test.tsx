@@ -32,7 +32,8 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const user1 = { _id: 'u-me', firstname: 'Sam', lastname: 'Laurent' };
-const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin' };
+const LOU_PHOTO = 'https://res.cloudinary.com/demo/lou.jpg';
+const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url: LOU_PHOTO } };
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -313,4 +314,16 @@ test('barre « Les invités » → ouvre la liste des invités', async () => {
     title: 'Rooftop d’hiver',
     visibility: 'private',
   });
+});
+
+test('photo de profil : affichée dans « Les invités » et sur ses posts (sinon initiales)', async () => {
+  mockRole = 'guest';
+  fetchMock();
+  await renderScreen();
+
+  // Lou a une photo : une fois dans la pile « Les invités », une fois sur son post
+  const rendered = JSON.stringify(screen.toJSON());
+  expect(rendered.split(LOU_PHOTO).length - 1).toBe(2);
+  // Sam n'a pas de photo : ses initiales restent affichées
+  expect(screen.getAllByText('SL').length).toBeGreaterThan(0);
 });

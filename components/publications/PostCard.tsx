@@ -34,7 +34,7 @@ export default function PostCard({ publication, canPin, onTogglePin, canDelete, 
 
       {/* Auteur + date + punaise (gestionnaires) + poubelle (auteur ou organisateur) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Avatar name={author} size={32} />
+        <Avatar name={author} uri={publication.author.avatar?.url} size={32} />
         <View style={{ flex: 1 }}>
           <AppText variant="cardTitle" style={{ fontSize: 14 }}>
             {author}
