@@ -15,3 +15,4 @@ export { default as Logo, LogoMark } from './Logo';
 export { default as Screen } from './Screen';
 export { default as Header } from './Header';
 export { default as SearchBar } from './SearchBar';
+export { default as PasswordField } from './PasswordField';

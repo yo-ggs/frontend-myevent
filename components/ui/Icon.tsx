@@ -27,6 +27,7 @@ export type IconName =
   | 'send'
   | 'settings'
   | 'eye'
+  | 'eyeOff'
   | 'link'
   | 'euro'
   | 'ticket'
@@ -42,7 +43,9 @@ export type IconName =
   | 'archive'
   | 'trash'
   | 'share'
-  | 'copy';
+  | 'copy'
+  | 'at'
+  | 'key';
 
 const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   home: 'home',
@@ -69,6 +72,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   send: 'send',
   settings: 'cog',
   eye: 'eye',
+  eyeOff: 'eye-slash',
   link: 'link',
   euro: 'euro',
   ticket: 'ticket',
@@ -85,6 +89,8 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   trash: 'trash-o',
   share: 'share-square-o',
   copy: 'copy',
+  at: 'at',
+  key: 'key',
 };
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />

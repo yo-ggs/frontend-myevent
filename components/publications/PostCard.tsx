@@ -5,7 +5,7 @@ import { timeAgo } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Publication de type "post" : texte, photos, lien, likes et commentaires (affichés seulement pour l'instant).
-// canPin : organiser / admin / editor → la punaise est visible et permet d'épingler / désépingler le post.
+// canPin : organiser / coorganiser → la punaise est visible et permet d'épingler / désépingler le post.
 // canDelete : l'auteur du post ou l'organisateur de l'event → la poubelle est visible.
 type Props = {
   publication: Publication;

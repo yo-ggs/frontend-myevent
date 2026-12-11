@@ -29,7 +29,7 @@ export type EventItem = {
   inviteToken?: string; // envoyé seulement aux gestionnaires
 };
 
-export type Role = 'organiser' | 'admin' | 'editor' | 'guest';
+export type Role = 'organiser' | 'coorganiser' | 'guest';
 export type ParticipationStatus = 'invited' | 'accepted' | 'declined';
 
 export type Participant = { _id: string; user: UserLite; role: Role };
