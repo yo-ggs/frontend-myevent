@@ -183,6 +183,44 @@ export default function ProfileScreen() {
     setSaving(false);
   }
 
+  // Modale « Supprimer mon compte »
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+
+  function openDelete() {
+    setDeletePassword('');
+    setError('');
+    setDeleteVisible(true);
+  }
+
+  async function handleDeleteAccount() {
+    setSaving(true);
+    try {
+      await apiRequest('/users/me', {
+        token,
+        method: 'DELETE',
+        body: { password: deletePassword },
+      });
+      setSaving(false);
+      setDeleteVisible(false);
+      // le compte n'existe plus : on déconnecte l'appareil, comme « Se déconnecter »
+      dispatch(logout());
+      navigation.reset({ index: 0, routes: [{ name: 'Explore' as never }] });
+      Alert.alert('Compte supprimé', 'Ton compte et tes données ont bien été supprimés.');
+    } catch (e) {
+      setError((e as Error).message); // ex. « Mot de passe incorrect. »
+      setSaving(false);
+    }
+  }
+
+  // Demande confirmation avant de déconnecter
+  function confirmLogout() {
+    Alert.alert('Se déconnecter', 'Tu veux vraiment te déconnecter ?', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Se déconnecter', style: 'destructive', onPress: handleLogout },
+    ]);
+  }
+
   async function handleLogout() {
     try {
       // invalide le token côté back
@@ -234,6 +272,25 @@ export default function ProfileScreen() {
           placeholder="Confirmer le nouveau mot de passe"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
+        />
+        {error ? <AppText variant="small">{error}</AppText> : null}
+      </EditModal>
+      <EditModal
+        visible={deleteVisible}
+        title="Supprimer mon compte"
+        saveLabel="Supprimer"
+        onClose={() => setDeleteVisible(false)}
+        onSave={handleDeleteAccount}
+        saving={saving}
+      >
+        <AppText variant="small">
+          Cette action est définitive. Ton compte, tes publications et tes messages seront
+          supprimés, ainsi que les events que tu organises (pour tous leurs invités).
+        </AppText>
+        <PasswordField
+          placeholder="Mot de passe"
+          value={deletePassword}
+          onChangeText={setDeletePassword}
         />
         {error ? <AppText variant="small">{error}</AppText> : null}
       </EditModal>
@@ -310,8 +367,13 @@ export default function ProfileScreen() {
           icon="key"
           onPress={openPassword}
         />
-        <Button label="Supprimer mon compte" variant="verreRose" icon="shield" />
-        <Button label="Se déconnecter" variant="verre" icon="logout" onPress={handleLogout} />
+        <Button
+          label="Supprimer mon compte"
+          variant="verreRose"
+          icon="shield"
+          onPress={openDelete}
+        />
+        <Button label="Se déconnecter" variant="verre" icon="logout" onPress={confirmLogout} />
       </Screen>
     </>
   );

@@ -118,11 +118,32 @@ test('le back ne renvoie pas encore de stats → les compteurs restent à 00', a
   expect(await screen.findAllByText('00')).toHaveLength(2);
 });
 
-test('Se déconnecter → efface le token et renvoie vers Explorer', async () => {
-  const store = await renderProfile();
-
+// Se déconnecter ouvre une alerte de confirmation : on récupère ses boutons pour appuyer dessus
+async function pressLogoutAndGetAlertButtons() {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   // Regex : le nom du bouton contient aussi le caractère de l'icône (voir docs/architecture.md)
   await fireEvent.press(screen.getByRole('button', { name: /Se déconnecter/ }));
+  expect(alertSpy).toHaveBeenCalledWith('Se déconnecter', expect.any(String), expect.any(Array));
+  const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+  alertSpy.mockRestore();
+  return buttons;
+}
+
+test('Se déconnecter → demande confirmation, sans déconnecter tout de suite', async () => {
+  const store = await renderProfile();
+
+  const buttons = await pressLogoutAndGetAlertButtons();
+
+  expect(buttons.map((button) => button.text)).toEqual(['Annuler', 'Se déconnecter']);
+  expect(store.getState().user.value.token).toBe('abc123');
+  expect(mockNavigation.reset).not.toHaveBeenCalled();
+});
+
+test('Se déconnecter → confirmé : efface le token et renvoie vers Explorer', async () => {
+  const store = await renderProfile();
+
+  const buttons = await pressLogoutAndGetAlertButtons();
+  await act(async () => buttons.find((button) => button.text === 'Se déconnecter')?.onPress?.());
 
   // Sans token, App.tsx ouvrira Explorer au prochain lancement
   expect(store.getState().user.value.token).toBeNull();
@@ -135,6 +156,20 @@ test('Se déconnecter → efface le token et renvoie vers Explorer', async () =>
   expect(globalThis.fetch).toHaveBeenCalledWith(
     'http://backend.test/users/signout',
     expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+test('Se déconnecter → Annuler : on reste connecté et le back n’est pas appelé', async () => {
+  const store = await renderProfile();
+
+  const buttons = await pressLogoutAndGetAlertButtons();
+  // Annuler n'a pas d'onPress : l'alerte se ferme simplement
+  expect(buttons.find((button) => button.text === 'Annuler')?.onPress).toBeUndefined();
+
+  expect(store.getState().user.value.token).toBe('abc123');
+  expect(globalThis.fetch).not.toHaveBeenCalledWith(
+    'http://backend.test/users/signout',
+    expect.anything(),
   );
 });
 
@@ -615,12 +650,12 @@ test('email → Annuler n’envoie rien', async () => {
 test('retour dans l’app après avoir validé le lien → la nouvelle adresse s’affiche sans relancer l’app', async () => {
   // On capture la fonction que l'écran donne à AppState, pour simuler le retour dans l'app
   let onAppStateChange: (status: string) => void = () => {};
-  const listenerSpy = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_type, listener) => {
-      onAppStateChange = listener as (status: string) => void;
-      return { remove: jest.fn() } as any;
-    });
+  // AppState est déjà un faux de React Native : mockImplementationOnce ne remplace que le prochain appel,
+  // sans casser le faux pour les tests suivants (mockRestore lui ferait renvoyer undefined)
+  jest.mocked(AppState.addEventListener).mockImplementationOnce((_type, listener) => {
+    onAppStateChange = listener as (status: string) => void;
+    return { remove: jest.fn() } as any;
+  });
   // 1er appel : demande en cours, adresse inchangée
   mockEmailBackend({ user: { email: 'sam.laurent@gmail.com', pendingEmail: 'nouvelle@test.fr' } });
   const store = await renderProfile();
@@ -632,17 +667,16 @@ test('retour dans l’app après avoir validé le lien → la nouvelle adresse s
 
   expect(await screen.findByText('nouvelle@test.fr')).toBeTruthy();
   expect(store.getState().user.value.profile?.email).toBe('nouvelle@test.fr');
-  listenerSpy.mockRestore();
 });
 
 test('l’app passe en arrière-plan → pas de rechargement', async () => {
   let onAppStateChange: (status: string) => void = () => {};
-  const listenerSpy = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_type, listener) => {
-      onAppStateChange = listener as (status: string) => void;
-      return { remove: jest.fn() } as any;
-    });
+  // AppState est déjà un faux de React Native : mockImplementationOnce ne remplace que le prochain appel,
+  // sans casser le faux pour les tests suivants (mockRestore lui ferait renvoyer undefined)
+  jest.mocked(AppState.addEventListener).mockImplementationOnce((_type, listener) => {
+    onAppStateChange = listener as (status: string) => void;
+    return { remove: jest.fn() } as any;
+  });
   mockEmailBackend({ user: { email: 'sam.laurent@gmail.com' } });
   await renderProfile();
   await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1));
@@ -650,5 +684,115 @@ test('l’app passe en arrière-plan → pas de rechargement', async () => {
   await act(async () => onAppStateChange('background'));
 
   expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-  listenerSpy.mockRestore();
+});
+
+// --- Modale « Supprimer mon compte » ---
+
+// Faux backend : GET /users/me renvoie les compteurs, DELETE /users/me la réponse passée en paramètre
+function mockDeleteMe(deleteResponse: { ok: boolean; status: number; body: object }) {
+  globalThis.fetch = jest
+    .fn()
+    .mockImplementation(async (_url: string, options: { method: string }) =>
+      options.method === 'DELETE'
+        ? {
+            ok: deleteResponse.ok,
+            status: deleteResponse.status,
+            json: async () => deleteResponse.body,
+          }
+        : {
+            ok: true,
+            status: 200,
+            json: async () => ({ result: true, stats: { created: 0, participations: 0 } }),
+          },
+    ) as jest.Mock;
+}
+
+const openDeleteModal = () =>
+  fireEvent.press(screen.getByRole('button', { name: /Supprimer mon compte/ }));
+
+// Le bouton de la modale s'appelle seulement « Supprimer »
+const pressDelete = () => fireEvent.press(screen.getByRole('button', { name: /^Supprimer$/ }));
+
+// Y a-t-il eu un appel à DELETE /users/me ?
+const deleteCalls = () =>
+  (globalThis.fetch as jest.Mock).mock.calls.filter(([, options]) => options?.method === 'DELETE');
+
+test('Supprimer mon compte → modale avec l’avertissement et un mot de passe vide et masqué', async () => {
+  await renderProfile();
+
+  await openDeleteModal();
+
+  expect(screen.getByText(/les events que tu organises/)).toBeTruthy();
+  const field = screen.getByPlaceholderText('Mot de passe');
+  expect(field.props.value).toBe('');
+  expect(field.props.secureTextEntry).toBe(true);
+});
+
+test('suppression → envoie DELETE /users/me avec le mot de passe, déconnecte et renvoie vers Explorer', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockDeleteMe({ ok: true, status: 200, body: { result: true } });
+  const store = await renderProfile();
+
+  await openDeleteModal();
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe'), 'mon-mdp');
+  await pressDelete();
+
+  await waitFor(() =>
+    expect(mockNavigation.reset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: 'Explore' }],
+    }),
+  );
+  expect(globalThis.fetch).toHaveBeenCalledWith(
+    'http://backend.test/users/me',
+    expect.objectContaining({
+      method: 'DELETE',
+      body: JSON.stringify({ password: 'mon-mdp' }),
+      headers: expect.objectContaining({ Authorization: 'Bearer abc123' }),
+    }),
+  );
+  expect(store.getState().user.value.token).toBeNull(); // déconnecté
+  expect(alertSpy).toHaveBeenCalledWith('Compte supprimé', expect.any(String));
+  // pas de signout : le compte n'existe plus, son token non plus
+  expect(globalThis.fetch).not.toHaveBeenCalledWith(
+    'http://backend.test/users/signout',
+    expect.anything(),
+  );
+  alertSpy.mockRestore();
+});
+
+test('suppression → mauvais mot de passe : message du back, la modale reste ouverte et on reste connecté', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockDeleteMe({
+    ok: false,
+    status: 403,
+    body: { result: false, error: 'Mot de passe incorrect.' },
+  });
+  const store = await renderProfile();
+
+  await openDeleteModal();
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe'), 'mauvais-mdp');
+  await pressDelete();
+
+  expect(await screen.findByText('Mot de passe incorrect.')).toBeTruthy();
+  expect(screen.getByPlaceholderText('Mot de passe')).toBeTruthy();
+  expect(store.getState().user.value.token).toBe('abc123');
+  expect(mockNavigation.reset).not.toHaveBeenCalled();
+  expect(alertSpy).not.toHaveBeenCalled();
+  alertSpy.mockRestore();
+});
+
+test('suppression → Annuler n’envoie rien, et le mot de passe est vidé à la réouverture', async () => {
+  mockDeleteMe({ ok: true, status: 200, body: { result: true } });
+  await renderProfile();
+
+  await openDeleteModal();
+  await fireEvent.changeText(screen.getByPlaceholderText('Mot de passe'), 'mon-mdp');
+  await fireEvent.press(screen.getByRole('button', { name: /Annuler/ }));
+
+  expect(screen.queryByPlaceholderText('Mot de passe')).toBeNull();
+  expect(deleteCalls()).toHaveLength(0);
+
+  await openDeleteModal();
+  expect(screen.getByPlaceholderText('Mot de passe').props.value).toBe('');
 });
