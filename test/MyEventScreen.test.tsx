@@ -238,6 +238,25 @@ test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }'
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'Finance' }));
 });
 
+test('« Ajouter un coorganisateur » (admin) → ouvre la page Coorganisateur', async () => {
+  fetchMock('coorganiser');
+  await renderAs('u-admin');
+
+  await fireEvent.press(await screen.findByLabelText('Ajouter un coorganisateur'));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('Coorganisers', {
+    eventId: 'ev1',
+    title: 'Rooftop d’hiver',
+    visibility: 'private',
+  });
+});
+
+test('« Ajouter un coorganisateur » : visible aussi pour l’organisateur', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  expect(await screen.findByLabelText('Ajouter un coorganisateur')).toBeOnTheScreen();
+});
+
 test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
   const spy = fetchMock('organiser');
   await renderAs('u-createur');
@@ -336,9 +355,7 @@ test("supprimer → confirmation, DELETE /events/:id, puis retour à l'Accueil",
 test("invité (guest) → message « réservé » au lieu de l'écran d'édition", async () => {
   fetchMock('guest');
   await renderAs('u-guest');
-  expect(
-    await screen.findByText(/Seuls l’organisateur et les coorganisateurs/),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText(/Seuls l’organisateur et les coorganisateurs/)).toBeOnTheScreen();
   expect(screen.queryByText('Gérer les invitations')).toBeNull();
 });
 

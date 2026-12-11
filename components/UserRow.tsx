@@ -14,21 +14,30 @@ export default function UserRow({
   lastname,
   avatarUrl,
   index = 0,
+  subtitle,
   children,
 }: {
   firstname: string;
   lastname: string;
   avatarUrl?: string;
   index?: number; // position dans la liste, pour la couleur de l'avatar
+  subtitle?: string; // petite ligne sous le nom (ex. « Coorganisateur »)
   children?: ReactNode;
 }) {
   const name = `${firstname} ${lastname}`; // toujours dans cet ordre : prénom puis nom
   return (
     <View style={styles.row}>
       <Avatar name={name} uri={avatarUrl} color={PALETTE[index % PALETTE.length]} />
-      <AppText variant="cardTitle" style={styles.name} numberOfLines={1}>
-        {name}
-      </AppText>
+      <View style={styles.name}>
+        <AppText variant='cardTitle' numberOfLines={1}>
+          {name}
+        </AppText>
+        {subtitle && (
+          <AppText variant='micro' numberOfLines={1}>
+            {subtitle}
+          </AppText>
+        )}
+      </View>
       {children}
     </View>
   );
