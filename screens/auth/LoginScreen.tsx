@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome } from '@expo/vector-icons';
 
-import { AppText, Button, Field, LogoMark } from '../../components/ui';
+import { AppText, Button, Field, LogoMark, PasswordField } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 
@@ -88,7 +88,7 @@ export default function LoginScreen() {
             >
               {/* Marque */}
               <View style={styles.brand}>
-                <LogoMark size={52} />
+                <LogoMark size={88} />
                 <AppText variant="titleXL" style={styles.white}>
                   myEvent
                 </AppText>
@@ -117,15 +117,13 @@ export default function LoginScreen() {
                   textContentType="emailAddress"
                   returnKeyType="next"
                 />
-                <Field
+                <PasswordField
                   onDark
                   containerStyle={styles.field}
                   placeholder="Mot de passe"
                   accessibilityLabel="Mot de passe"
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry
-                  autoCapitalize="none"
                   textContentType="password"
                   returnKeyType="go"
                   onSubmitEditing={() => canSubmit && handleLogin()}

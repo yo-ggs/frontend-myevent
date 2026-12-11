@@ -8,6 +8,7 @@ import {
   AppText,
   Badge,
   Button,
+  Explosion,
   Field,
   Glass,
   Header,
@@ -50,6 +51,7 @@ export default function InviteScreen() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [celebrate, setCelebrate] = useState(false); // explosion de confettis après l'envoi
 
   const inviteLink = `${INVITE_BASE_URL}${inviteToken}`;
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
@@ -165,6 +167,7 @@ export default function InviteScreen() {
         text += `${text ? ' ' : ''}${data.alreadyParticipants.length} déjà invité(s).`;
       }
       setMessage(text);
+      if (count > 0) setCelebrate(true); // pas de fête si tout le monde était déjà invité
     } catch {
       setError('Invitations impossibles. Vérifie ta connexion.');
     } finally {
@@ -302,6 +305,9 @@ export default function InviteScreen() {
         loading={loading}
         disabled={toInvite.length === 0}
       />
+
+      {/* Invitations envoyées : le logo explose par-dessus l'écran, sans fond */}
+      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }

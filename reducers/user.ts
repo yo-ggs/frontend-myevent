@@ -50,6 +50,12 @@ export const userSlice = createSlice({
       state.value.email = user.email;
       state.value.token = token;
     },
+    // Après une modification du profil : remplace les champs reçus, garde les autres
+    updateProfile: (state, action: PayloadAction<Partial<UserProfile>>) => {
+      if (state.value.profile) {
+        state.value.profile = { ...state.value.profile, ...action.payload };
+      }
+    },
     // Déconnexion : on efface tout (redux-persist enregistre aussitôt l'état vide)
     logout: (state) => {
       state.value = initialState.value;
@@ -57,6 +63,7 @@ export const userSlice = createSlice({
   },
 });
 
-export const { updateEmail, addPhoto, removePhoto, saveSession, logout } = userSlice.actions;
+export const { updateEmail, addPhoto, removePhoto, saveSession, updateProfile, logout } =
+  userSlice.actions;
 
 export default userSlice.reducer;

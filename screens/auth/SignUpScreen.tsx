@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
-import { AppText, Button, Field, Icon, LogoMark } from '../../components/ui';
+import { AppText, Button, Field, Icon, LogoMark, PasswordField } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 
@@ -32,7 +32,6 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -72,6 +71,7 @@ export default function SignUpScreen() {
       }
 
       dispatch(saveSession({ user: data.user, token: data.token }));
+      // Les confettis viendront après la validation de l'e-mail (VerifyEmailScreen)
       navigation.navigate('VerifyEmail', { email: data.user.email });
     } catch (error) {
       console.error('Erreur signup', error instanceof Error ? error.message : String(error));
@@ -103,7 +103,7 @@ export default function SignUpScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.brand}>
-                <LogoMark size={52} />
+                <LogoMark size={88} />
                 <AppText variant="titleXL" style={styles.white}>
                   myEvent
                 </AppText>
@@ -163,16 +163,13 @@ export default function SignUpScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
-                <Field
+                <PasswordField
                   onDark
                   containerStyle={styles.field}
                   placeholder="Mot de passe"
                   accessibilityLabel="Mot de passe"
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  actionIcon="eye"
-                  onAction={() => setShowPassword((visible) => !visible)}
                 />
 
                 <Button label="Créer mon compte" variant="principal" onPress={handleSignup} />

@@ -2,7 +2,15 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import CreateEventScreen from '../screens/event/CreateEventScreen';
+
+// L'explosion de confettis est remplacée par un faux dans jest.setup.js (elle se termine tout de suite).
+// Vrai si elle a été affichée, avec (true) ou sans (false) le fond prune
+const explosionShown = (withBackground: boolean) =>
+  (Explosion as jest.Mock).mock.calls.some(
+    ([props]) => props.visible && !!props.withBackground === withBackground,
+  );
 
 // ---------- Faux modules ----------
 
@@ -223,7 +231,7 @@ test('adresse introuvable → message du backend affiché', async () => {
 test("création en personne → bons champs, token envoyé, redirection vers l'event", async () => {
   mockBackend({
     status: 201,
-    body: { result: true, event: { _id: 'evt123' } },
+    body: { result: true, event: { _id: 'evt123', title: 'Apéro de fin de formation' } },
   });
   await renderScreen();
 
@@ -254,6 +262,15 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
     eventId: 'evt123',
     fromCreation: true, // 04b sans retour arrière vers le formulaire
   });
+  // la page de l'event s'ouvre à la fin de l'explosion plein écran, avec le nom de l'event
+  expect(explosionShown(true)).toBe(true);
+  expect(Explosion).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'Apéro de fin de formation',
+      message: 'Ton nouvel event est créé !',
+    }),
+    undefined,
+  );
   // le formulaire est vidé après la création
   expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('');
 });
@@ -334,6 +351,7 @@ test("le backend refuse → message d'erreur, pas de redirection", async () => {
 
   expect(await screen.findByText('Impossible de créer l’événement.')).toBeOnTheScreen();
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  expect(explosionShown(true)).toBe(false);
 });
 
 // ---------- Suggestions d'adresses ----------
