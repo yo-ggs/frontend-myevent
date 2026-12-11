@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View, Alert } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
@@ -175,6 +175,20 @@ export default function InviteScreen() {
     }
   };
 
+  // Terminé : prévient si des invitations n'ont pas été envoyées
+  const handleDone = () => {
+    if (toInvite.length === 0) return navigation.goBack();
+
+    Alert.alert(
+      'Invitations non envoyées',
+      `Tu as encore ${toInvite.length} personne(s) dans ta liste d’invitation. Elles ne recevront rien si tu quittes.`,
+      [
+        { text: 'Revenir à la liste', style: 'cancel' },
+        { text: 'Quitter sans envoyer', style: 'destructive', onPress: () => navigation.goBack() },
+      ],
+    );
+  };
+
   // Bouton à droite d'un résultat de recherche : Invité (déjà envoyé) / Ajouté (dans la liste) / Ajouter
   const resultAction = (user: FoundUser) => {
     if (sentIds.includes(user._id)) {
@@ -202,9 +216,7 @@ export default function InviteScreen() {
       <Header
         title="Inviter"
         subtitle={subtitle}
-        right={
-          <Button size="S" variant="verre" label="Terminé" onPress={() => navigation.goBack()} />
-        }
+        right={<Button size="S" variant="verre" label="Terminé" onPress={handleDone} />}
       />
 
       {/* Lien d'invitation : un appui n'importe où sur le champ copie le lien */}
