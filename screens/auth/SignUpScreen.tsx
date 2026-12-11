@@ -17,15 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
-import {
-  AppText,
-  Button,
-  Explosion,
-  Field,
-  Icon,
-  LogoMark,
-  PasswordField,
-} from '../../components/ui';
+import { AppText, Button, Field, Icon, LogoMark, PasswordField } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 
@@ -40,8 +32,6 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  // E-mail du compte qui vient d'être créé : tant qu'il est rempli, l'explosion de confettis s'affiche
-  const [newEmail, setNewEmail] = useState('');
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -81,7 +71,8 @@ export default function SignUpScreen() {
       }
 
       dispatch(saveSession({ user: data.user, token: data.token }));
-      setNewEmail(data.user.email); // explosion, puis écran de validation (voir onFinish)
+      // Les confettis viendront après la validation de l'e-mail (VerifyEmailScreen)
+      navigation.navigate('VerifyEmail', { email: data.user.email });
     } catch (error) {
       console.error('Erreur signup', error instanceof Error ? error.message : String(error));
       Alert.alert('Inscription', 'Impossible de terminer la demande.');
@@ -202,16 +193,6 @@ export default function SignUpScreen() {
           </KeyboardAvoidingView>
         </SafeAreaView>
       </LinearGradient>
-
-      {/* Compte créé : explosion plein écran, puis écran « Valide ton adresse » */}
-      <Explosion
-        visible={!!newEmail}
-        withBackground
-        onFinish={() => {
-          navigation.navigate('VerifyEmail', { email: newEmail });
-          setNewEmail('');
-        }}
-      />
     </View>
   );
 }

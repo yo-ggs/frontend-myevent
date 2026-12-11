@@ -231,7 +231,7 @@ test('adresse introuvable → message du backend affiché', async () => {
 test("création en personne → bons champs, token envoyé, redirection vers l'event", async () => {
   mockBackend({
     status: 201,
-    body: { result: true, event: { _id: 'evt123' } },
+    body: { result: true, event: { _id: 'evt123', title: 'Apéro de fin de formation' } },
   });
   await renderScreen();
 
@@ -262,8 +262,15 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
     eventId: 'evt123',
     fromCreation: true, // 04b sans retour arrière vers le formulaire
   });
-  // la page de l'event s'ouvre à la fin de l'explosion plein écran
+  // la page de l'event s'ouvre à la fin de l'explosion plein écran, avec le nom de l'event
   expect(explosionShown(true)).toBe(true);
+  expect(Explosion).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'Apéro de fin de formation',
+      message: 'Ton nouvel event est créé !',
+    }),
+    undefined,
+  );
   // le formulaire est vidé après la création
   expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('');
 });

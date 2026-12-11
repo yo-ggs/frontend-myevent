@@ -55,7 +55,7 @@ afterEach(() => {
 
 // ---------- Tests ----------
 
-test('compte créé → explosion plein écran, puis écran de validation de l’e-mail', async () => {
+test('compte créé → écran de validation de l’e-mail, sans confettis (ils viennent après la validation)', async () => {
   mockFetch.mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -73,7 +73,7 @@ test('compte créé → explosion plein écran, puis écran de validation de l�
       email: 'alice@test.fr',
     }),
   );
-  expect(explosionShown(true)).toBe(true);
+  expect(explosionShown(true)).toBe(false);
   expect(store.getState().user.value.token).toBe('abc123');
 });
 

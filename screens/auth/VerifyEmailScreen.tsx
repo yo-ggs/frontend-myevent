@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, Field, LogoMark } from '../../components/ui';
+import { AppText, Button, Explosion, Field, LogoMark } from '../../components/ui';
 import { colors, fonts, space } from '../../styles/theme';
 import { useSelector } from 'react-redux';
 import type { UserState } from '../../reducers/user';
@@ -28,10 +28,15 @@ export default function VerifyEmailScreen() {
 
   // Token de connexion enregistré au signup (reducers/user)
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  const firstname = useSelector(
+    (state: { user: UserState }) => state.user.value.profile?.firstname,
+  );
+  // E-mail validé : explosion de confettis, puis l'Accueil (voir <Explosion />)
+  const [verified, setVerified] = useState(false);
 
   // Polling : toutes les 3 secondes, demande au backend (GET /users/me) si le compte est validé.
   // Dès que l'utilisateur a cliqué sur le lien de l'e-mail, isVerified passe à true
-  // et l'app enchaîne toute seule sur l'Accueil (l'onboarding, lui, ne s'affiche qu'à la première ouverture).
+  // et l'app affiche les confettis puis l'Accueil (l'onboarding, lui, ne s'affiche qu'à la première ouverture).
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
@@ -41,10 +46,7 @@ export default function VerifyEmailScreen() {
         const data = await response.json();
         if (data.result && data.user.isVerified) {
           clearInterval(interval); // on arrête de vérifier
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
-          });
+          setVerified(true);
         }
       } catch (error) {
         // Serveur injoignable : on réessaiera au prochain tour
@@ -138,6 +140,20 @@ export default function VerifyEmailScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Compte validé : explosion plein écran avec un mot de bienvenue, puis l'Accueil */}
+      <Explosion
+        visible={verified}
+        withBackground
+        title={firstname ? `Bienvenue ${firstname}` : 'Bienvenue'}
+        message="Prêt pour ton premier event ? C'est parti !"
+        onFinish={() =>
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
+          })
+        }
+      />
     </SafeAreaView>
   );
 }
