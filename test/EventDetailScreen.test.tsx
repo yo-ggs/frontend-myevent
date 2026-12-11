@@ -45,7 +45,7 @@ const detailResponse = (myRole: string | null) => ({
   myStatus: myRole ? (mockStatus ?? 'accepted') : null,
   participants: [
     { _id: 'p1', user: user1, role: 'organiser' },
-    { _id: 'p2', user: lou, role: 'admin' },
+    { _id: 'p2', user: lou, role: 'coorganiser' },
   ],
   participantsCount: 2,
   lastPublication: null,
@@ -140,7 +140,7 @@ test("charge l'event depuis le backend (GET /events/:id et /publications) avec l
   expect(screen.getByText('2 confirmés')).toBeOnTheScreen();
 });
 
-test.each(['organiser', 'admin', 'editor'])(
+test.each(['organiser', 'coorganiser'])(
   "%s → voit Modifier, les 3 boutons d'ajout et les punaises",
   async (role) => {
     mockRole = role;
@@ -165,7 +165,7 @@ test("invité (guest) → ne voit ni Modifier, ni les boutons d'ajout, ni les pu
 });
 
 test("poubelle : visible sur ses propres posts, et sur tous les posts pour l'organisateur", async () => {
-  mockRole = 'admin'; // admin : seulement son propre post (pub1, auteur u-me)
+  mockRole = 'coorganiser'; // admin : seulement son propre post (pub1, auteur u-me)
   fetchMock();
   await renderScreen();
   expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(1);

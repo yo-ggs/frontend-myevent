@@ -28,6 +28,10 @@ export type RootStackParams = {
   MyEvent: { eventId: string; fromCreation?: boolean };
   // Écran « Les invités » (liste par statut). title / visibility : pour l'en-tête « Rooftop d'hiver · privé »
   Guests: { eventId: string; title?: string; visibility?: 'public' | 'private' };
+
+  // Écran « Coorganisateur » (depuis 04b). title / visibility : pour l'en-tête « Rooftop d'hiver · privé »
+  Coorganisers: { eventId: string; title: string; visibility: 'public' | 'private' };
+
   // MyEventScreen passe l'event déjà chargé : pas besoin de le redemander au backend
   Invite: {
     eventId: string;

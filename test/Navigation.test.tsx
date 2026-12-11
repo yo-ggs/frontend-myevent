@@ -56,10 +56,16 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
     if (options?.method === 'PUT' || options?.method === 'PATCH') {
       for (const notification of notifications) {
-        if ((options.method === 'PATCH' && String(url).endsWith('/read-all')) || (options.method === 'PUT' && String(url).endsWith('/' + notification._id + '/read'))) {
+        if (
+          (options.method === 'PATCH' && String(url).endsWith('/read-all')) ||
+          (options.method === 'PUT' && String(url).endsWith('/' + notification._id + '/read'))
+        ) {
           notification.isRead = true;
         }
-        if (options.method === 'PATCH' && String(url).endsWith('/' + notification._id + '/unread')) {
+        if (
+          options.method === 'PATCH' &&
+          String(url).endsWith('/' + notification._id + '/unread')
+        ) {
           notification.isRead = false;
         }
       }
@@ -92,7 +98,9 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
     await renderWithState('abc123', true);
     const user = userEvent.setup();
     await user.press(await screen.findByLabelText('Notifs, notifications non lues : 2'));
-    expect(await screen.findByRole('button', { name: 'Nouvelles notifs', selected: true })).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Nouvelles notifs', selected: true }),
+    ).toBeOnTheScreen();
     await user.press(await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1'));
     expect(await screen.findByLabelText('Notifs, notifications non lues : 1')).toBeOnTheScreen();
     await user.press(screen.getByText('Vues'));
@@ -100,7 +108,9 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
     expect(await screen.findByLabelText('Notifs, notifications non lues : 2')).toBeOnTheScreen();
     expect(screen.queryByText('Rappel · Événement 1')).toBeNull();
     await user.press(screen.getByText('Nouvelles notifs'));
-    expect(await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1')).toBeOnTheScreen();
+    expect(
+      await screen.findByLabelText('Marquer comme vue : Rappel · Événement 1'),
+    ).toBeOnTheScreen();
     await user.press(screen.getByText('Tout marquer vu'));
     expect(await screen.findByLabelText('Notifs')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/notifications non lues/)).toBeNull();
@@ -110,7 +120,11 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
       expect(fetchMock).toHaveBeenCalledWith('http://backend.test/events/1', expect.anything()),
     );
     expect((await screen.findAllByText('Fiche de l’événement 1')).length).toBeGreaterThan(0);
-    expect(fetchMock.mock.calls.filter(([, options]) => ['PUT', 'PATCH'].includes(options?.method ?? ''))).toHaveLength(3);
+    expect(
+      fetchMock.mock.calls.filter(([, options]) =>
+        ['PUT', 'PATCH'].includes(options?.method ?? ''),
+      ),
+    ).toHaveLength(3);
   } finally {
     fetchMock.mockRestore();
   }
@@ -120,7 +134,7 @@ test('Accueil affiche tous les événements et les filtre par rôle', async () =
   const events = [
     { _id: '1', title: 'Événement organisé', myRole: 'organiser', myStatus: 'accepted' },
     { _id: '2', title: 'Invitation en attente', myRole: 'guest', myStatus: 'invited' },
-    { _id: '3', title: 'Invitation acceptée', myRole: 'editor', myStatus: 'accepted' },
+    { _id: '3', title: 'Invitation acceptée', myRole: 'coorganiser', myStatus: 'accepted' },
   ];
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
@@ -154,10 +168,34 @@ test('Accueil sépare les événements du jour et les archives par rôle', async
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
   const events = [
-    { _id: 'today', title: 'Événement du jour', date: today.toISOString(), myRole: 'organiser', myStatus: 'accepted' },
-    { _id: 'host', title: 'Ancien événement organisé', date: yesterday.toISOString(), myRole: 'organiser', myStatus: 'accepted' },
-    { _id: 'guest', title: 'Ancien événement accepté', date: yesterday.toISOString(), myRole: 'guest', myStatus: 'accepted' },
-    { _id: 'pending', title: 'Ancienne invitation en attente', date: yesterday.toISOString(), myRole: 'guest', myStatus: 'invited' },
+    {
+      _id: 'today',
+      title: 'Événement du jour',
+      date: today.toISOString(),
+      myRole: 'organiser',
+      myStatus: 'accepted',
+    },
+    {
+      _id: 'host',
+      title: 'Ancien événement organisé',
+      date: yesterday.toISOString(),
+      myRole: 'organiser',
+      myStatus: 'accepted',
+    },
+    {
+      _id: 'guest',
+      title: 'Ancien événement accepté',
+      date: yesterday.toISOString(),
+      myRole: 'guest',
+      myStatus: 'accepted',
+    },
+    {
+      _id: 'pending',
+      title: 'Ancienne invitation en attente',
+      date: yesterday.toISOString(),
+      myRole: 'guest',
+      myStatus: 'invited',
+    },
   ];
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,

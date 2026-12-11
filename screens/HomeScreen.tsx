@@ -5,7 +5,17 @@ import { useSelector } from 'react-redux';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, Chip, DateBadge, Glass, IconButton, LogoMark, Prune, Screen } from '../components/ui';
+import {
+  AppText,
+  Button,
+  Chip,
+  DateBadge,
+  Glass,
+  IconButton,
+  LogoMark,
+  Prune,
+  Screen,
+} from '../components/ui';
 import type { UserState } from '../reducers/user';
 import { colors, radius, space } from '../styles/theme';
 
@@ -17,7 +27,7 @@ type MyEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { address?: string; city?: string } | null;
-  myRole: 'organiser' | 'admin' | 'editor' | 'guest';
+  myRole: 'organiser' | 'coorganiser' | 'guest';
   myStatus: 'invited' | 'accepted';
   coverImage?: { url?: string } | null;
   organiser?: { firstname?: string; lastname?: string } | null;
@@ -69,16 +79,18 @@ function EventCard({
   archived?: boolean;
   onPress: () => void;
 }) {
-  const organiser = [event.organiser?.firstname, event.organiser?.lastname].filter(Boolean).join(' ');
+  const organiser = [event.organiser?.firstname, event.organiser?.lastname]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
+    <Pressable accessibilityRole='button' onPress={onPress}>
       <Glass rounded={radius.l} style={styles.eventRow}>
         {!!event.coverImage?.url && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <View pointerEvents='none' style={StyleSheet.absoluteFill}>
             <Image
               source={{ uri: event.coverImage.url }}
               style={[styles.eventImage, archived && styles.archivedImage]}
-              resizeMode="cover"
+              resizeMode='cover'
               accessible={false}
             />
             <LinearGradient
@@ -96,16 +108,21 @@ function EventCard({
           </View>
         )}
         {event.date && Number.isFinite(eventTime(event)) && (
-          <DateBadge date={event.date} variant={archived ? 'muted' : index % 2 === 0 ? 'rose' : 'prune'} />
+          <DateBadge
+            date={event.date}
+            variant={archived ? 'muted' : index % 2 === 0 ? 'rose' : 'prune'}
+          />
         )}
         <View style={styles.eventText}>
           {archived && (
-            <AppText variant="micro" style={styles.archiveStatus}>
-              {event.myRole === 'organiser' ? 'Terminé : j’ai organisé' : 'Terminé : j’ai participé'}
+            <AppText variant='micro' style={styles.archiveStatus}>
+              {event.myRole === 'organiser'
+                ? 'Terminé : j’ai organisé'
+                : 'Terminé : j’ai participé'}
             </AppText>
           )}
-          <AppText variant="cardTitle">{event.title}</AppText>
-          <AppText variant="small" style={styles.muted}>
+          <AppText variant='cardTitle'>{event.title}</AppText>
+          <AppText variant='small' style={styles.muted}>
             {eventPlace(event)}
             {organiser ? ' · par ' + organiser : ''}
           </AppText>
@@ -198,7 +215,9 @@ export default function HomeScreen() {
     .filter(
       (event) =>
         filter.value === 'all' ||
-        (filter.value === 'organised' ? event.myRole === 'organiser' : event.myRole !== 'organiser'),
+        (filter.value === 'organised'
+          ? event.myRole === 'organiser'
+          : event.myRole !== 'organiser'),
     );
   const today = todayFormat.format(now);
   const firstname = profile?.firstname?.trim();
@@ -211,65 +230,65 @@ export default function HomeScreen() {
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
         <View style={styles.greeting}>
-          <AppText variant="small" style={styles.muted}>
+          <AppText variant='small' style={styles.muted}>
             {today.charAt(0).toUpperCase() + today.slice(1)}
           </AppText>
-          <AppText variant="titleXL">{firstname ? `Salut ${firstname}` : 'Salut !'}</AppText>
+          <AppText variant='titleXL'>{firstname ? `Salut ${firstname}` : 'Salut !'}</AppText>
         </View>
         <LogoMark size={34} />
       </View>
 
       <Button
-        label="Rechercher un event"
-        variant="verre"
-        icon="search"
+        label='Rechercher un event'
+        variant='verre'
+        icon='search'
         onPress={() => navigation.navigate('TabNavigator', { screen: 'ExploreTab' })}
       />
       <Button
-        label="Créer nouvel event"
-        icon="plus"
+        label='Créer nouvel event'
+        icon='plus'
         onPress={() => navigation.navigate('TabNavigator', { screen: 'Create' })}
       />
 
       {loading && <AppText style={styles.muted}>Chargement de tes événements…</AppText>}
-      {!!error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {!!error && <AppText accessibilityRole='alert'>{error}</AppText>}
 
       {nextEvent && (
-        <Pressable accessibilityRole="button" onPress={() => openEvent(nextEvent._id)}>
+        <Pressable accessibilityRole='button' onPress={() => openEvent(nextEvent._id)}>
           <Prune>
             <Image
               source={
                 nextEventCover ? { uri: nextEventCover } : require('../assets/background.png')
               }
               style={[styles.heroImage, nextEventCover && styles.heroCover]}
-              pointerEvents="none"
-              resizeMode="cover"
+              pointerEvents='none'
+              resizeMode='cover'
               accessible={false}
             />
             <View style={styles.hero}>
               <View style={styles.sectionHeading}>
-                <AppText variant="label" style={styles.onPruneSecondary}>
+                <AppText variant='label' style={styles.onPruneSecondary}>
                   Prochain event
                 </AppText>
               </View>
-              <AppText variant="titleL" style={styles.onPrune}>
+              <AppText variant='titleL' style={styles.onPrune}>
                 {nextEvent.title}
               </AppText>
-              <AppText variant="small" style={styles.onPruneSecondary}>
+              <AppText variant='small' style={styles.onPruneSecondary}>
                 {eventFormat.format(eventTime(nextEvent))} · {eventPlace(nextEvent)}
               </AppText>
               <View style={styles.countdown}>
                 {countdown.map(({ label, value }) => (
                   <View key={label} style={styles.countdownCell}>
                     <AppText
-                      variant="titleM"
+                      variant='titleM'
                       style={styles.digits}
                       adjustsFontSizeToFit
                       numberOfLines={1}
                     >
                       {String(value).padStart(2, '0')}
                     </AppText>
-                    <AppText variant="micro" style={styles.onPruneSecondary}>
+                    <AppText variant='micro' style={styles.onPruneSecondary}>
                       {label}
                     </AppText>
                   </View>
@@ -281,11 +300,7 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.filterRow}>
-        <ScrollView
-          horizontal
-          style={styles.activeFilters}
-          contentContainerStyle={styles.filters}
-        >
+        <ScrollView horizontal style={styles.activeFilters} contentContainerStyle={styles.filters}>
           {eventFilters.map((option) => (
             <Chip
               key={option.value}
@@ -296,7 +311,12 @@ export default function HomeScreen() {
             />
           ))}
         </ScrollView>
-        <IconButton icon="archive" size={34} label="Ouvrir les archives" onPress={() => setArchivesOpen(true)} />
+        <IconButton
+          icon='archive'
+          size={34}
+          label='Ouvrir les archives'
+          onPress={() => setArchivesOpen(true)}
+        />
       </View>
 
       {!loading && !error && visibleEvents.length === 0 && (
@@ -304,13 +324,18 @@ export default function HomeScreen() {
       )}
 
       {visibleEvents.map((event, index) => (
-        <EventCard key={event._id} event={event} index={index} onPress={() => openEvent(event._id)} />
+        <EventCard
+          key={event._id}
+          event={event}
+          index={index}
+          onPress={() => openEvent(event._id)}
+        />
       ))}
 
       <Modal
         visible={archivesOpen}
         transparent
-        animationType="slide"
+        animationType='slide'
         onRequestClose={() => setArchivesOpen(false)}
       >
         <View style={styles.modal}>
@@ -319,14 +344,32 @@ export default function HomeScreen() {
             onPress={() => setArchivesOpen(false)}
             accessible={false}
           />
-          <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+          <View
+            accessibilityViewIsModal
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}
+          >
             <View style={styles.sectionHeading}>
-              <AppText variant="titleM" accessibilityRole="header">Archives</AppText>
-              <IconButton icon="x" size={34} label="Fermer les archives" onPress={() => setArchivesOpen(false)} />
+              <AppText variant='titleM' accessibilityRole='header'>
+                Archives
+              </AppText>
+              <IconButton
+                icon='x'
+                size={34}
+                label='Fermer les archives'
+                onPress={() => setArchivesOpen(false)}
+              />
             </View>
             <View style={styles.archiveFilters}>
-              <Chip label="J’ai organisé" active={archiveFilter === 'organised'} onPress={() => setArchiveFilter('organised')} />
-              <Chip label="J’ai participé" active={archiveFilter === 'participated'} onPress={() => setArchiveFilter('participated')} />
+              <Chip
+                label='J’ai organisé'
+                active={archiveFilter === 'organised'}
+                onPress={() => setArchiveFilter('organised')}
+              />
+              <Chip
+                label='J’ai participé'
+                active={archiveFilter === 'participated'}
+                onPress={() => setArchiveFilter('participated')}
+              />
             </View>
             <FlatList
               data={archivedEvents}
@@ -334,7 +377,9 @@ export default function HomeScreen() {
               contentContainerStyle={styles.archiveList}
               ListEmptyComponent={
                 <AppText style={styles.muted}>
-                  {loading ? 'Chargement des événements…' : error || 'Aucun événement terminé dans ce filtre.'}
+                  {loading
+                    ? 'Chargement des événements…'
+                    : error || 'Aucun événement terminé dans ce filtre.'}
                 </AppText>
               }
               renderItem={({ item, index }) => (

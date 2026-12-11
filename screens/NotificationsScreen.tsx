@@ -9,7 +9,7 @@ import type { UserState } from '../reducers/user';
 
 import { useNotifications } from '../utils/NotificationsProvider';
 import { request } from '../utils/notifications';
-import type { Notification, Reply } from '../utils/notifications';
+import type { CoorganiserChoice, Notification, Reply } from '../utils/notifications';
 
 const filters = [
   { value: 'new', label: 'Nouvelles notifs' },
@@ -23,6 +23,7 @@ const icons = {
   joined: 'users',
   reminder: 'clock',
   message: 'message',
+  coorganiserRequest: 'shield',
 } as const;
 
 function notificationTitle(item: Notification) {
@@ -38,6 +39,8 @@ function notificationTitle(item: Notification) {
       return `Rappel · ${event}`;
     case 'message':
       return `Nouveau message · ${event}`;
+    case 'coorganiserRequest':
+      return `${name || 'Quelqu’un'} te propose d’être coorganisateur de ${event}`;
   }
 }
 
@@ -103,20 +106,38 @@ export default function NotificationsScreen() {
     });
   }
 
+  // Demande de coorganisation : invité + coorganisateur, invité seulement, ou refuser les deux
+  function replyToCoorganiserRequest(eventId: string, choice: CoorganiserChoice) {
+    return runAction(async () => {
+      const data = await request<{ role: Notification['participantRole'] }>(
+        token,
+        `/events/${encodeURIComponent(eventId)}/coorganiser-request`,
+        { method: 'PUT', body: JSON.stringify({ choice }) },
+      );
+      updateItems((current) =>
+        current.map((item) =>
+          item.type === 'coorganiserRequest' && item.event?._id === eventId
+            ? { ...item, requestPending: false, participantRole: data.role ?? null }
+            : item,
+        ),
+      );
+    });
+  }
+
   return (
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
-        <AppText variant="titleL">Notifs</AppText>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setReadState()}>
-          <AppText variant="small" style={styles.markAll}>
+        <AppText variant='titleL'>Notifs</AppText>
+        <Pressable accessibilityRole='button' hitSlop={8} onPress={() => setReadState()}>
+          <AppText variant='small' style={styles.markAll}>
             Tout marquer vu
           </AppText>
         </Pressable>
       </View>
 
-      {loading && <AppText variant="small">Chargement des notifications…</AppText>}
+      {loading && <AppText variant='small'>Chargement des notifications…</AppText>}
       {!!error && (
-        <AppText style={styles.empty} accessibilityRole="alert">
+        <AppText style={styles.empty} accessibilityRole='alert'>
           {error}
         </AppText>
       )}
@@ -153,44 +174,83 @@ export default function NotificationsScreen() {
             <View style={styles.message}>
               <Pressable
                 disabled={!eventId}
-                accessibilityRole={eventId ? "button" : undefined}
-                accessibilityLabel={eventId ? `Ouvrir l’événement : ${item.event?.title}` : undefined}
-                onPress={eventId ? () => navigation.navigate('EventDetail', { eventId }) : undefined}
+                accessibilityRole={eventId ? 'button' : undefined}
+                accessibilityLabel={
+                  eventId ? `Ouvrir l’événement : ${item.event?.title}` : undefined
+                }
+                onPress={
+                  eventId ? () => navigation.navigate('EventDetail', { eventId }) : undefined
+                }
                 style={styles.messageLink}
               >
-                <AppText variant="small" style={styles.title}>
+                <AppText variant='small' style={styles.title}>
                   {title}
                 </AppText>
-                <AppText variant="micro">{new Date(item.createdAt).toLocaleString('fr-FR')}</AppText>
+                <AppText variant='micro'>
+                  {new Date(item.createdAt).toLocaleString('fr-FR')}
+                </AppText>
               </Pressable>
               {item.type === 'invitation' && eventId && reply === 'invited' && (
                 <View style={styles.actions}>
                   <Button
-                    size="S"
-                    variant="plein"
-                    label="Accepter"
+                    size='S'
+                    variant='plein'
+                    label='Accepter'
                     onPress={() => replyToInvitation(eventId, 'accepted')}
                   />
                   <Button
-                    size="S"
-                    variant="verre"
-                    label="Refuser"
+                    size='S'
+                    variant='verre'
+                    label='Refuser'
                     onPress={() => replyToInvitation(eventId, 'declined')}
                   />
                 </View>
               )}
+
+              {item.type === 'coorganiserRequest' && eventId && item.requestPending && (
+                <View style={styles.actions}>
+                  <Button
+                    size='S'
+                    variant='plein'
+                    label='Invité + coorganisateur'
+                    onPress={() => replyToCoorganiserRequest(eventId, 'both')}
+                  />
+                  <Button
+                    size='S'
+                    variant='verre'
+                    label='Invité seulement'
+                    onPress={() => replyToCoorganiserRequest(eventId, 'guest')}
+                  />
+                  <Button
+                    size='S'
+                    variant='verre'
+                    label='Refuser'
+                    onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                  />
+                </View>
+              )}
+              {item.type === 'coorganiserRequest' && item.requestPending === false && (
+                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
+                  {item.participantRole === 'coorganiser' || item.participantRole === 'organiser'
+                    ? 'Tu es coorganisateur'
+                    : item.participantRole
+                      ? 'Tu participes en invité'
+                      : 'Demande refusée'}
+                </AppText>
+              )}
+
               {item.type === 'message' && eventId && (
                 <View style={styles.actions}>
                   <Button
-                    size="S"
-                    variant="verre"
-                    label="Ouvrir le chat"
+                    size='S'
+                    variant='verre'
+                    label='Ouvrir le chat'
                     onPress={() => navigation.navigate('Chat', { eventId })}
                   />
                 </View>
               )}
               {(reply === 'accepted' || reply === 'declined') && (
-                <AppText variant="small" style={styles.reply} accessibilityLiveRegion="polite">
+                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
                   {reply === 'accepted' ? 'Invitation acceptée' : 'Invitation refusée'}
                 </AppText>
               )}
@@ -200,7 +260,7 @@ export default function NotificationsScreen() {
               <View style={styles.readAction}>
                 <View style={styles.dot} />
                 <IconButton
-                  icon="eye"
+                  icon='eye'
                   size={34}
                   label={`Marquer comme vue : ${title}`}
                   onPress={() => setReadState(item._id)}
@@ -209,11 +269,11 @@ export default function NotificationsScreen() {
             ) : (
               <Pressable
                 style={styles.seen}
-                accessibilityRole="button"
+                accessibilityRole='button'
                 accessibilityLabel={`Marquer comme non lue : ${title}`}
                 onPress={() => setReadState(item._id, false)}
               >
-                <Icon name="check" size={16} />
+                <Icon name='check' size={16} />
               </Pressable>
             )}
           </>

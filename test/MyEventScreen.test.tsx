@@ -185,7 +185,7 @@ test("modifier le nom → fenêtre d'édition puis PUT /events/:id { title }", a
 });
 
 test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async () => {
-  const spy = fetchMock('admin');
+  const spy = fetchMock('coorganiser');
   await renderAs('u-admin');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByText('Concert'));
@@ -194,7 +194,7 @@ test('modifier le type → fenêtre « Ajout type » puis PUT { type }', async (
 });
 
 test('type créé (« Finance ») → sa chip remplace « Autre » dans « Ajout type »', async () => {
-  fetchMock('admin', { type: 'Finance' });
+  fetchMock('coorganiser', { type: 'Finance' });
   await renderAs('u-admin');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
 
@@ -204,7 +204,7 @@ test('type créé (« Finance ») → sa chip remplace « Autre » dans « Ajout
 });
 
 test('modifier le type créé → fenêtre pré-remplie, puis PUT { type: "Bourse" }', async () => {
-  const spy = fetchMock('admin', { type: 'Finance' });
+  const spy = fetchMock('coorganiser', { type: 'Finance' });
   await renderAs('u-admin');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByRole('button', { name: 'Finance' }));
@@ -223,7 +223,7 @@ test('modifier le type créé → fenêtre pré-remplie, puis PUT { type: "Bours
 });
 
 test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }', async () => {
-  const spy = fetchMock('admin', { type: 'apero' });
+  const spy = fetchMock('coorganiser', { type: 'apero' });
   await renderAs('u-admin');
   await fireEvent.press(await screen.findByLabelText('Modifier le type'));
   await fireEvent.press(screen.getByRole('button', { name: 'Autre' }));
@@ -236,6 +236,25 @@ test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }'
   await fireEvent.press(screen.getByRole('button', { name: 'Valider' }));
   await fireEvent.press(screen.getByText('Enregistrer'));
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'Finance' }));
+});
+
+test('« Ajouter un coorganisateur » (admin) → ouvre la page Coorganisateur', async () => {
+  fetchMock('coorganiser');
+  await renderAs('u-admin');
+
+  await fireEvent.press(await screen.findByLabelText('Ajouter un coorganisateur'));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('Coorganisers', {
+    eventId: 'ev1',
+    title: 'Rooftop d’hiver',
+    visibility: 'private',
+  });
+});
+
+test('« Ajouter un coorganisateur » : visible aussi pour l’organisateur', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  expect(await screen.findByLabelText('Ajouter un coorganisateur')).toBeOnTheScreen();
 });
 
 test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
@@ -291,8 +310,8 @@ test('la bulle Privé est juste à droite de la bulle du type, sur la photo', as
 });
 
 test("passer en Public → PUT { visibility: 'public' }", async () => {
-  const spy = fetchMock('editor');
-  await renderAs('u-editor');
+  const spy = fetchMock('coorganiser');
+  await renderAs('u-admin');
   await fireEvent.press(await screen.findByLabelText('Public'));
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ visibility: 'public' }));
 });
@@ -304,7 +323,7 @@ test("créateur → bouton « Supprimer mon événement » ; un admin ne l'a pas
 });
 
 test('admin (pas le créateur) → pas de bouton Supprimer', async () => {
-  fetchMock('admin');
+  fetchMock('coorganiser');
   await renderAs('u-admin');
   await screen.findByText('Rooftop d’hiver');
   expect(screen.queryByText('Supprimer mon événement')).toBeNull();
@@ -336,9 +355,7 @@ test("supprimer → confirmation, DELETE /events/:id, puis retour à l'Accueil",
 test("invité (guest) → message « réservé » au lieu de l'écran d'édition", async () => {
   fetchMock('guest');
   await renderAs('u-guest');
-  expect(
-    await screen.findByText(/Seuls l’organisateur, les admins et les éditeurs/),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText(/Seuls l’organisateur et les coorganisateurs/)).toBeOnTheScreen();
   expect(screen.queryByText('Gérer les invitations')).toBeNull();
 });
 
