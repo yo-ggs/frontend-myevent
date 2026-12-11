@@ -281,7 +281,7 @@ test('à l’ouverture : les personnes déjà invitées en base sont en « Invit
 test("le backend refuse (guest) → message d'erreur, la liste est gardée", async () => {
   mockBackend({
     result: false,
-    error: "Seuls l'organisateur, les admins et les éditeurs peuvent inviter.",
+    error: "Seuls l'organisateur et les coorganisateurs peuvent inviter.",
   });
   await renderScreen();
   await search('ma');
@@ -290,7 +290,7 @@ test("le backend refuse (guest) → message d'erreur, la liste est gardée", asy
   await fireEvent.press(sendButton());
 
   expect(
-    await screen.findByText("Seuls l'organisateur, les admins et les éditeurs peuvent inviter."),
+    await screen.findByText("Seuls l'organisateur et les coorganisateurs peuvent inviter."),
   ).toBeOnTheScreen();
   expect(button(/Retirer/)).toBeOnTheScreen();
   expect(sendButton()).toBeEnabled();

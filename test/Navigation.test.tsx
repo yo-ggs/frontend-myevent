@@ -120,7 +120,7 @@ test('Accueil affiche tous les événements et les filtre par rôle', async () =
   const events = [
     { _id: '1', title: 'Événement organisé', myRole: 'organiser', myStatus: 'accepted' },
     { _id: '2', title: 'Invitation en attente', myRole: 'guest', myStatus: 'invited' },
-    { _id: '3', title: 'Invitation acceptée', myRole: 'editor', myStatus: 'accepted' },
+    { _id: '3', title: 'Invitation acceptée', myRole: 'coorganiser', myStatus: 'accepted' },
   ];
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
