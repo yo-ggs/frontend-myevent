@@ -34,7 +34,7 @@ function MiniSwitch({ on }: { on: boolean }) {
 type Props = {
   status: ParticipationStatus; // accepted = je participe ; declined (pas sûr) ou invited (pas répondu) = je ne participe pas
   onToggle: () => void;
-  onLeave: () => void;
+  onLeave?: () => void;
   busy?: boolean;
 };
 
@@ -74,7 +74,6 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
   );
 
   return (
-    // Une seule ligne : chaque bouton prend la moitié de la largeur
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <Pressable
         onPress={onToggle}
@@ -91,28 +90,30 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
         )}
       </Pressable>
 
-      <Pressable
-        onPress={onLeave}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel="Quitter l’événement"
-        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
-      >
-        <Glass rounded={radius.pill}>
-          <View
-            style={{
-              height: 40,
-              paddingHorizontal: 10,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <AppText variant="button" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              Quitter l’événement
-            </AppText>
-          </View>
-        </Glass>
-      </Pressable>
+      {onLeave && (
+        <Pressable
+          onPress={onLeave}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Quitter l’événement"
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
+        >
+          <Glass rounded={radius.pill}>
+            <View
+              style={{
+                height: 40,
+                paddingHorizontal: 10,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <AppText variant="button" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                Quitter l’événement
+              </AppText>
+            </View>
+          </Glass>
+        </Pressable>
+      )}
     </View>
   );
 }
