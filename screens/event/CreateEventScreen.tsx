@@ -90,13 +90,14 @@ export default function CreateEventScreen() {
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
   const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
+  const [freePlaceChosen, setFreePlaceChosen] = useState(false); // « Utiliser ce texte » choisi (lieu libre)
   const [createdId, setCreatedId] = useState(''); // event créé : explosion, puis sa page
   const [createdTitle, setCreatedTitle] = useState(''); // son nom, affiché sous le logo
 
   // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre)
   useEffect(() => {
     const query = place.trim();
-    if (format !== 'inPerson' || addressChosen || query.length < 3) {
+    if (format !== 'inPerson' || addressChosen || freePlaceChosen || query.length < 3) {
       setSuggestions([]);
       return;
     }
@@ -113,12 +114,19 @@ export default function CreateEventScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [place, format, addressChosen]);
+  }, [place, format, addressChosen, freePlaceChosen]);
 
   // Choix d'une suggestion : remplit le champ et ferme la liste
   const chooseAddress = (suggestion: AddressSuggestion) => {
     setPlace(suggestion.label);
     setAddressChosen(true);
+    setFreePlaceChosen(false);
+    setSuggestions([]);
+  };
+
+  // « Utiliser ce texte » : on garde le texte tapé comme lieu libre (« Chez Tati ») et on ferme la liste
+  const chooseFreePlace = () => {
+    setFreePlaceChosen(true);
     setSuggestions([]);
   };
 
@@ -164,7 +172,7 @@ export default function CreateEventScreen() {
     if (format === 'virtual' && !/^https?:\/\/\S+$/.test(place.trim())) {
       return setError('Ajoute un lien valide (https://…).');
     }
-    if (format === 'inPerson' && !place.trim()) return setError('Ajoute l’adresse du lieu.');
+    if (format === 'inPerson' && !place.trim()) return setError('Ajoute l’adresse ou le lieu.');
 
     if (!BACKEND_URL?.trim()) return setError('Adresse du backend manquante.');
     if (!token) return setError('Connecte-toi pour créer un événement.');
@@ -179,7 +187,9 @@ export default function CreateEventScreen() {
       formData.append('format', format);
       formData.append('visibility', visibility);
       formData.append('showGuestList', String(showGuestList));
-      formData.append(format === 'inPerson' ? 'address' : 'onlineUrl', place.trim());
+      // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
+      const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
+      formData.append(placeField, place.trim());
 
       if (photo) {
         formData.append('coverImage', new File(photo.uri));
@@ -383,11 +393,14 @@ export default function CreateEventScreen() {
       <View>
         <Field
           icon={format === 'inPerson' ? 'pin' : 'link'}
-          placeholder={format === 'inPerson' ? 'Adresse du lieu' : 'Lien de l’event (https://…)'}
+          placeholder={
+            format === 'inPerson' ? 'Adresse ou lieu (ex. Chez moi)' : 'Lien de l’event (https://…)'
+          }
           value={place}
           onChangeText={(text) => {
             setPlace(text);
             setAddressChosen(false); // on retape : on propose à nouveau
+            setFreePlaceChosen(false);
           }}
           autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
           keyboardType={format === 'virtual' ? 'url' : 'default'}
@@ -395,12 +408,40 @@ export default function CreateEventScreen() {
         />
         {suggestions.length > 0 && (
           <Glass rounded={radius.l} style={styles.suggestions}>
-            {suggestions.map((s, index) => (
+            {/* 1. Lieu libre : garder le texte tapé tel quel */}
+            <AppText variant='micro' style={styles.suggestionSection}>
+              Lieu libre
+            </AppText>
+            <Pressable
+              onPress={chooseFreePlace}
+              accessibilityRole='button'
+              accessibilityLabel={`Utiliser « ${place.trim()} » comme lieu`}
+              style={styles.suggestion}
+            >
+              <Icon name='edit' size={14} color={colors.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <AppText variant='small' style={styles.suggestionName}>
+                  Utiliser « {place.trim()} »
+                </AppText>
+                <AppText variant='micro'>Affiché tel quel, sans carte (ex. Chez Tati)</AppText>
+              </View>
+            </Pressable>
+
+            {/* 2. Adresses proposées : géocodées, l'event apparaît sur la carte */}
+            <View style={[styles.suggestionBorder, styles.suggestionSectionBlock]}>
+              <AppText variant='micro' style={styles.suggestionSection}>
+                Ou choisis une adresse
+              </AppText>
+              <AppText variant='micro' style={styles.suggestionSectionHint}>
+                Oui, prends une adresse ici : ton event apparaîtra sur la carte.
+              </AppText>
+            </View>
+            {suggestions.map((s) => (
               <Pressable
                 key={s.id}
                 onPress={() => chooseAddress(s)}
                 accessibilityRole='button'
-                style={[styles.suggestion, index > 0 && styles.suggestionBorder]}
+                style={[styles.suggestion, styles.suggestionBorder]}
               >
                 <Icon name='pin' size={14} color={colors.textSecondary} />
                 <View style={{ flex: 1 }}>
@@ -414,6 +455,17 @@ export default function CreateEventScreen() {
           </Glass>
         )}
       </View>
+
+      {/* Texte libre (aucune adresse choisie) : il sera affiché tel quel, sans carte */}
+      {format === 'inPerson' &&
+        place.trim() !== '' &&
+        !addressChosen &&
+        suggestions.length === 0 && (
+          <AppText variant='micro' style={styles.placeHint}>
+            Choisis une adresse proposée pour que l’event apparaisse sur la carte, sinon «{' '}
+            {place.trim()} » sera affiché tel quel.
+          </AppText>
+        )}
 
       {/* Public / Privé */}
       <View style={styles.row}>
@@ -461,17 +513,6 @@ export default function CreateEventScreen() {
         })}
       </View>
 
-      {/* Coorganisateur : prévu dans une prochaine user story */}
-      <Pressable disabled accessibilityRole='button' style={styles.disabledRow}>
-        <Glass rounded={radius.l} style={styles.optionRow}>
-          <Icon name='users' size={18} color={colors.textSecondary} />
-          <AppText style={{ flex: 1, color: colors.textSecondary }}>
-            Ajouter un coorganisateur
-          </AppText>
-          <AppText variant='micro'>bientôt</AppText>
-        </Glass>
-      </Pressable>
-
       {/* Liste des invités */}
       <Glass rounded={radius.l} style={styles.optionRow}>
         <AppText variant='small' style={{ flex: 1 }}>
@@ -494,7 +535,7 @@ export default function CreateEventScreen() {
         visible={!!createdId}
         withBackground
         title={createdTitle}
-        message="Ton nouvel event est créé !"
+        message='Ton nouvel event est créé !'
         onFinish={() => {
           navigation.navigate('MyEvent', { eventId: createdId, fromCreation: true });
           setCreatedId('');
@@ -573,6 +614,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
+  suggestionSectionBlock: { paddingTop: 6 },
+  suggestionSection: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    fontFamily: fonts.bodyMedium,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+  },
+  suggestionSectionHint: { paddingHorizontal: 14, paddingBottom: 4, color: colors.textSecondary },
+  placeHint: { color: colors.textSecondary, marginTop: -6, paddingHorizontal: 4 },
   suggestionName: { fontFamily: fonts.bodyMedium },
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },

@@ -7,13 +7,17 @@ export type ExploreEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { city?: string; coordinates?: [number, number] } | null;
+  place?: string | null; // lieu en texte libre (« Chez moi »)
   distanceMeters?: number | null;
   participantsCount?: number;
 };
 
 export type ExploreCity = ExploreOrigin & { code: string; name: string; department: string };
 
-export async function searchExploreCities(query: string, signal: AbortSignal): Promise<ExploreCity[]> {
+export async function searchExploreCities(
+  query: string,
+  signal: AbortSignal,
+): Promise<ExploreCity[]> {
   const params = new URLSearchParams({
     nom: query,
     fields: 'nom,centre,codeDepartement',

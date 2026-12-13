@@ -37,6 +37,7 @@ type MyEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { address?: string; city?: string } | null;
+  place?: string | null;
   myRole: 'organiser' | 'coorganiser' | 'guest';
   myStatus: 'invited' | 'accepted';
   coverImage?: { url?: string } | null;
@@ -75,7 +76,7 @@ function eventTime(event: MyEvent) {
 function eventPlace(event: MyEvent) {
   return event.format === 'virtual'
     ? 'En ligne'
-    : event.location?.address || event.location?.city || 'Lieu à préciser';
+    : event.location?.address || event.location?.city || event.place || 'Lieu à préciser';
 }
 
 function EventCard({
@@ -93,14 +94,14 @@ function EventCard({
     .filter(Boolean)
     .join(' ');
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
+    <Pressable accessibilityRole='button' onPress={onPress}>
       <Glass rounded={radius.l} style={styles.eventRow}>
         {!!event.coverImage?.url && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <View pointerEvents='none' style={StyleSheet.absoluteFill}>
             <Image
               source={{ uri: event.coverImage.url }}
               style={[styles.eventImage, archived && styles.archivedImage]}
-              resizeMode="cover"
+              resizeMode='cover'
               accessible={false}
             />
             <LinearGradient
@@ -125,14 +126,14 @@ function EventCard({
         )}
         <View style={styles.eventText}>
           {archived && (
-            <AppText variant="micro" style={styles.archiveStatus}>
+            <AppText variant='micro' style={styles.archiveStatus}>
               {event.myRole === 'organiser'
                 ? 'Terminé : j’ai organisé'
                 : 'Terminé : j’ai participé'}
             </AppText>
           )}
-          <AppText variant="cardTitle">{event.title}</AppText>
-          <AppText variant="small" style={styles.muted}>
+          <AppText variant='cardTitle'>{event.title}</AppText>
+          <AppText variant='small' style={styles.muted}>
             {eventPlace(event)}
             {organiser ? ' · par ' + organiser : ''}
           </AppText>
@@ -181,7 +182,7 @@ function ScrollingTitle({ text }: { text: string }) {
         style={{ transform: [{ translateX: x }] }}
         onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}
       >
-        <AppText variant="titleXL">{text}</AppText>
+        <AppText variant='titleXL'>{text}</AppText>
       </Animated.View>
     </ScrollView>
   );
@@ -285,7 +286,7 @@ export default function HomeScreen() {
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
         <View style={styles.greeting}>
-          <AppText variant="small" style={styles.muted}>
+          <AppText variant='small' style={styles.muted}>
             {today.charAt(0).toUpperCase() + today.slice(1)}
           </AppText>
           <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
@@ -294,56 +295,56 @@ export default function HomeScreen() {
       </View>
 
       <Button
-        label="Rechercher un event"
-        variant="verre"
-        icon="search"
+        label='Rechercher un event'
+        variant='verre'
+        icon='search'
         onPress={() => navigation.navigate('TabNavigator', { screen: 'ExploreTab' })}
       />
       <Button
-        label="Créer nouvel event"
-        icon="plus"
+        label='Créer nouvel event'
+        icon='plus'
         onPress={() => navigation.navigate('TabNavigator', { screen: 'Create' })}
       />
 
       {loading && <AppText style={styles.muted}>Chargement de tes événements…</AppText>}
-      {!!error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {!!error && <AppText accessibilityRole='alert'>{error}</AppText>}
 
       {nextEvent && (
-        <Pressable accessibilityRole="button" onPress={() => openEvent(nextEvent._id)}>
+        <Pressable accessibilityRole='button' onPress={() => openEvent(nextEvent._id)}>
           <Prune>
             <Image
               source={
                 nextEventCover ? { uri: nextEventCover } : require('../assets/background.png')
               }
               style={[styles.heroImage, nextEventCover && styles.heroCover]}
-              pointerEvents="none"
-              resizeMode="cover"
+              pointerEvents='none'
+              resizeMode='cover'
               accessible={false}
             />
             <View style={styles.hero}>
               <View style={styles.sectionHeading}>
-                <AppText variant="label" style={styles.onPruneSecondary}>
+                <AppText variant='label' style={styles.onPruneSecondary}>
                   Prochain event
                 </AppText>
               </View>
-              <AppText variant="titleL" style={styles.onPrune}>
+              <AppText variant='titleL' style={styles.onPrune}>
                 {nextEvent.title}
               </AppText>
-              <AppText variant="small" style={styles.onPruneSecondary}>
+              <AppText variant='small' style={styles.onPruneSecondary}>
                 {eventFormat.format(eventTime(nextEvent))} · {eventPlace(nextEvent)}
               </AppText>
               <View style={styles.countdown}>
                 {countdown.map(({ label, value }) => (
                   <View key={label} style={styles.countdownCell}>
                     <AppText
-                      variant="titleM"
+                      variant='titleM'
                       style={styles.digits}
                       adjustsFontSizeToFit
                       numberOfLines={1}
                     >
                       {String(value).padStart(2, '0')}
                     </AppText>
-                    <AppText variant="micro" style={styles.onPruneSecondary}>
+                    <AppText variant='micro' style={styles.onPruneSecondary}>
                       {label}
                     </AppText>
                   </View>
@@ -365,9 +366,9 @@ export default function HomeScreen() {
           />
         ))}
         <IconButton
-          icon="archive"
+          icon='archive'
           size={34}
-          label="Ouvrir les archives"
+          label='Ouvrir les archives'
           onPress={() => setArchivesOpen(true)}
         />
       </ScrollView>
@@ -388,7 +389,7 @@ export default function HomeScreen() {
       <Modal
         visible={archivesOpen}
         transparent
-        animationType="slide"
+        animationType='slide'
         onRequestClose={() => setArchivesOpen(false)}
       >
         <View style={styles.modal}>
@@ -402,24 +403,24 @@ export default function HomeScreen() {
             style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.m) }]}
           >
             <View style={styles.sectionHeading}>
-              <AppText variant="titleM" accessibilityRole="header">
+              <AppText variant='titleM' accessibilityRole='header'>
                 Archives
               </AppText>
               <IconButton
-                icon="x"
+                icon='x'
                 size={34}
-                label="Fermer les archives"
+                label='Fermer les archives'
                 onPress={() => setArchivesOpen(false)}
               />
             </View>
             <View style={styles.archiveFilters}>
               <Chip
-                label="J’ai organisé"
+                label='J’ai organisé'
                 active={archiveFilter === 'organised'}
                 onPress={() => setArchiveFilter('organised')}
               />
               <Chip
-                label="J’ai participé"
+                label='J’ai participé'
                 active={archiveFilter === 'participated'}
                 onPress={() => setArchiveFilter('participated')}
               />
