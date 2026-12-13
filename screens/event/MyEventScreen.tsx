@@ -312,7 +312,9 @@ export default function MyEventScreen() {
     if (what === 'description') setDraftText(event.description ?? '');
     if (what === 'place')
       setDraftText(
-        event.format === 'virtual' ? (event.onlineUrl ?? '') : (event.location?.address ?? ''),
+        event.format === 'virtual'
+          ? (event.onlineUrl ?? '')
+          : (event.location?.address ?? event.place ?? ''),
       );
     if (what === 'type') {
       // Type créé (« Finance ») → sa chip remplace « Autre » et est sélectionnée
@@ -322,7 +324,8 @@ export default function MyEventScreen() {
       setTypePopupOpen(false);
     }
     if (what === 'date') setDraftDate(new Date(event.date));
-    setAddressChosen(what === 'place'); // l'adresse actuelle est déjà valide : pas de suggestions tant qu'on ne retape pas
+    // Adresse actuelle déjà valide : pas de suggestions tant qu'on ne retape pas (un lieu en texte libre reste libre)
+    setAddressChosen(what === 'place' && !!event.location?.address);
     setEditing(what);
   };
 
@@ -367,7 +370,13 @@ export default function MyEventScreen() {
     }
     if (editing === 'date') return save({ date: draftDate.toISOString() });
     if (editing === 'place')
-      return save(event.format === 'virtual' ? { onlineUrl: draftText } : { address: draftText });
+      return save(
+        event.format === 'virtual'
+          ? { onlineUrl: draftText }
+          : addressChosen
+            ? { address: draftText } // adresse proposée → géocodée (carte)
+            : { place: draftText }, // texte libre (« Chez moi »)
+      );
   };
 
   // Supprimer l'event (DELETE /events/:id), après confirmation, puis retour à l'Accueil
@@ -398,7 +407,9 @@ export default function MyEventScreen() {
   const place =
     event.format === 'virtual'
       ? (event.onlineUrl ?? 'Lien de la visio')
-      : [event.location?.address, event.location?.city].filter(Boolean).join(' · ');
+      : event.location?.address
+        ? [event.location.address, event.location.city].filter(Boolean).join(' · ')
+        : (event.place ?? '');
   const isPrivate = event.visibility === 'private';
 
   return (
@@ -849,7 +860,7 @@ export default function MyEventScreen() {
           <View style={{ gap: 8 }}>
             <Field
               icon='pin'
-              placeholder='Adresse du lieu'
+              placeholder='Adresse ou lieu (ex. Chez moi)'
               value={draftText}
               onChangeText={(text) => {
                 setDraftText(text);

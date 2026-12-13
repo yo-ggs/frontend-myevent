@@ -15,6 +15,7 @@ type ExploreEvent = {
   date?: string | null;
   format?: 'inPerson' | 'virtual';
   location?: { city?: string } | null;
+  place?: string | null;
 };
 
 export default function ExploreScreen() {
@@ -62,12 +63,12 @@ export default function ExploreScreen() {
 
   return (
     <Screen withTabBar={isTab}>
-      <AppText variant="titleXL">Explorer</AppText>
+      <AppText variant='titleXL'>Explorer</AppText>
 
       <Glass>
         <SearchBar
-          placeholder="Rechercher un événement"
-          accessibilityLabel="Rechercher un événement"
+          placeholder='Rechercher un événement'
+          accessibilityLabel='Rechercher un événement'
           value={query}
           onChangeText={setQuery}
           maxLength={100}
@@ -77,10 +78,10 @@ export default function ExploreScreen() {
       {loading ? (
         <AppText>Recherche en cours…</AppText>
       ) : error ? (
-        <AppText accessibilityRole="alert">{error}</AppText>
+        <AppText accessibilityRole='alert'>{error}</AppText>
       ) : (
         <>
-          <AppText variant="small">
+          <AppText variant='small'>
             {events.length === 0
               ? 'Aucun événement trouvé.'
               : events.length + (events.length === 1 ? ' événement' : ' événements')}
@@ -88,23 +89,26 @@ export default function ExploreScreen() {
 
           {events.map((event) => (
             <Glass key={event._id} style={styles.card}>
-              {event.date && <DateBadge date={event.date} variant="prune" />}
+              {event.date && <DateBadge date={event.date} variant='prune' />}
 
               <View style={styles.details}>
-                <AppText variant="cardTitle" numberOfLines={2}>
+                <AppText variant='cardTitle' numberOfLines={2}>
                   {event.title}
                 </AppText>
-                <AppText variant="micro">
-                  {[event.type, event.format === 'virtual' ? 'En ligne' : event.location?.city]
+                <AppText variant='micro'>
+                  {[
+                    event.type,
+                    event.format === 'virtual' ? 'En ligne' : (event.location?.city ?? event.place),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </AppText>
               </View>
 
               <Button
-                label="Go"
-                size="S"
-                variant="plein"
+                label='Go'
+                size='S'
+                variant='plein'
                 onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
               />
             </Glass>
@@ -112,9 +116,7 @@ export default function ExploreScreen() {
         </>
       )}
 
-      {!token && (
-        <Button label="Se connecter" onPress={() => navigation.navigate('Login')} />
-      )}
+      {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
     </Screen>
   );
 }

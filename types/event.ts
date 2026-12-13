@@ -22,6 +22,7 @@ export type EventItem = {
   date: string; // ISO
   format: 'inPerson' | 'virtual';
   location?: { address?: string; postalCode?: string; city?: string };
+  place?: string; // lieu en texte libre (« Chez moi ») quand aucune adresse proposée n'a été choisie
   onlineUrl?: string;
   visibility: 'public' | 'private';
   showGuestList: boolean;
