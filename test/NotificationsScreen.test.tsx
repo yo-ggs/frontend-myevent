@@ -3,7 +3,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
 import Explosion from '../components/ui/Explosion';
-import NotificationsScreen from '../screens/NotificationsScreen';
+import NotificationsScreen, { formatDateTime } from '../screens/NotificationsScreen';
 import { NotificationsProvider } from '../utils/NotificationsProvider';
 
 const mockNavigation = { navigate: jest.fn() };
@@ -84,6 +84,95 @@ test.each([
   expect(screen.queryByRole('button', { name: 'Invité seulement' })).toBeNull();
 });
 
+// ---------- Demande de coorganisation à quelqu'un de déjà invité ----------
+
+// GET /notifications → la demande, avec le statut de l'invitation au moment de la demande
+const mockAlreadyInvitedBackend = (
+  statusBeforeRequest: 'invited' | 'accepted',
+  role: string | null = 'guest',
+  status: string | null = 'accepted',
+) =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const body =
+      init?.method === 'PUT'
+        ? { result: true, role, status }
+        : {
+            result: true,
+            notifications: [
+              {
+                ...request,
+                statusBeforeRequest,
+                invitedAt: statusBeforeRequest === 'invited' ? INVITED_AT : null,
+              },
+            ],
+          };
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+
+// Date d'envoi de l'invitation remplacée par la demande
+const INVITED_AT = '2026-12-10T09:30:00.000Z';
+// Le message « déjà invité », avec ou sans date
+const ALREADY_INVITED_MESSAGE = /Tu avais déjà reçu une invitation à cet événement/;
+
+test('invitation déjà acceptée : seulement « Coorganisateur » et « Refuser d’être coorganisateur »', async () => {
+  mockAlreadyInvitedBackend('accepted');
+  await renderScreen();
+
+  expect(screen.getByRole('button', { name: 'Coorganisateur' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Refuser d’être coorganisateur' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Invité + coorganisateur' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Invité seulement' })).toBeNull();
+  expect(screen.queryByText(ALREADY_INVITED_MESSAGE)).toBeNull();
+});
+
+test('invitation déjà acceptée : « Coorganisateur » → PUT both', async () => {
+  const spy = mockAlreadyInvitedBackend('accepted', 'coorganiser');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Coorganisateur' }));
+
+  await waitFor(() => expect(screen.getByText('Tu es coorganisateur')).toBeOnTheScreen());
+  expect(putBody(spy).body).toEqual({ choice: 'both' });
+});
+
+test('invitation déjà acceptée : « Refuser d’être coorganisateur » → PUT decline, on reste invité', async () => {
+  const spy = mockAlreadyInvitedBackend('accepted', 'guest');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Refuser d’être coorganisateur' }));
+
+  await waitFor(() => expect(screen.getByText('Tu restes invité')).toBeOnTheScreen());
+  expect(putBody(spy).body).toEqual({ choice: 'decline' });
+});
+
+test('invitation sans réponse : message « déjà invité » avec la date d’envoi + les 3 choix', async () => {
+  mockAlreadyInvitedBackend('invited');
+  await renderScreen();
+
+  // Date attendue calculée avec la même fonction : le test ne dépend pas du fuseau horaire
+  expect(
+    screen.getByText(
+      `Tu avais déjà reçu une invitation à cet événement le ${formatDateTime(INVITED_AT)}.`,
+    ),
+  ).toBeOnTheScreen();
+  expect(formatDateTime(INVITED_AT)).toMatch(/^\d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}$/);
+  expect(screen.getByRole('button', { name: 'Invité + coorganisateur' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Invité seulement' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Refuser' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Coorganisateur' })).toBeNull();
+});
+
+test('invitation sans réponse : « Invité seulement » → on participe en invité', async () => {
+  const spy = mockAlreadyInvitedBackend('invited', 'guest');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Invité seulement' }));
+
+  await waitFor(() => expect(screen.getByText('Tu participes en invité')).toBeOnTheScreen());
+  expect(putBody(spy).body).toEqual({ choice: 'guest' });
+  expect(screen.queryByText(ALREADY_INVITED_MESSAGE)).toBeNull();
+});
+
 // ---------- Invitation : « Accepter » lance l'explosion de confettis ----------
 
 // Une invitation pas encore répondue
@@ -162,3 +251,110 @@ test('invitation : le backend refuse « Accepter » → message d’erreur, pas 
   expect(await screen.findByText('Invitation introuvable.')).toBeOnTheScreen();
   expect(explosionShown()).toBe(false);
 });
+
+// ---------- Demande « devenir organisateur » ----------
+
+const event = { _id: 'ev3', title: 'Rooftop', visibility: 'private' };
+
+// GET /notifications → les notifs données ; PUT /organiser-request → le rôle renvoyé
+const mockOrganiserBackend = (notifications: object[], role: string | null = 'organiser') =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const body = init?.method === 'PUT' ? { result: true, role } : { result: true, notifications };
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+
+const renderWith = async (text: string) => {
+  const store = configureStore({
+    reducer: { user },
+    preloadedState: {
+      user: { value: { token: 'abc', email: 'x@test.fr', photos: [], profile: null } },
+    },
+  });
+  await render(
+    <Provider store={store}>
+      <NotificationsProvider token='abc'>
+        <NotificationsScreen />
+      </NotificationsProvider>
+    </Provider>,
+  );
+  await screen.findByText(text);
+};
+
+const organiserRequest = (requestKind: 'transfer' | 'leave') => ({
+  _id: 'n3',
+  type: 'organiserRequest',
+  isRead: false,
+  createdAt: '2026-12-11T10:00:00.000Z',
+  sender: { firstname: 'Sam', lastname: 'Laurent' },
+  event,
+  requestPending: true,
+  requestKind,
+  participantRole: 'coorganiser',
+});
+
+test.each([
+  [true, 'organiser', 'Tu es organisateur'],
+  [false, 'coorganiser', 'Demande refusée'],
+])('devenir organisateur : accept %s → PUT /organiser-request', async (accept, role, text) => {
+  const spy = mockOrganiserBackend([organiserRequest('transfer')], role);
+  await renderWith('Sam Laurent te propose de devenir organisateur de Rooftop');
+
+  await fireEvent.press(screen.getByRole('button', { name: accept ? 'Accepter' : 'Refuser' }));
+
+  await waitFor(() => expect(screen.getByText(text)).toBeOnTheScreen());
+  expect(putBody(spy)).toEqual({
+    url: expect.stringContaining('/events/ev3/organiser-request'),
+    body: { accept },
+  });
+  expect(screen.queryByRole('button', { name: 'Accepter' })).toBeNull();
+});
+
+test('devenir organisateur : la demande venue de « Quitter » le précise', async () => {
+  mockOrganiserBackend([organiserRequest('leave')]);
+  await renderWith(
+    'Sam Laurent te propose de devenir organisateur de Rooftop (Sam Laurent quitte l’événement)',
+  );
+});
+
+test('organisateur prévenu de l’acceptation', async () => {
+  mockOrganiserBackend([
+    {
+      _id: 'n4',
+      type: 'organiserRequestAccepted',
+      isRead: false,
+      createdAt: '2026-12-11T10:00:00.000Z',
+      sender: { firstname: 'Lou', lastname: 'Martin' },
+      event,
+    },
+  ]);
+  await renderWith('Lou Martin est maintenant organisateur de Rooftop');
+});
+
+test.each([
+  [2, 'Choisis un autre coorganisateur.', 'Choisir un coorganisateur'],
+  [0, 'Nomme un autre coorganisateur.', 'Nommer un coorganisateur'],
+])(
+  'refus (%s autres coorganisateurs) → message et bouton vers l’écran Coorganisateur',
+  async (otherCoorganisers, message, label) => {
+    mockOrganiserBackend([
+      {
+        _id: 'n5',
+        type: 'organiserRequestDeclined',
+        isRead: false,
+        createdAt: '2026-12-11T10:00:00.000Z',
+        sender: { firstname: 'Lou', lastname: 'Martin' },
+        event,
+        otherCoorganisers,
+      },
+    ]);
+    await renderWith('Lou Martin a refusé de devenir organisateur de Rooftop');
+
+    expect(screen.getByText(message)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Coorganisers', {
+      eventId: 'ev3',
+      title: 'Rooftop',
+      visibility: 'private',
+    });
+  },
+);

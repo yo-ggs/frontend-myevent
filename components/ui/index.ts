@@ -17,3 +17,4 @@ export { default as Screen } from './Screen';
 export { default as Header } from './Header';
 export { default as SearchBar } from './SearchBar';
 export { default as PasswordField } from './PasswordField';
+export { default as MarqueeText } from './MarqueeText';

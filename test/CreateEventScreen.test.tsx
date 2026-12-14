@@ -234,12 +234,19 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   await typeTitle('Apéro de fin de formation');
   await chooseDateAndTime();
   await chooseType('Apéro');
-  // Aucune suggestion choisie : le texte part tel quel dans « place » (pas de géocodage)
+  // Aucune adresse trouvée : la liste propose quand même « Utiliser « Chez moi » »
   await fireEvent.changeText(
     screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
     'Chez moi',
   );
-  expect(await screen.findByText(/sinon « Chez moi » sera affiché tel quel/)).toBeOnTheScreen();
+  expect(await screen.findByText('Utiliser « Chez moi »')).toBeOnTheScreen();
+  expect(screen.getByText('Aucune adresse trouvée pour ce texte.')).toBeOnTheScreen();
+  expect(screen.queryByText('Ou choisis une adresse')).toBeNull();
+
+  // Un appui confirme le texte : la liste se ferme, il part tel quel dans « place » (pas de géocodage)
+  await fireEvent.press(screen.getByLabelText('Utiliser « Chez moi » comme lieu'));
+  expect(screen.queryByText('Aucune adresse trouvée pour ce texte.')).toBeNull();
+  expect(screen.getByText(/sinon « Chez moi » sera affiché tel quel/)).toBeOnTheScreen();
   await submit();
 
   await screen.findByPlaceholderText('Nom de l’event…'); // laisse l'appel se terminer
@@ -303,6 +310,19 @@ test('liste en 2 parties : « Utiliser ce texte » (lieu libre) puis les adresse
   await screen.findByPlaceholderText('Nom de l’event…');
   expect(sentFields().fields).toMatchObject({ place: 'Chez Tati' });
   expect(sentFields().fields.address).toBeUndefined();
+});
+
+test('service d’adresses en panne → « Lieu libre » est quand même proposé', async () => {
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('réseau'));
+  await renderScreen();
+
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'Chez Tati',
+  );
+
+  expect(await screen.findByText('Utiliser « Chez Tati »')).toBeOnTheScreen();
+  expect(screen.getByText('Aucune adresse trouvée pour ce texte.')).toBeOnTheScreen();
 });
 
 test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {

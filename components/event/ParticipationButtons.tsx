@@ -33,13 +33,13 @@ function MiniSwitch({ on }: { on: boolean }) {
 
 type Props = {
   status: ParticipationStatus; // accepted = je participe ; declined (pas sûr) ou invited (pas répondu) = je ne participe pas
-  onToggle: () => void;
+  onToggle?: () => void; // absent : pas d'interrupteur (organisateur, coorganisateur)
   onLeave?: () => void;
   busy?: boolean;
 };
 
-// Détail d'un event, côté participant (pas l'organisateur) :
-// - interrupteur « Je participe » (prune) ↔ « Je ne participe pas » (clair), modifiable à tout moment
+// Détail d'un event :
+// - interrupteur « Je participe » (prune) ↔ « Je ne participe pas » (clair), invités seulement
 // - « Quitter l'événement » : ne plus en faire partie du tout
 export default function ParticipationButtons({ status, onToggle, onLeave, busy }: Props) {
   const participates = status === 'accepted';
@@ -75,20 +75,22 @@ export default function ParticipationButtons({ status, onToggle, onLeave, busy }
 
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <Pressable
-        onPress={onToggle}
-        disabled={busy}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: participates, busy }}
-        accessibilityLabel={label}
-        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
-      >
-        {participates ? (
-          <Prune rounded={radius.pill}>{content}</Prune>
-        ) : (
-          <Glass rounded={radius.pill}>{content}</Glass>
-        )}
-      </Pressable>
+      {onToggle && (
+        <Pressable
+          onPress={onToggle}
+          disabled={busy}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: participates, busy }}
+          accessibilityLabel={label}
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.85 : 1 })}
+        >
+          {participates ? (
+            <Prune rounded={radius.pill}>{content}</Prune>
+          ) : (
+            <Glass rounded={radius.pill}>{content}</Glass>
+          )}
+        </Pressable>
+      )}
 
       {onLeave && (
         <Pressable

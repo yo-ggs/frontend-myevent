@@ -39,6 +39,7 @@ export type Participant = { _id: string; user: UserLite; role: Role };
 export type GuestRow = Participant & {
   status: ParticipationStatus;
   coorganiserRequest?: boolean; // demande de coorganisation en attente de réponse
+  organiserRequest?: 'transfer' | 'leave' | null; // demande « devenir organisateur » en attente
 };
 
 export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
