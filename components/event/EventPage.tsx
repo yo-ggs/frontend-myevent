@@ -414,8 +414,9 @@ export default function EventPage() {
       }
     >
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconButton icon='back' label='Retour' onPress={goBack} />
+      {/* Pas d'espace entre les boutons et le titre : le texte semble sortir d'un bouton et entrer dans l'autre */}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <IconButton icon='back' label='Retour' size={36} iconSize={17} onPress={goBack} />
         {/* Titre : une ligne, il défile s'il est trop long.
             Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
         <MarqueeText variant='titleXL' style={[neon, { paddingTop: 14 }]}>
@@ -424,11 +425,13 @@ export default function EventPage() {
         {isManager ? (
           <IconButton
             icon='edit'
+            size={36}
+            iconSize={17}
             label="Modifier l'event"
             onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
           />
         ) : (
-          <View style={{ width: 44 }} />
+          <View style={{ width: 36 }} />
         )}
       </View>
 

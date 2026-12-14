@@ -21,7 +21,9 @@ const measure = async (boxWidth: number, textWidth: number) => {
   await fireEvent(screen.getByTestId('marquee-box'), 'layout', {
     nativeEvent: { layout: { width: boxWidth, height: 30, x: 0, y: 0 } },
   });
-  await fireEvent(screen.getByTestId('marquee-scroll'), 'contentSizeChange', textWidth, 30);
+  await fireEvent(screen.getByTestId('marquee-copy'), 'layout', {
+    nativeEvent: { layout: { width: textWidth, height: 30, x: 0, y: 0 } },
+  });
 };
 
 // Décalage horizontal actuel du texte
@@ -43,7 +45,7 @@ test('align : centré par défaut, à gauche avec align="left"', async () => {
   const { rerender } = await render(<MarqueeText>Apéro</MarqueeText>);
   expect(justify()).toBe('center');
 
-  await rerender(<MarqueeText align='left'>Apéro</MarqueeText>);
+  await rerender(<MarqueeText align="left">Apéro</MarqueeText>);
   expect(justify()).toBe('flex-start');
 });
 
@@ -59,24 +61,32 @@ test('texte qui tient dans la largeur → il ne bouge pas', async () => {
 
 // Avec useNativeDriver, la position n'est pas visible dans les tests :
 // on vérifie les étapes de l'animation demandée à Animated.
-test('texte trop long → pause, il glisse jusqu’à la fin, pause, puis revient (en boucle)', async () => {
+test('texte trop long → il défile en continu vers la gauche, sans revenir en arrière (en boucle)', async () => {
   const { Animated } = require('react-native');
   const timing = jest.spyOn(Animated, 'timing');
-  const delay = jest.spyOn(Animated, 'delay');
   const loop = jest.spyOn(Animated, 'loop');
   await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
-  await measure(200, 300); // dépasse de 100 px → 2 s pour glisser
+  await measure(200, 300); // texte de 300 px + espace de 48 px → 348 px en 6,96 s
 
   expect(loop).toHaveBeenCalledTimes(1);
-  expect(delay.mock.calls).toEqual([[800], [800]]);
   const steps = timing.mock.calls.map(([, config]) => {
     const { toValue, duration } = config as { toValue: number; duration: number };
     return [toValue, duration];
   });
-  expect(steps).toEqual([
-    [-100, 2000], // glisse jusqu'à la fin
-    [0, 2000], // revient au début
-  ]);
+  expect(steps).toEqual([[-348, 6960]]); // une seule étape : pas de retour en arrière
+});
+
+test('texte trop long → une 2e copie suit la 1re (cachée aux lecteurs d’écran)', async () => {
+  await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
+  expect(
+    screen.getAllByText('Anniversaire surprise de Lou 30', { includeHiddenElements: true }),
+  ).toHaveLength(1);
+
+  await measure(200, 300);
+  expect(
+    screen.getAllByText('Anniversaire surprise de Lou 30', { includeHiddenElements: true }),
+  ).toHaveLength(2);
+  expect(screen.getAllByText('Anniversaire surprise de Lou 30')).toHaveLength(1);
 });
 
 test('l’animation s’arrête quand le composant disparaît', async () => {
