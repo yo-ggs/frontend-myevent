@@ -65,18 +65,25 @@ test('texte trop long → il part du centre, puis défile en continu vers la gau
   const { Animated } = require('react-native');
   const timing = jest.spyOn(Animated, 'timing');
   const loop = jest.spyOn(Animated, 'loop');
+  const steps = () =>
+    timing.mock.calls.map(([, config]) => {
+      const { toValue, duration } = config as { toValue: number; duration: number };
+      return [toValue, duration];
+    });
   await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
   // boîte de 200 px : départ au centre (100 px) ; texte de 300 px + espace de 48 px = 348 px
   await measure(200, 300);
 
+  // entrée : du centre (100) jusqu'à -348 → 448 px en 8,96 s ; la boucle n'a pas encore démarré
+  expect(steps()).toEqual([[-348, 8960]]);
+  expect(loop).not.toHaveBeenCalled();
+
+  // fin de l'entrée → boucle de 0 à -348 (348 px en 6,96 s), jamais de retour en arrière
+  await wait(9000);
   expect(loop).toHaveBeenCalledTimes(1);
-  const steps = timing.mock.calls.map(([, config]) => {
-    const { toValue, duration } = config as { toValue: number; duration: number };
-    return [toValue, duration];
-  });
-  expect(steps).toEqual([
-    [-348, 8960], // entrée : du centre (100) jusqu'à -348 → 448 px en 8,96 s
-    [-348, 6960], // boucle : de 0 à -348 → 348 px en 6,96 s, jamais de retour en arrière
+  expect(steps()).toEqual([
+    [-348, 8960],
+    [-348, 6960],
   ]);
 });
 
@@ -94,13 +101,11 @@ test('texte trop long → une 2e copie suit la 1re (cachée aux lecteurs d’éc
 });
 
 test('l’animation s’arrête quand le composant disparaît', async () => {
-  const sequence = jest.spyOn(require('react-native').Animated, 'sequence');
+  const stop = jest.spyOn(require('react-native').Animated.Value.prototype, 'stopAnimation');
   const { unmount } = await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
   await measure(200, 300);
 
-  const animation = sequence.mock.results.at(-1)?.value; // entrée puis boucle
-  const stopSpy = jest.spyOn(animation, 'stop');
+  stop.mockClear();
   await act(async () => unmount());
-
-  expect(stopSpy).toHaveBeenCalled();
+  expect(stop).toHaveBeenCalled();
 });

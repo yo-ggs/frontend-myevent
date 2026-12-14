@@ -38,12 +38,15 @@ export default function MarqueeText({ children, variant, style, align = 'center'
         useNativeDriver: true,
       });
     offset.setValue(start);
-    const animation = Animated.sequence([
-      slide(start), // entrée : du centre jusqu'au point de boucle
-      Animated.loop(slide(0)), // puis boucle continue
-    ]);
-    animation.start();
-    return () => animation.stop(); // arrêt quand l'écran disparaît
+    // entrée : du centre jusqu'au point de boucle, puis boucle continue de 0 à -distance.
+    // On remet 0 à la main : avec useNativeDriver, Animated.loop ne revient pas au départ
+    // et repartirait de -distance (le texte resterait figé).
+    slide(start).start(({ finished }) => {
+      if (!finished) return;
+      offset.setValue(0);
+      Animated.loop(slide(0)).start();
+    });
+    return () => offset.stopAnimation(); // arrêt (entrée ou boucle) quand l'écran disparaît
   }, [scrolling, boxWidth, textWidth, offset]);
 
   return (

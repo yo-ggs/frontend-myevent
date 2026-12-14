@@ -413,21 +413,32 @@ export default function EventPage() {
         </View>
       }
     >
-      {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
-      {/* Pas d'espace entre les boutons et le titre : le texte semble sortir d'un bouton et entrer dans l'autre */}
+      {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b.
+          Le titre s'étend jusqu'au milieu des boutons (marge négative) et passe derrière eux :
+          boutons au-dessus (zIndex) avec un fond opaque, sinon le texte se verrait à travers le verre */}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <IconButton icon='back' label='Retour' size={36} iconSize={17} onPress={goBack} />
+        <IconButton
+          icon='back'
+          label='Retour'
+          size={36}
+          iconSize={17}
+          style={headerButton}
+          onPress={goBack}
+        />
         {/* Titre : une ligne, il défile s'il est trop long.
             Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
-        <MarqueeText variant='titleXL' style={[neon, { paddingTop: 14 }]}>
-          {event.title}
-        </MarqueeText>
+        <View style={{ flex: 1, marginHorizontal: -18 }}>
+          <MarqueeText variant='titleXL' style={[neon, { paddingTop: 5 }]}>
+            {event.title}
+          </MarqueeText>
+        </View>
         {isManager ? (
           <IconButton
             icon='edit'
             size={36}
             iconSize={17}
             label="Modifier l'event"
+            style={headerButton}
             onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
           />
         ) : (
@@ -689,3 +700,5 @@ export default function EventPage() {
 // (les icônes n'ont pas toutes la même largeur) → icônes et textes alignés
 const infoRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
 const infoIcon = { width: 22, alignItems: 'center' } as const;
+// Boutons de l'en-tête : au-dessus du titre qui défile, fond opaque sous le verre
+const headerButton = { zIndex: 1, backgroundColor: colors.page, borderRadius: radius.m } as const;
