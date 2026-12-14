@@ -1,19 +1,17 @@
 {
   "expo": {
-    "name": "frontend-myevent",
+    "name": "MyEvent",
     "slug": "frontend-myevent",
     "scheme": "myevent",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#2A1338"
-    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.jennah3006steam.myevent",
       "adaptiveIcon": {
         "backgroundColor": "#2A1338",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,7 +25,13 @@
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#2A1338"
+        }
+      ]
     ],
     "extra": {
       "eas": {
