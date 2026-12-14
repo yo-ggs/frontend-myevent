@@ -353,10 +353,16 @@ export default function EventPage() {
 
   const confirmDelete = (publication: Publication) =>
     Alert.alert(
-      publication.kind === 'poll' ? 'Supprimer ce sondage ?' : 'Supprimer ce post ?',
+      publication.kind === 'poll'
+        ? 'Supprimer ce sondage ?'
+        : publication.kind === 'countdown'
+          ? 'Supprimer ce compte à rebours ?'
+          : 'Supprimer ce post ?',
       publication.kind === 'poll'
         ? 'Il sera supprimé avec ses votes. Cette action est définitive.'
-        : 'Il sera supprimé avec ses photos. Cette action est définitive.',
+        : publication.kind === 'countdown'
+          ? 'Cette action est définitive.'
+          : 'Il sera supprimé avec ses photos. Cette action est définitive.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -550,7 +556,12 @@ export default function EventPage() {
       </EditModal>
 
       {/* Compte à rebours (le plus récent), entre la description et « Les invités » */}
-      {countdown && <CountdownCard publication={countdown} />}
+      {countdown && (
+        <CountdownCard
+          publication={countdown}
+          onDelete={canDelete(countdown) ? () => confirmDelete(countdown) : undefined}
+        />
+      )}
 
       {/* Les invités : le backend renvoie null si la liste est masquée pour cet utilisateur.
           Le compteur ne compte que les participations confirmées. Un appui ouvre la liste par statut. */}
@@ -642,6 +653,7 @@ export default function EventPage() {
       {isManager && showCountdownForm && (
         <CreateCountdownModal
           eventId={event._id}
+          eventDate={event.date}
           token={token}
           onClose={() => setShowCountdownForm(false)}
           onPublished={(publication) => {

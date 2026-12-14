@@ -11,6 +11,7 @@ type Props = {
   onClose: () => void;
   onSave: () => void;
   saving?: boolean;
+  cancelLabel?: string;
   saveLabel?: string; // « Enregistrer » par défaut
   overlay?: ReactNode; // petite fenêtre affichée par-dessus (ex. « Nouveau type »)
 };
@@ -22,6 +23,7 @@ export default function EditModal({
   onClose,
   onSave,
   saving,
+  cancelLabel = 'Annuler',
   saveLabel = 'Enregistrer',
   overlay,
 }: Props) {
@@ -50,7 +52,7 @@ export default function EditModal({
           <AppText variant="titleM">{title}</AppText>
           {children}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button label="Annuler" variant="verre" onPress={onClose} style={{ flex: 1 }} />
+            <Button label={cancelLabel} variant="verre" onPress={onClose} style={{ flex: 1 }} />
             <Button label={saveLabel} onPress={onSave} loading={saving} style={{ flex: 1 }} />
           </View>
         </View>

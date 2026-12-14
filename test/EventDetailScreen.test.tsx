@@ -479,7 +479,7 @@ test('un coorganisateur peut publier un compte à rebours avec un texte', async 
     const body = JSON.parse(String(options.body));
     expect(body.kind).toBe('countdown');
     expect(body.countdownText).toBe('Ouverture des portes');
-    expect(Date.parse(body.countdownTo)).toBeGreaterThan(Date.now());
+    expect(body.countdownTo).toBe(new Date(detailResponse('coorganiser').event.date).toISOString());
     return {
       ok: true,
       json: async () => ({ result: true, publication: { _id: 'countdown-new', ...body } }),
@@ -487,8 +487,8 @@ test('un coorganisateur peut publier un compte à rebours avec un texte', async 
   });
   await renderScreen();
   await fireEvent.press(screen.getByLabelText('Ajouter : Compte à rebours'));
-  await fireEvent.changeText(screen.getByLabelText('Texte du compte à rebours'), 'Ouverture des portes');
-  await fireEvent.press(screen.getByRole('button', { name: 'Publier' }));
+  await fireEvent.changeText(screen.getByPlaceholderText('Texte...'), 'Ouverture des portes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Oui' }));
   expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
 });
 
