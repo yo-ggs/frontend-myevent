@@ -6,6 +6,7 @@ import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 
 import { AppText, DateBadge, Icon } from '../ui';
+import EventCardCover from '../ui/EventCardCover';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
@@ -270,6 +271,8 @@ export default function ExploreMap({
             onPress={() => onOpenEvent(selected._id)}
             style={({ pressed }) => [styles.dark, styles.card, { opacity: pressed ? 0.85 : 1 }]}
           >
+            {/* Photo de l'event en fond, assombrie (comme dans la liste, mais en foncé) */}
+            <EventCardCover url={selected.coverImage?.url} dark />
             {selected.date && <DateBadge date={selected.date} variant='prune' />}
             <View style={styles.details}>
               <AppText variant='cardTitle' numberOfLines={1} style={styles.cardTitle}>
@@ -338,6 +341,7 @@ const styles = StyleSheet.create({
     gap: space.m,
     padding: 12,
     borderRadius: radius.l,
+    overflow: 'hidden', // la photo de fond suit les coins arrondis
   },
   cardTitle: { color: colors.white },
   cardInfo: { color: colors.onPruneSecondary },

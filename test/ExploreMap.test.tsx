@@ -32,6 +32,7 @@ const events = [
     location: { city: 'Lyon', coordinates: [4.83, 45.76] },
     distanceMeters: 1800,
     participantsCount: 130,
+    coverImage: { url: 'https://img.test/cine.jpg' },
   },
   {
     _id: 'e2',
@@ -140,6 +141,22 @@ test('pin : fond rose clair, prune pour l’event sélectionné', async () => {
   await fireEvent.press(screen.getByTestId('marker-e1'));
   expect(pinColor('marker-e1')).toBe(colors.prune);
   expect(pinColor('marker-e2')).toBe(colors.roseLight);
+});
+
+test('fiche de l’event : sa photo en fond, sous un dégradé foncé', async () => {
+  const { colors } = require('../styles/theme');
+  mockBackend();
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByTestId('marker-e1'));
+  const card = screen.getByRole('button', { name: 'Voir l’événement : Ciné plein air d’hiver' });
+  const { processColor } = require('react-native');
+  const json = JSON.stringify(screen.toJSON());
+  expect(card).toBeOnTheScreen();
+  expect(json).toContain('https://img.test/cine.jpg');
+  // couleurs du dégradé, converties en nombres par React Native : foncé, pas le clair de la liste
+  expect(json).toContain(String(processColor('rgba(28,16,34,0.96)')));
+  expect(json).not.toContain(String(processColor(colors.page)));
 });
 
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {
