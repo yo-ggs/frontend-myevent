@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import PollCard from '../components/publications/PollCard';
 import { Publication } from '../types/event';
 
@@ -108,4 +108,24 @@ test('« ⋯ » seulement si on peut supprimer, avec « Supprimer le sondage » 
   expect(buttons.map((b) => b.text)).toEqual(['Supprimer le sondage', 'Annuler']);
   buttons[0].onPress!();
   expect(onDelete).toHaveBeenCalled();
+});
+
+test('le sondage passe tout seul en « Clos » à l’heure de clôture', async () => {
+  jest.useFakeTimers();
+  try {
+    const onVote = jest.fn();
+    const closesAt = new Date(Date.now() + 60 * 1000).toISOString(); // dans 1 minute
+    await render(
+      <PollCard publication={pollWith({ closesAt })} myId="u-me" canVote onVote={onVote} />,
+    );
+    expect(screen.queryByText('Clos')).toBeNull();
+
+    await act(() => jest.advanceTimersByTime(61 * 1000));
+
+    expect(screen.getByText('Clos')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Sushis, 0 %'));
+    expect(onVote).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
 });

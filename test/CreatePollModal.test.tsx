@@ -44,6 +44,27 @@ afterEach(() => {
   onClose.mockClear();
 });
 
+test('texte de fond de la question : « Question ? »', async () => {
+  await renderModal();
+  expect(screen.getByPlaceholderText('Question ?')).toBeOnTheScreen();
+});
+
+test('retirer la date de clôture → le sondage reste ouvert (pas de closesAt envoyé)', async () => {
+  const spy = okFetch();
+  await renderModal();
+  await fireEvent.press(screen.getByLabelText('Choisir la date'));
+  await fireEvent.press(screen.getByText('Valider date'));
+  await fireEvent.press(screen.getByLabelText('Retirer la date de clôture'));
+  expect(screen.getByText('Sans date, le sondage reste ouvert.')).toBeOnTheScreen();
+
+  await fireEvent.changeText(screen.getByLabelText('Question du sondage'), 'Q ?');
+  await fireEvent.changeText(screen.getByLabelText('Option 1'), 'A');
+  await fireEvent.changeText(screen.getByLabelText('Option 2'), 'B');
+  await fireEvent.press(screen.getByText('Publier'));
+  await waitFor(() => expect(onPublished).toHaveBeenCalled());
+  expect(sentBody(spy).poll.closesAt).toBeUndefined();
+});
+
 test('2 options au départ, « Ajouter une option » en ajoute, la croix en retire (2 minimum)', async () => {
   await renderModal();
   expect(screen.getByText('Nouveau sondage')).toBeOnTheScreen();
@@ -112,10 +133,15 @@ test('date de clôture facultative : choisie avec Date et Heure, puis envoyée',
   const spy = okFetch();
   await renderModal();
   expect(screen.getByText('Sans date, le sondage reste ouvert.')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByText('Date'));
+  expect(screen.getByText('Date')).toBeOnTheScreen(); // champs vides
+  expect(screen.getByText('Heure')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Choisir la date'));
   await fireEvent.press(screen.getByText('Valider date'));
-  await fireEvent.press(screen.getByText('Heure'));
+  await fireEvent.press(screen.getByLabelText("Choisir l'heure"));
   await fireEvent.press(screen.getByText('Valider time'));
+  expect(screen.getByText('15/01/2030')).toBeOnTheScreen(); // même affichage que la modification d'un event
+  expect(screen.getByText('19:30')).toBeOnTheScreen();
+  expect(screen.queryByText('Sans date, le sondage reste ouvert.')).toBeNull();
   expect(screen.getByLabelText('Retirer la date de clôture')).toBeOnTheScreen();
 
   await fireEvent.changeText(screen.getByLabelText('Question du sondage'), 'Q ?');

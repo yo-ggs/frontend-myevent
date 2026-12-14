@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, Glass, Icon } from '../ui';
 import { Publication } from '../../types/event';
@@ -19,6 +20,21 @@ type Props = {
 
 export const isPollClosed = (closesAt?: string) => !!closesAt && Date.parse(closesAt) <= Date.now();
 
+const MAX_TIMER = 2_147_483_647; // un minuteur ne peut pas attendre plus (~24 jours)
+
+// Redessine la carte toute seule à l'heure de clôture (badge « Clos », plus de vote).
+// Au-delà de ~24 jours, pas de minuteur : la page aura été rechargée d'ici là.
+function useCloseAt(closesAt?: string) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!closesAt) return;
+    const delay = Date.parse(closesAt) - Date.now();
+    if (delay <= 0 || delay > MAX_TIMER) return;
+    const timer = setTimeout(() => setTick((t) => t + 1), delay + 50);
+    return () => clearTimeout(timer); // on quitte l'écran ou le sondage est supprimé
+  }, [closesAt]);
+}
+
 export default function PollCard({
   publication,
   myId,
@@ -27,6 +43,7 @@ export default function PollCard({
   canDelete,
   onDelete,
 }: Props) {
+  useCloseAt(publication.poll?.closesAt);
   const poll = publication.poll;
   if (!poll) return null;
   const author = `${publication.author.firstname} ${publication.author.lastname}`;
