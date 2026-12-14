@@ -89,6 +89,7 @@ export default function CreateEventScreen() {
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
+  const [searched, setSearched] = useState(false); // recherche terminée pour le texte tapé (même sans résultat)
   const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
   const [freePlaceChosen, setFreePlaceChosen] = useState(false); // « Utiliser ce texte » choisi (lieu libre)
   const [createdId, setCreatedId] = useState(''); // event créé : explosion, puis sa page
@@ -99,15 +100,23 @@ export default function CreateEventScreen() {
     const query = place.trim();
     if (format !== 'inPerson' || addressChosen || freePlaceChosen || query.length < 3) {
       setSuggestions([]);
+      setSearched(false);
       return;
     }
     let cancelled = false; // ignore une réponse arrivée après une nouvelle frappe
     const timer = setTimeout(async () => {
       try {
         const results = await searchAddresses(query);
-        if (!cancelled) setSuggestions(results);
+        if (!cancelled) {
+          setSuggestions(results);
+          setSearched(true);
+        }
       } catch {
-        if (!cancelled) setSuggestions([]); // pas de suggestions si le service ne répond pas
+        // Service en panne : pas d'adresse, mais on garde « Lieu libre »
+        if (!cancelled) {
+          setSuggestions([]);
+          setSearched(true);
+        }
       }
     }, 300);
     return () => {
@@ -115,6 +124,9 @@ export default function CreateEventScreen() {
       clearTimeout(timer);
     };
   }, [place, format, addressChosen, freePlaceChosen]);
+
+  // La liste s'ouvre après la recherche, même sans adresse trouvée : « Lieu libre » est toujours proposé
+  const showList = format === 'inPerson' && searched && !addressChosen && !freePlaceChosen;
 
   // Choix d'une suggestion : remplit le champ et ferme la liste
   const chooseAddress = (suggestion: AddressSuggestion) => {
@@ -404,9 +416,9 @@ export default function CreateEventScreen() {
           }}
           autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
           keyboardType={format === 'virtual' ? 'url' : 'default'}
-          containerStyle={suggestions.length > 0 && styles.fieldWithSuggestions}
+          containerStyle={showList && styles.fieldWithSuggestions}
         />
-        {suggestions.length > 0 && (
+        {showList && (
           <Glass rounded={radius.l} style={styles.suggestions}>
             {/* 1. Lieu libre : garder le texte tapé tel quel */}
             <AppText variant='micro' style={styles.suggestionSection}>
@@ -428,14 +440,22 @@ export default function CreateEventScreen() {
             </Pressable>
 
             {/* 2. Adresses proposées : géocodées, l'event apparaît sur la carte */}
-            <View style={[styles.suggestionBorder, styles.suggestionSectionBlock]}>
-              <AppText variant='micro' style={styles.suggestionSection}>
-                Ou choisis une adresse
-              </AppText>
-              <AppText variant='micro' style={styles.suggestionSectionHint}>
-                Oui, prends une adresse ici : ton event apparaîtra sur la carte.
-              </AppText>
-            </View>
+            {suggestions.length > 0 ? (
+              <View style={[styles.suggestionBorder, styles.suggestionSectionBlock]}>
+                <AppText variant='micro' style={styles.suggestionSection}>
+                  Ou choisis une adresse
+                </AppText>
+                <AppText variant='micro' style={styles.suggestionSectionHint}>
+                  Oui, prends une adresse ici : ton event apparaîtra sur la carte.
+                </AppText>
+              </View>
+            ) : (
+              <View style={[styles.suggestionBorder, styles.suggestionSectionBlock]}>
+                <AppText variant='micro' style={styles.suggestionSectionHint}>
+                  Aucune adresse trouvée pour ce texte.
+                </AppText>
+              </View>
+            )}
             {suggestions.map((s) => (
               <Pressable
                 key={s.id}
@@ -460,7 +480,7 @@ export default function CreateEventScreen() {
       {format === 'inPerson' &&
         place.trim() !== '' &&
         !addressChosen &&
-        suggestions.length === 0 && (
+        !showList && (
           <AppText variant='micro' style={styles.placeHint}>
             Choisis une adresse proposée pour que l’event apparaisse sur la carte, sinon «{' '}
             {place.trim()} » sera affiché tel quel.

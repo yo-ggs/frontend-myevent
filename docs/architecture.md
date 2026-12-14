@@ -104,6 +104,23 @@ Où il apparaît :
 
 **Ouverture de l'app** : `App.tsx` affiche le logo tant que les polices ne sont pas chargées **ou** que le pop n'est pas fini (`introDone`). Le pop n'est donc jamais coupé, même si les polices chargent vite.
 
+### Texte qui défile : `MarqueeText`
+
+Un texte sur **une seule ligne**, affiché en entier. S'il tient dans la largeur, il reste fixe et centré. S'il est trop long, il défile en boucle : pause de 1,5 s sur le début, il glisse jusqu'à la fin (environ 33 px/s), pause de 1,5 s, puis il revient.
+
+```tsx
+<MarqueeText variant='titleM' style={{ color: colors.rose }}>
+  {event.title}
+</MarqueeText>
+```
+
+- Utilisé pour le titre de la page d'un event ([EventPage](../components/event/EventPage.tsx)). Ailleurs, les titres d'events gardent `formatTitle` (2 lignes de 16 caractères).
+- `align` : `'center'` (par défaut) ou `'left'`, la position du texte quand il tient dans la largeur.
+- Dans un en-tête : `<Header title="Coorganisateur" marquee />` remplace le titre coupé par « … » par un `MarqueeText` (aligné à gauche, ou centré avec `center`). Utilisé sur l'écran Coorganisateur.
+- Il prend toute la largeur libre (`flex: 1`) : à poser dans une ligne, entre d'autres éléments.
+- **Comment c'est fait** : la largeur disponible vient de `onLayout`, celle du texte d'un `ScrollView` horizontal non défilable (`onContentSizeChange`), où le texte garde sa largeur réelle sans retour à la ligne. Animation `Animated` avec `useNativeDriver: true`, arrêtée quand le composant disparaît.
+- **Tests** ([test/MarqueeText.test.tsx](../test/MarqueeText.test.tsx)) : les largeurs sont simulées avec `fireEvent(…, 'layout')` et `fireEvent(…, 'contentSizeChange')`. Avec le pilote natif, la position du texte ne change pas dans les tests : on vérifie les étapes demandées à `Animated` (`delay`, `timing`, `loop`).
+
 ### Explosion de confettis : `Explosion`
 
 Une fenêtre (`Modal`) par-dessus toute l'app, qui joue `<LogoMark animation="explosion" square={false} size={160} />`. Elle appelle `onFinish` à la fin, environ 2 s plus tard.
