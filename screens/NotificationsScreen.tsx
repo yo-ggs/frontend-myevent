@@ -224,6 +224,7 @@ export default function NotificationsScreen() {
       {visibleItems.map((item) => {
         const title = notificationTitle(item);
         const eventId = item.event?._id;
+        const eventFinished = Date.parse(item.event?.date ?? '') <= Date.now();
         const reply = item.participationStatus;
         const card = (
           <>
@@ -252,12 +253,14 @@ export default function NotificationsScreen() {
               </Pressable>
               {item.type === 'invitation' && eventId && reply === 'invited' && (
                 <View style={styles.actions}>
-                  <Button
-                    size='S'
-                    variant='plein'
-                    label='Accepter'
-                    onPress={() => replyToInvitation(eventId, 'accepted')}
-                  />
+                  {!eventFinished && (
+                    <Button
+                      size='S'
+                      variant='plein'
+                      label='Accepter'
+                      onPress={() => replyToInvitation(eventId, 'accepted')}
+                    />
+                  )}
                   <Button
                     size='S'
                     variant='verre'
@@ -277,7 +280,11 @@ export default function NotificationsScreen() {
                     {item.invitedAt ? ` le ${formatDateTime(item.invitedAt)}` : ''}.
                   </AppText>
                 )}
-              {item.type === 'coorganiserRequest' && eventId && item.requestPending && (
+              {item.type === 'coorganiserRequest' && eventId && item.requestPending && eventFinished && (
+                <Button size='S' variant='verre' label='Refuser la demande'
+                  onPress={() => replyToCoorganiserRequest(eventId, 'decline')} />
+              )}
+              {item.type === 'coorganiserRequest' && eventId && item.requestPending && !eventFinished && (
                 <View style={styles.actions}>
                   {item.statusBeforeRequest === 'accepted' ? (
                     // Invitation déjà acceptée : la demande ne porte que sur le rôle de coorganisateur

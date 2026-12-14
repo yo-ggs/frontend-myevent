@@ -56,6 +56,7 @@ export type Publication = {
     multipleChoice: boolean;
     closesAt?: string;
   };
+  countdownText?: string;
   countdownTo?: string; // ISO, si kind = "countdown"
   pinned?: boolean; // post épinglé en haut du fil (un seul par event)
   createdAt: string;
@@ -65,6 +66,7 @@ export type Publication = {
 export type EventDetailResponse = {
   result: true;
   event: EventItem;
+  isFinished?: boolean;
   myRole: Role | null; // rempli seulement si l'invitation est acceptée
   myStatus: ParticipationStatus | null;
   participants: Participant[] | null; // null si la liste est masquée (showGuestList = false)
