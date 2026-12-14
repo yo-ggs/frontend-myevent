@@ -27,6 +27,7 @@ import {
   Glass,
   Header,
   Icon,
+  MarqueeText,
   Screen,
   Segmented,
 } from '../../components/ui';
@@ -84,6 +85,8 @@ export default function CreateEventScreen() {
   const [place, setPlace] = useState(''); // adresse OU lien selon le format
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [error, setError] = useState('');
+  // true après un premier appui sur « Créer » (bordures prune sur les champs vides)
+  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
@@ -165,6 +168,7 @@ export default function CreateEventScreen() {
 
   const handleCreate = async () => {
     setError('');
+    setSubmitted(true); // à partir de là, les champs obligatoires vides ont une bordure prune
 
     // 1. Vérifier les champs (dans l'ordre de l'écran)
     if (!title.trim()) return setError('Donne un nom à ton event.');
@@ -252,6 +256,7 @@ export default function CreateEventScreen() {
 
   // Remet le formulaire à zéro (après une création réussie)
   function resetForm() {
+    setSubmitted(false);
     setPhoto(null);
     setTitle('');
     setDay(null);
@@ -266,6 +271,16 @@ export default function CreateEventScreen() {
     setSuggestions([]);
     setAddressChosen(false);
   }
+
+  // Champs obligatoires encore vides après un appui sur « Créer » : bordure prune
+  // (elle disparaît dès que le champ est rempli)
+  const missing = {
+    title: submitted && !title.trim(),
+    day: submitted && !day,
+    time: submitted && !time,
+    type: submitted && (!type || (type === 'autre' && !customType.trim())),
+    place: submitted && !place.trim(),
+  };
 
   return (
     <Screen withTabBar>
@@ -296,12 +311,13 @@ export default function CreateEventScreen() {
         onChangeText={setTitle}
         maxLength={TITLE_MAX} // 32 caractères : le titre tient sur 2 lignes de 16
         actionIcon='edit'
+        containerStyle={missing.title && styles.missing}
       />
 
       {/* Date + heure */}
       <View style={styles.row}>
         <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole='button'>
-          <Glass rounded={radius.l} style={styles.pickerField}>
+          <Glass rounded={radius.l} style={[styles.pickerField, missing.day && styles.missing]}>
             <Icon name='calendar' size={18} color={colors.textSecondary} />
             <AppText style={{ color: day ? colors.text : colors.textMuted }}>
               {day ? day.toLocaleDateString('fr-FR') : 'Date…'}
@@ -309,7 +325,7 @@ export default function CreateEventScreen() {
           </Glass>
         </Pressable>
         <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
-          <Glass rounded={radius.l} style={styles.pickerField}>
+          <Glass rounded={radius.l} style={[styles.pickerField, missing.time && styles.missing]}>
             <Icon name='clock' size={18} color={colors.textSecondary} />
             <AppText style={{ color: time ? colors.text : colors.textMuted }}>
               {time
@@ -343,7 +359,7 @@ export default function CreateEventScreen() {
 
       {/* Type : une ligne qu'on fait glisser */}
       <AppText variant='label'>Type d’event</AppText>
-      <Glass rounded={radius.l} style={styles.chipsBox}>
+      <Glass rounded={radius.l} style={[styles.chipsBox, missing.type && styles.missing]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -414,7 +430,7 @@ export default function CreateEventScreen() {
           }}
           autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
           keyboardType={format === 'virtual' ? 'url' : 'default'}
-          containerStyle={showList && styles.fieldWithSuggestions}
+          containerStyle={[showList && styles.fieldWithSuggestions, missing.place && styles.missing]}
         />
         {showList && (
           <Glass rounded={radius.l} style={styles.suggestions}>
@@ -521,9 +537,12 @@ export default function CreateEventScreen() {
                   <AppText variant='cardTitle' style={styles.visibilityTitle}>
                     {v.label}
                   </AppText>
-                  <AppText variant='small' style={styles.visibilityHint} numberOfLines={1}>
-                    {v.hint}
-                  </AppText>
+                  {/* Texte trop long pour la case : il défile */}
+                  <View style={{ flexDirection: 'row' }}>
+                    <MarqueeText variant='small' align='left' style={styles.visibilityHint}>
+                      {v.hint}
+                    </MarqueeText>
+                  </View>
                 </View>
               </Glass>
             </Pressable>
@@ -630,6 +649,7 @@ const styles = StyleSheet.create({
   suggestionName: { fontFamily: fonts.bodyMedium },
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },
+  missing: { borderColor: colors.prune, borderWidth: 1.5 }, // champ obligatoire resté vide
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   modalBackdrop: {
     flex: 1,
