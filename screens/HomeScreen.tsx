@@ -13,7 +13,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import CountdownDigits from '../components/publications/CountdownDigits';
-import { LinearGradient } from 'expo-linear-gradient';
+import EventCardCover from '../components/ui/EventCardCover';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -97,28 +97,7 @@ function EventCard({
   return (
     <Pressable accessibilityRole='button' onPress={onPress}>
       <Glass rounded={radius.l} style={styles.eventRow}>
-        {!!event.coverImage?.url && (
-          <View pointerEvents='none' style={StyleSheet.absoluteFill}>
-            <Image
-              source={{ uri: event.coverImage.url }}
-              style={[styles.eventImage, archived && styles.archivedImage]}
-              resizeMode='cover'
-              accessible={false}
-            />
-            <LinearGradient
-              colors={[
-                colors.page,
-                colors.page,
-                'rgba(247,244,248,0.82)',
-                'rgba(247,244,248,0.18)',
-              ]}
-              locations={[0, 0.26, 0.55, 1]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={StyleSheet.absoluteFill}
-            />
-          </View>
-        )}
+        <EventCardCover url={event.coverImage?.url} dimmed={archived} />
         {event.date && Number.isFinite(eventTime(event)) && (
           <DateBadge
             date={event.date}
@@ -466,8 +445,6 @@ const styles = StyleSheet.create({
   archiveFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   archiveList: { gap: space.s, paddingBottom: space.s },
   archiveStatus: { color: '#A81858' },
-  archivedImage: { opacity: 0.42 },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },
-  eventImage: { position: 'absolute', top: 0, right: 0, width: '74%', height: '100%' },
   eventText: { flex: 1, gap: space.xs },
 });
