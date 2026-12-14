@@ -237,10 +237,10 @@ export default function EventPage() {
 
   // Supprimer (DELETE /publications/:id), après confirmation : les photos partent aussi de Cloudinary
   // « Je participe » ↔ « Je ne participe pas » : invités seulement (pas l'organisateur ni les coorganisateurs).
-  // « Quitter l'événement » : tout le monde, pour un event privé (l'organisateur transmet d'abord son rôle).
+  // « Quitter l'événement » : invités seulement, pour un event privé (pas l'organisateur ni les coorganisateurs).
   const myStatus = detail.myStatus;
   const showToggle = !isFinished && !!myStatus && !canManage(myRole);
-  const canLeave = !!myStatus && event.visibility === 'private';
+  const canLeave = !!myStatus && event.visibility === 'private' && !canManage(myRole);
   // Event public dont je ne fais pas encore partie : « Je ne participe pas », un appui me fait rejoindre
   const canJoin = !isFinished && !myStatus && event.visibility === 'public';
 
@@ -529,7 +529,7 @@ export default function EventPage() {
         </View>
       </Glass>
 
-      {/* Je participe / Je ne participe pas : invités seulement. Quitter : tout le monde (event privé) */}
+      {/* Je participe / Je ne participe pas, Quitter (event privé) : invités seulement */}
       {myStatus && (showToggle || canLeave) && (
         <ParticipationButtons
           status={myStatus}

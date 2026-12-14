@@ -24,6 +24,7 @@ import ExploreScreen from './screens/explore/ExploreScreen';
 import LoginScreen from './screens/auth/LoginScreen';
 import SignUpScreen from './screens/auth/SignUpScreen';
 import VerifyEmailScreen from './screens/auth/VerifyEmailScreen';
+import ForgotPasswordScreen from './screens/auth/ForgotPasswordScreen';
 import OnboardingScreen from './screens/onboarding/OnboardingScreen';
 import HomeScreen from './screens/HomeScreen';
 import CreateEventScreen from './screens/event/CreateEventScreen';
@@ -126,6 +127,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Login' component={LoginScreen} options={{ animation: 'fade' }} />
           <Stack.Screen name='SignUp' component={SignUpScreen} />
           <Stack.Screen name='VerifyEmail' component={VerifyEmailScreen} />
+          <Stack.Screen name='ForgotPassword' component={ForgotPasswordScreen} />
           <Stack.Screen name='Privacy' component={PrivacyScreen} />
           {/* Connecté */}
           <Stack.Screen name='TabNavigator' component={TabNavigator} />

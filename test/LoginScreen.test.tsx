@@ -126,3 +126,14 @@ test("lien d'invitation en attente → après la connexion, ouvre Join par-dessu
     routes: [{ name: 'TabNavigator' }, { name: 'Join', params: { inviteToken: 'tok123' } }],
   });
 });
+
+test('« Mot de passe oublié ? » ouvre l’écran avec l’email déjà tapé', async () => {
+  await renderScreen();
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse email'), ' alice@test.fr ');
+  await fireEvent.press(screen.getByText('Mot de passe oublié ?'));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('ForgotPassword', {
+    email: 'alice@test.fr',
+  });
+});

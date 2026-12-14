@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -24,6 +24,12 @@ jest.mock('@react-navigation/native', () => {
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
   };
 });
+
+// Fausse galerie photo : l'utilisateur la ferme sans choisir (rien n'est envoyé)
+const mockPickImage = jest.fn(async () => ({ canceled: true, assets: null }));
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: () => mockPickImage(),
+}));
 
 // Le sélecteur de date est un module natif : on le remplace par un simple bouton
 // Même faux sélecteur que le test de création : quand il est ouvert, « Valider » choisit le 15/01/2030 à 19h30
@@ -138,6 +144,9 @@ test("affiche l'écran 04b : paramètres de l'event, invitations, public/privé 
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
   expect(screen.getByLabelText('Privé')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Ajouter : Post')).toBeNull(); // les publications s'ajoutent depuis 5a
+  // Badge « Privé » sur la photo : « Privé » = le badge + le choix Public / Privé
+  expect(within(screen.getByTestId('visibility-badge')).getByText('Privé')).toBeOnTheScreen();
+  expect(screen.getAllByText('Privé')).toHaveLength(2);
 });
 
 test("Gérer les invitations / + → ouvre 04c avec le token d'invitation pour afficher le lien", async () => {
@@ -238,23 +247,26 @@ test('« Autre » → fenêtre « Nouveau type », puis PUT { type: "Finance" }'
   await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ type: 'Finance' }));
 });
 
-test('« Ajouter un coorganisateur » (admin) → ouvre la page Coorganisateur', async () => {
-  fetchMock('coorganiser');
-  await renderAs('u-admin');
+test.each(['Gérer les coorganisateurs', 'Ajouter un coorganisateur'])(
+  '« %s » (admin) → ouvre la page Coorganisateur',
+  async (label) => {
+    fetchMock('coorganiser');
+    await renderAs('u-admin');
 
-  await fireEvent.press(await screen.findByLabelText('Ajouter un coorganisateur'));
+    await fireEvent.press(await screen.findByLabelText(label));
 
-  expect(mockNavigation.navigate).toHaveBeenCalledWith('Coorganisers', {
-    eventId: 'ev1',
-    title: 'Rooftop d’hiver',
-    visibility: 'private',
-  });
-});
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Coorganisers', {
+      eventId: 'ev1',
+      title: 'Rooftop d’hiver',
+      visibility: 'private',
+    });
+  },
+);
 
-test('« Ajouter un coorganisateur » : visible aussi pour l’organisateur', async () => {
+test('« Gérer les coorganisateurs » : visible aussi pour l’organisateur', async () => {
   fetchMock('organiser');
   await renderAs('u-createur');
-  expect(await screen.findByLabelText('Ajouter un coorganisateur')).toBeOnTheScreen();
+  expect(await screen.findByLabelText('Gérer les coorganisateurs')).toBeOnTheScreen();
 });
 
 test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
@@ -319,7 +331,7 @@ test('event avec un lieu en texte libre → affiché tel quel', async () => {
   expect(await screen.findByText('Chez moi')).toBeOnTheScreen();
 });
 
-test('la bulle Privé est juste à droite de la bulle du type, sur la photo', async () => {
+test('le badge Privé est sur la photo, après le type et avant la date', async () => {
   fetchMock('organiser');
   await renderAs('u-createur');
   await screen.findByText('Rooftop d’hiver');
@@ -327,8 +339,17 @@ test('la bulle Privé est juste à droite de la bulle du type, sur la photo', as
   const typePill = json.indexOf('"Autre"');
   const privatePill = json.indexOf('"Privé"');
   expect(typePill).toBeGreaterThan(-1);
-  expect(privatePill).toBeGreaterThan(typePill); // juste après le type, avant le reste de la carte
+  expect(privatePill).toBeGreaterThan(typePill);
   expect(privatePill).toBeLessThan(json.indexOf('Modifier la date'));
+});
+
+test('appui sur la photo → ouvre la galerie pour changer la couverture', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+
+  await fireEvent.press(await screen.findByLabelText('Changer la couverture'));
+
+  await waitFor(() => expect(mockPickImage).toHaveBeenCalled());
 });
 
 test("passer en Public → PUT { visibility: 'public' }", async () => {
@@ -451,5 +472,5 @@ test('une fiche de gestion terminée masque les nouvelles invitations', async ()
   await renderAs('u-createur');
   expect(await screen.findByText('Ils ont participé')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Inviter')).toBeNull();
-  expect(screen.queryByLabelText('Ajouter un coorganisateur')).toBeNull();
+  expect(screen.queryByLabelText('Gérer les coorganisateurs')).toBeNull();
 });

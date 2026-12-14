@@ -318,17 +318,19 @@ const callsTo = (spy: jest.SpyInstance, url: string) =>
 const PARTICIPATION_URL = 'http://backend.test/events/ev1/participation';
 
 test.each(['organiser', 'coorganiser'])(
-  '%s → pas de « Je participe », mais le bouton Quitter est là',
+  '%s → ni « Je participe », ni « Quitter l’événement »',
   async (role) => {
     mockRole = role;
     fetchMock();
     await renderScreen();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByLabelText('Quitter l’événement')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Quitter l’événement')).toBeNull();
   },
 );
 
-test('organisateur sans coorganisateur : Quitter → alerte, rien n’est supprimé', async () => {
+// En pause : l'organisateur n'a plus le bouton « Quitter l'événement » (invités seulement).
+// À réactiver si le bouton revient pour lui (fenêtre « Transmettre et quitter »).
+test.skip('organisateur sans coorganisateur : Quitter → alerte, rien n’est supprimé', async () => {
   mockRole = 'organiser';
   mockGuestRows = [{ _id: 'p1', user: user1, role: 'organiser', status: 'accepted' }];
   const spy = fetchMock();
@@ -343,7 +345,8 @@ test('organisateur sans coorganisateur : Quitter → alerte, rien n’est suppri
   expect(callsTo(spy, PARTICIPATION_URL).some((c) => c.method === 'DELETE')).toBe(false);
 });
 
-test('organisateur : choisit un coorganisateur → DELETE { newOrganiserId }, demande envoyée, il reste sur la page', async () => {
+// En pause, même raison que le test au-dessus
+test.skip('organisateur : choisit un coorganisateur → DELETE { newOrganiserId }, demande envoyée, il reste sur la page', async () => {
   mockRole = 'organiser';
   mockGuestRows = [
     { _id: 'p1', user: user1, role: 'organiser', status: 'accepted' },

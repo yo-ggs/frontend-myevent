@@ -1,8 +1,9 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '../../styles/theme';
 
 // Noms des icônes du UI kit Figma → glyphes FontAwesome (@expo/vector-icons, fourni avec Expo).
-export type IconName =
+// Icônes FontAwesome 4 (le jeu de l'app)
+type Fa4IconName =
   | 'home'
   | 'compass'
   | 'create'
@@ -50,7 +51,10 @@ export type IconName =
   | 'key'
   | 'myLocation';
 
-const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
+// + la couronne (« Gérer les coorganisateurs »), qui n'existe que dans FontAwesome 5
+export type IconName = Fa4IconName | 'crown';
+
+const GLYPHS: Record<Fa4IconName, keyof typeof FontAwesome.glyphMap> = {
   home: 'home',
   compass: 'compass',
   create: 'plus-square-o',
@@ -109,5 +113,6 @@ export default function Icon({
   size?: number;
   color?: string;
 }) {
+  if (name === 'crown') return <FontAwesome5 name='crown' solid size={size} color={color} />;
   return <FontAwesome name={GLYPHS[name]} size={size} color={color} />;
 }

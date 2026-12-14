@@ -224,6 +224,7 @@ export default function CoorganisersScreen() {
         body: { userIds: toRequest.map((u) => u._id) },
       });
       setToRequest([]);
+      setQuery(''); // vide le champ de recherche (les résultats disparaissent avec)
       const count = data.requested.length;
       setMessage(
         count > 1 ? `${count} demandes envoyées.` : count === 1 ? '1 demande envoyée.' : '',
@@ -234,6 +235,20 @@ export default function CoorganisersScreen() {
     } finally {
       setSending(false);
     }
+  };
+
+  // Terminé : prévient si des demandes n'ont pas été envoyées
+  const handleDone = () => {
+    if (toRequest.length === 0) return navigation.goBack();
+
+    Alert.alert(
+      'Demandes non envoyées',
+      `Tu as encore ${toRequest.length} personne(s) dans ta liste de demandes. Elles ne recevront rien si tu quittes.`,
+      [
+        { text: 'Revenir à la liste', style: 'cancel' },
+        { text: 'Quitter sans envoyer', style: 'destructive', onPress: () => navigation.goBack() },
+      ],
+    );
   };
 
   // ---------- Affichage ----------
@@ -333,7 +348,7 @@ export default function CoorganisersScreen() {
         marquee
         subtitle={subtitle}
         right={
-          <Button size='S' variant='verre' label='Terminé' onPress={() => navigation.goBack()} />
+          <Button size='S' variant='verre' label='Terminé' onPress={handleDone} />
         }
       />
 

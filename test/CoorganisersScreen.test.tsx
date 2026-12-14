@@ -87,6 +87,7 @@ const renderAs = async (myId: string) => {
 afterEach(() => {
   jest.restoreAllMocks();
   mockNavigation.navigate.mockClear();
+  mockNavigation.goBack.mockClear();
 });
 
 test('partie 1 : organisateur, coorganisateurs et demandes en attente (pas les simples invités)', async () => {
@@ -127,6 +128,53 @@ test('organisateur : chercher, ajouter à la liste, puis envoyer les demandes', 
   expect(calls(spy, 'POST')).toEqual([
     { url: expect.stringContaining('/events/ev1/coorganisers'), body: { userIds: ['u-karim'] } },
   ]);
+});
+
+test('après l’envoi des demandes, le champ de recherche se vide', async () => {
+  mockBackend();
+  await renderAs('u-orga');
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), 'a');
+  await screen.findByText('Karim Benali');
+  await fireEvent.press(screen.getByRole('button', { name: /Ajouter/ }));
+  await fireEvent.press(screen.getByRole('button', { name: /Envoyer les demandes/ }));
+
+  await waitFor(() => expect(screen.getByText('1 demande envoyée.')).toBeOnTheScreen());
+  expect(screen.getByPlaceholderText('Chercher un nom…')).toHaveDisplayValue('');
+  expect(screen.queryByText('Karim Benali')).toBeNull(); // les résultats ont disparu
+});
+
+test('Terminé sans demande en attente d’envoi → retour direct, sans message', async () => {
+  mockBackend();
+  const alert = jest.spyOn(Alert, 'alert');
+  await renderAs('u-orga');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Terminé' }));
+
+  expect(alert).not.toHaveBeenCalled();
+  expect(mockNavigation.goBack).toHaveBeenCalled();
+});
+
+test('Terminé avec des demandes non envoyées → message, puis « Quitter sans envoyer » revient', async () => {
+  mockBackend();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderAs('u-orga');
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), 'a');
+  await screen.findByText('Karim Benali');
+  await fireEvent.press(screen.getByRole('button', { name: /Ajouter/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Terminé' }));
+
+  expect(alert).toHaveBeenCalledWith(
+    'Demandes non envoyées',
+    expect.stringContaining('1 personne(s)'),
+    expect.any(Array),
+  );
+  expect(mockNavigation.goBack).not.toHaveBeenCalled(); // on reste tant qu'on n'a pas choisi
+
+  const buttons = alert.mock.calls[0][2]!;
+  buttons.find((b) => b.text === 'Quitter sans envoyer')?.onPress?.();
+  expect(mockNavigation.goBack).toHaveBeenCalled();
 });
 
 test('organisateur : retirer un coorganisateur → DELETE /events/ev1/coorganisers/u-admin', async () => {

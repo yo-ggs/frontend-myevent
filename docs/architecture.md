@@ -183,7 +183,10 @@ Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../t
 
 ### Lien d'invitation (écran `Join`)
 
-Le lien partagé depuis « Inviter » est créé par `Linking.createURL('event/' + inviteToken)` (`expo-linking`). Dans Expo Go, il ressemble à `exp://<adresse d'Expo>/--/event/<token>`. Dans une vraie app, ce serait `myevent://event/<token>` (le `scheme` de `app.json`).
+Le lien partagé depuis « Inviter » est un lien **https** vers le backend : `<EXPO_PUBLIC_BACKEND_URL>/join/<token>?app=<lien vers l'app>`. Les messageries (WhatsApp, SMS sur Android…) ne rendent cliquables que les liens `http(s)://` : un lien `exp://` ou `myevent://` y reste du simple texte.
+
+- Le lien vers l'app est créé par `Linking.createURL('event/' + inviteToken)` (`expo-linking`). Dans Expo Go, il ressemble à `exp://<adresse d'Expo>/--/event/<token>`. Dans une app installée, c'est `myevent://event/<token>` (le `scheme` de `app.json`).
+- La page `GET /join/:token` du backend (voir `docs/api.md` du backend) affiche un bouton « Ouvrir dans myEvent » qui ouvre ce lien. Sans `?app` valide, le bouton ouvre `myevent://event/<token>`.
 
 Dans [App.tsx](../App.tsx), l'option `linking` du `NavigationContainer` relie `event/:inviteToken` à l'écran [JoinScreen](../screens/event/JoinScreen.tsx). `initialRouteName` laisse l'écran de départ habituel (Accueil, Explore ou Onboarding) sous Join : le retour arrière ne tombe pas sur un écran vide.
 

@@ -71,9 +71,75 @@ function EditableRow({
       accessibilityLabel={label}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
     >
-      {icon && <Icon name={icon} size={18} />}
+      {/* case de largeur fixe : icônes et textes alignés d'une ligne à l'autre */}
+      {icon && (
+        <View style={{ width: 22, alignItems: 'center' }}>
+          <Icon name={icon} size={18} />
+        </View>
+      )}
       <View style={{ flex: 1 }}>{children}</View>
       <Icon name='edit' size={16} />
+    </Pressable>
+  );
+}
+
+// Bulle « Gérer … » : icône, texte, et « + » rose tout à droite (invitations, coorganisateurs)
+function ManageRow({
+  icon,
+  label,
+  plusLabel,
+  onPress,
+  showPlus = true,
+  disabled,
+}: {
+  icon: IconName;
+  label: string;
+  plusLabel: string;
+  onPress: () => void;
+  showPlus?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      disabled={disabled}
+    >
+      <Glass
+        rounded={radius.pill}
+        style={{
+          height: 52,
+          paddingLeft: 16,
+          paddingRight: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <Icon name={icon} />
+        <AppText variant='button'>{label}</AppText>
+        <View style={{ flex: 1 }} />
+        {/* « + » dans la bulle, tout à droite */}
+        {showPlus && (
+          <Pressable
+            onPress={onPress}
+            accessibilityRole='button'
+            accessibilityLabel={plusLabel}
+            hitSlop={8}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.rose,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name='plus' size={16} color={colors.onRose} />
+          </Pressable>
+        )}
+      </Glass>
     </Pressable>
   );
 }
@@ -418,12 +484,8 @@ export default function MyEventScreen() {
     <Screen gap={12} withTabBar footer={<StaticTabBar />}>
       {/* En-tête : retour · nom (crayon) · voir comme un invité */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {fromCreation ? (
-          // Pas de flèche retour après une création (même largeur pour garder le titre centré)
-          <View style={{ width: 44 }} />
-        ) : (
-          <IconButton icon='back' label='Retour' onPress={goBack} />
-        )}
+        {/* Pas de flèche retour après une création */}
+        {!fromCreation && <IconButton icon='back' label='Retour' onPress={goBack} />}
         <Pressable
           onPress={() => open('title')}
           accessibilityRole='button'
@@ -453,9 +515,14 @@ export default function MyEventScreen() {
         />
       </View>
 
-      {/* Couverture (bouton image) + type, puis date / lieu / description modifiables */}
+      {/* Couverture (appui → changer la photo) + type + Privé/Public, puis date / lieu / description */}
       <Glass rounded={radius.xl}>
-        <View style={{ height: 220 }}>
+        <Pressable
+          style={{ height: 220 }}
+          onPress={changeCover}
+          accessibilityRole='button'
+          accessibilityLabel='Changer la couverture'
+        >
           {event.coverImage?.url ? (
             <Image
               source={{ uri: event.coverImage.url }}
@@ -465,7 +532,7 @@ export default function MyEventScreen() {
           ) : (
             <Prune rounded={0} style={{ flex: 1 }} />
           )}
-          {/* Type (modifiable) + Privé / Public, côte à côte en haut à gauche de la photo */}
+          {/* Type (modifiable), en haut à gauche de la photo */}
           <View
             style={{
               position: 'absolute',
@@ -483,16 +550,10 @@ export default function MyEventScreen() {
             >
               <Pill label={typeLabel(event.type)} rose />
             </Pressable>
-            <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'globe'} />
           </View>
-          <View style={{ position: 'absolute', top: 10, right: 10 }}>
-            <IconButton
-              icon='image'
-              variant='rose'
-              size={36}
-              label='Changer la couverture'
-              onPress={changeCover}
-            />
+          {/* Privé / Public, en haut à droite de la photo (comme sur la maquette) */}
+          <View testID='visibility-badge' style={{ position: 'absolute', top: 12, right: 12 }}>
+            <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'globe'} />
           </View>
           {saving && !editing && (
             <View
@@ -507,7 +568,7 @@ export default function MyEventScreen() {
               <ActivityIndicator color={colors.white} />
             </View>
           )}
-        </View>
+        </Pressable>
 
         <View style={{ padding: 16, gap: 12 }}>
           {editing === 'date' ? (
@@ -600,48 +661,31 @@ export default function MyEventScreen() {
         </View>
       </Glass>
 
-      {/* Invitations (→ 04c) : une seule bulle, le nombre juste après le texte, le « + » rose tout à droite */}
-      <Pressable
+      {/* Invitations (→ 04c) */}
+      <ManageRow
+        icon='users'
+        label={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
+        plusLabel='Inviter'
         onPress={() => goToInvite()}
-        accessibilityRole='button'
+        showPlus={!isFinished}
         disabled={isFinished}
-        accessibilityLabel={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
-      >
-        <Glass
-          rounded={radius.pill}
-          style={{
-            height: 52,
-            paddingLeft: 16,
-            paddingRight: 8,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
-          <Icon name='users' />
-          <AppText variant='button'>{isFinished ? 'Ils ont participé' : 'Gérer les invitations'}</AppText>
-          <View style={{ flex: 1 }} />
-          {/* « + » dans la bulle, tout à droite */}
-          {!isFinished && (
-            <Pressable
-              onPress={() => goToInvite()}
-              accessibilityRole='button'
-              accessibilityLabel='Inviter'
-              hitSlop={8}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: colors.rose,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name='plus' size={16} color={colors.onRose} />
-            </Pressable>
-          )}
-        </Glass>
-      </Pressable>
+      />
+
+      {/* Coorganisateurs : juste sous les invitations (organisateur, coorganisateurs ; pas après l'event) */}
+      {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
+        <ManageRow
+          icon='crown'
+          label='Gérer les coorganisateurs'
+          plusLabel='Ajouter un coorganisateur'
+          onPress={() =>
+            navigation.navigate('Coorganisers', {
+              eventId: event._id,
+              title: event.title,
+              visibility: event.visibility,
+            })
+          }
+        />
+      )}
 
       {/* En personne / Virtuel : affiché, pas encore modifiable (hors sprint) */}
       <Segmented
@@ -672,27 +716,6 @@ export default function MyEventScreen() {
         />
       </View>
 
-      {/* Coorganisateurs : page dédiée, pour l'organisateur et les coorganisateurs */}
-      {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
-        <Pressable
-          onPress={() =>
-            navigation.navigate('Coorganisers', {
-              eventId: event._id,
-              title: event.title,
-              visibility: event.visibility,
-            })
-          }
-          accessibilityRole='button'
-          accessibilityLabel='Ajouter un coorganisateur'
-        >
-          <Field
-            icon='users'
-            placeholder='Ajouter un coorganisateur'
-            editable={false}
-            pointerEvents='none'
-          />
-        </Pressable>
-      )}
       <Glass
         rounded={radius.l}
         style={{
@@ -708,7 +731,7 @@ export default function MyEventScreen() {
 
       {/* Supprimer l'event : créateur uniquement, à la fin du contenu (juste au-dessus de la barre) */}
       {isCreator && (
-        <Button label='Supprimer mon événement' icon='trash' onPress={confirmDeleteEvent} />
+        <Button label='Supprimer mon événement' onPress={confirmDeleteEvent} />
       )}
 
       {/* Fenêtres d'édition */}
