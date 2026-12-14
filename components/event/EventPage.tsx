@@ -22,6 +22,7 @@ import UserRow from '../UserRow';
 import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
 import CreateCountdownModal from '../publications/CreateCountdownModal';
+import CreatePollModal from '../publications/CreatePollModal';
 import {
   EventDetailResponse,
   GuestRow,
@@ -95,6 +96,7 @@ export default function EventPage() {
 
   const [detail, setDetail] = useState<EventDetailResponse | null>(null);
   const [showCountdownForm, setShowCountdownForm] = useState(false);
+  const [showPollForm, setShowPollForm] = useState(false); // fenêtre « Nouveau sondage »
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +168,40 @@ export default function EventPage() {
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
+  const canVote = !!myRole; // sondages : tout participant qui a accepté l'invitation
+
+  // Voter à un sondage (PUT /publications/:id/vote). L'écran change tout de suite (mes votes
+  // remplacés par les options choisies), puis prend la réponse du backend ; revient en arrière en cas d'erreur.
+  const votePoll = async (publication: Publication, optionIds: string[]) => {
+    if (!publication.poll || !myId) return;
+    const previous = publications;
+    const optimistic: Publication = {
+      ...publication,
+      poll: {
+        ...publication.poll,
+        options: publication.poll.options.map((o) => ({
+          ...o,
+          votes: [
+            ...o.votes.filter((id) => id !== myId),
+            ...(optionIds.includes(o._id) ? [myId] : []),
+          ],
+        })),
+      },
+    };
+    setPublications((list) => list.map((p) => (p._id === publication._id ? optimistic : p)));
+    try {
+      const data = await apiRequest<{ publication: Publication }>(
+        `/publications/${publication._id}/vote`,
+        { token, method: 'PUT', body: { optionIds } },
+      );
+      setPublications((list) =>
+        list.map((p) => (p._id === publication._id ? data.publication : p)),
+      );
+    } catch (e) {
+      setPublications(previous);
+      Alert.alert('Vote impossible', e instanceof Error ? e.message : 'Réessaie plus tard.');
+    }
+  };
 
   // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
   const countdown = publications.find((p) => p.kind === 'countdown'); // le fil arrive déjà trié du plus récent au plus ancien
@@ -317,10 +353,16 @@ export default function EventPage() {
 
   const confirmDelete = (publication: Publication) =>
     Alert.alert(
-      publication.kind === 'countdown' ? 'Supprimer ce compte à rebours ?' : 'Supprimer ce post ?',
-      publication.kind === 'countdown'
-        ? 'Cette action est définitive.'
-        : 'Il sera supprimé avec ses photos. Cette action est définitive.',
+      publication.kind === 'poll'
+        ? 'Supprimer ce sondage ?'
+        : publication.kind === 'countdown'
+          ? 'Supprimer ce compte à rebours ?'
+          : 'Supprimer ce post ?',
+      publication.kind === 'poll'
+        ? 'Il sera supprimé avec ses votes. Cette action est définitive.'
+        : publication.kind === 'countdown'
+          ? 'Cette action est définitive.'
+          : 'Il sera supprimé avec ses photos. Cette action est définitive.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -340,8 +382,6 @@ export default function EventPage() {
         },
       ],
     );
-
-  const soon = () => Alert.alert('Bientôt disponible', 'Ce type de publication arrive bientôt.');
 
   const place =
     event.format === 'virtual'
@@ -576,6 +616,9 @@ export default function EventPage() {
           <PublicationCard
             key={p._id}
             publication={p}
+            myId={myId}
+            canVote={canVote}
+            onVote={(optionIds) => votePoll(p, optionIds)}
             canPin={isManager}
             onTogglePin={() => togglePin(p)}
             canEdit={canEdit(p)}
@@ -602,7 +645,7 @@ export default function EventPage() {
               navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
             }
           />
-          <AddButton label='Sondage' onPress={soon} />
+          <AddButton label='Sondage' onPress={() => setShowPollForm(true)} />
           <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
         </View>
       )}
@@ -616,6 +659,18 @@ export default function EventPage() {
           onPublished={(publication) => {
             setPublications((list) => [publication, ...list]);
             setShowCountdownForm(false);
+          }}
+        />
+      )}
+
+      {isManager && showPollForm && (
+        <CreatePollModal
+          eventId={event._id}
+          token={token}
+          onClose={() => setShowPollForm(false)}
+          onPublished={(publication) => {
+            setPublications((list) => [publication, ...list]);
+            setShowPollForm(false);
           }}
         />
       )}

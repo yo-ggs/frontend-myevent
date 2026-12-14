@@ -491,3 +491,60 @@ test('un coorganisateur peut publier un compte à rebours avec un texte', async 
   await fireEvent.press(screen.getByRole('button', { name: 'Oui' }));
   expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
 });
+
+test('« Sondage + » ouvre la fenêtre « Nouveau sondage » (gestionnaires)', async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Ajouter : Sondage'));
+  expect(screen.getByText('Nouveau sondage')).toBeOnTheScreen();
+});
+
+test('invité confirmé → vote à un sondage : PUT /publications/:id/vote, coche tout de suite', async () => {
+  mockRole = 'guest';
+  const poll = {
+    _id: 'poll1',
+    event: 'ev1',
+    author: lou,
+    kind: 'poll',
+    createdAt: '2026-12-09T15:00:00.000Z',
+    poll: {
+      question: 'On mange quoi ?',
+      options: [
+        { _id: 'o1', label: 'Pizzas', votes: ['u-lou'] },
+        { _id: 'o2', label: 'Raclette', votes: [] },
+      ],
+      multipleChoice: false,
+    },
+  };
+  const spy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    const body = url.endsWith('/vote')
+      ? {
+          result: true,
+          publication: {
+            ...poll,
+            poll: {
+              ...poll.poll,
+              options: [
+                { _id: 'o1', label: 'Pizzas', votes: ['u-lou'] },
+                { _id: 'o2', label: 'Raclette', votes: ['u-me'] },
+              ],
+            },
+          },
+        }
+      : url.endsWith('/publications')
+        ? { result: true, publications: [poll] }
+        : detailResponse(mockRole);
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Raclette, 0 %'));
+
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Raclette, 50 %' })).toBeChecked());
+  const voteCall = spy.mock.calls.find(([url]) => String(url).endsWith('/vote'));
+  expect(String(voteCall?.[0])).toBe('http://backend.test/publications/poll1/vote');
+  expect((voteCall?.[1] as RequestInit).method).toBe('PUT');
+  expect(JSON.parse(String((voteCall?.[1] as RequestInit).body))).toEqual({ optionIds: ['o2'] });
+});
