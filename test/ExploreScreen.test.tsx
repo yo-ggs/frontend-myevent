@@ -17,6 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
   useRoute: () => ({ name: 'Explore' }),
+  useIsFocused: () => true, // l'écran est affiché : la liste se charge
 }));
 
 jest.mock('expo-location', () => ({
