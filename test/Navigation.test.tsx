@@ -203,11 +203,14 @@ test('Accueil sépare les événements du jour et les archives par rôle', async
   today.setHours(0, 0, 0, 0);
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
+  // Un event dont l'heure est passée part dans les archives (HomeScreen) : celui du jour est à 23 h 59
+  const laterToday = new Date(today);
+  laterToday.setHours(23, 59, 0, 0);
   const events = [
     {
       _id: 'today',
       title: 'Événement du jour',
-      date: today.toISOString(),
+      date: laterToday.toISOString(),
       myRole: 'organiser',
       myStatus: 'accepted',
     },
@@ -241,7 +244,8 @@ test('Accueil sépare les événements du jour et les archives par rôle', async
   try {
     await renderWithState('abc123', true);
     const user = userEvent.setup();
-    expect(await screen.findByText('Événement du jour')).toBeOnTheScreen();
+    // À venir : affiché dans la carte « prochain event » (compte à rebours) et dans la liste
+    expect(await screen.findAllByText('Événement du jour')).toHaveLength(2);
     expect(screen.getByText('Tous mes events')).toBeOnTheScreen();
     expect(screen.queryByText('Ancien événement organisé')).toBeNull();
 
@@ -257,7 +261,7 @@ test('Accueil sépare les événements du jour et les archives par rôle', async
 
     await user.press(screen.getByLabelText('Fermer les archives'));
     expect(screen.queryByText('Archives')).toBeNull();
-    expect(screen.getByText('Événement du jour')).toBeOnTheScreen();
+    expect(screen.getAllByText('Événement du jour')).toHaveLength(2);
   } finally {
     fetchMock.mockRestore();
   }
