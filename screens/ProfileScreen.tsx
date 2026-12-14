@@ -324,7 +324,7 @@ export default function ProfileScreen() {
         />
         {error ? <AppText variant="small">{error}</AppText> : null}
       </EditModal>
-      <Screen withTabBar scroll={false}>
+      <Screen withTabBar>
         <AppText variant="titleXL" style={styles.title}>
           Profil
         </AppText>
