@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
@@ -16,7 +15,7 @@ import { NotificationsProvider } from './utils/NotificationsProvider';
 
 import { useAppFonts } from './styles/fonts';
 import { colors } from './styles/theme';
-import { AppText, LogoMark } from './components/ui';
+import { AppText, LogoMark, Prune } from './components/ui';
 
 // screens
 
@@ -142,13 +141,11 @@ export default function App() {
 
   if (!fontsLoaded || !introDone) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        {/* Fond dégradé sur tout l'écran */}
-        <Image
-          source={require('./assets/android-icon-background.png')}
-          resizeMode='stretch'
-          style={StyleSheet.absoluteFill}
-        />
+      // Fond dégradé prune sur tout l'écran (rounded={0} : pas de coins arrondis)
+      <Prune
+        rounded={0}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}
+      >
         <StatusBar style='light' />
         <LogoMark size={160} square={false} />
         {/* Le titre attend les polices, sinon il change de police en cours de route */}
@@ -157,7 +154,7 @@ export default function App() {
             myEvent
           </AppText>
         )}
-      </View>
+      </Prune>
     );
   }
 
