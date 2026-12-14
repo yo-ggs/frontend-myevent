@@ -32,7 +32,6 @@ import {
 import { IconName } from '../../components/ui/Icon';
 import Pill from '../../components/event/Pill';
 import EditModal from '../../components/event/EditModal';
-import { StaticTabBar } from '../../components/TabBar';
 import { EventDetailResponse, EventItem, EventType } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
@@ -256,8 +255,8 @@ export default function MyEventScreen() {
     };
   }, [draftText, editing, format, addressChosen]);
 
-  // Après une création : pas de geste de balayage (iPhone) ni de bouton retour (Android).
-  // On quitte l'écran par la barre d'onglets du bas ou par l'œil « Voir comme un invité ».
+  // Après une création : pas de geste de balayage (iPhone) ni de bouton retour (Android),
+  // qui ramèneraient au formulaire de création. On quitte par la flèche retour (→ page de l'event).
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !fromCreation });
   }, [navigation, fromCreation]);
@@ -269,10 +268,17 @@ export default function MyEventScreen() {
     }, [fromCreation]),
   );
 
-  const goBack = () =>
-    navigation.canGoBack()
-      ? navigation.goBack()
-      : navigation.reset({ index: 0, routes: [{ name: 'TabNavigator' }] });
+  const goBack = () => {
+    // Juste après une création : page de l'event, avec l'accueil derrière (pas le formulaire)
+    if (fromCreation) {
+      return navigation.reset({
+        index: 1,
+        routes: [{ name: 'TabNavigator' }, { name: 'EventDetail', params: { eventId } }],
+      });
+    }
+    if (navigation.canGoBack()) return navigation.goBack();
+    navigation.reset({ index: 0, routes: [{ name: 'TabNavigator' }] });
+  };
 
   // Chargement / erreur / pas le droit de modifier
   if (loading || !detail || !canManage(detail.myRole)) {
@@ -480,12 +486,12 @@ export default function MyEventScreen() {
   const isPrivate = event.visibility === 'private';
 
   return (
-    // Barre de navigation en bas (comme sur la maquette) : withTabBar laisse la place en bas du contenu
-    <Screen gap={12} withTabBar footer={<StaticTabBar />}>
+    // Pas de barre d'onglets : écran de réglage, on en sort par le bouton retour
+    <Screen gap={12}>
       {/* En-tête : retour · nom (crayon) · voir comme un invité */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {/* Pas de flèche retour après une création */}
-        {!fromCreation && <IconButton icon='back' label='Retour' onPress={goBack} />}
+        <IconButton icon='back' label='Retour' onPress={goBack} />
         <Pressable
           onPress={() => open('title')}
           accessibilityRole='button'

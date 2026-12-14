@@ -402,12 +402,12 @@ test("invité (guest) → message « réservé » au lieu de l'écran d'édition
   expect(screen.queryByText('Gérer les invitations')).toBeNull();
 });
 
-test("barre de navigation en bas : un appui sur Explorer ramène à l'onglet Explorer", async () => {
+test("pas de barre d'onglets en bas (écran de réglage)", async () => {
   fetchMock('organiser');
   await renderAs('u-createur');
   await screen.findByText('Rooftop d’hiver');
-  await fireEvent.press(screen.getByLabelText('Explorer'));
-  expect(mockNavigation.navigate).toHaveBeenCalledWith('TabNavigator', { screen: 'ExploreTab' });
+  expect(screen.queryByLabelText('Explorer')).toBeNull();
+  expect(screen.queryByLabelText('Accueil')).toBeNull();
 });
 
 describe('ouvert juste après la création (fromCreation)', () => {
@@ -415,15 +415,19 @@ describe('ouvert juste après la création (fromCreation)', () => {
     mockParams = { eventId: 'ev1' };
   });
 
-  test('pas de flèche retour, et le geste de retour est désactivé', async () => {
+  test('geste de retour désactivé ; la flèche retour mène à la page de l’event (accueil derrière)', async () => {
     mockParams = { eventId: 'ev1', fromCreation: true };
     fetchMock('organiser');
     await renderAs('u-createur');
     await screen.findByText(/Rooftop/);
-    expect(screen.queryByLabelText('Retour')).toBeNull();
     expect(mockNavigation.setOptions).toHaveBeenCalledWith({ gestureEnabled: false });
-    // la barre d'onglets reste là pour quitter l'écran
-    expect(screen.getByLabelText('Accueil')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByLabelText('Retour'));
+    expect(mockNavigation.reset).toHaveBeenCalledWith({
+      index: 1,
+      routes: [{ name: 'TabNavigator' }, { name: 'EventDetail', params: { eventId: 'ev1' } }],
+    });
+    expect(mockNavigation.goBack).not.toHaveBeenCalled(); // pas de retour au formulaire de création
   });
 
   test('ouvert depuis le détail (crayon) : la flèche retour est là', async () => {
