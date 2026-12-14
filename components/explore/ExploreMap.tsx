@@ -90,7 +90,7 @@ type Props = {
   query?: string;
   types?: string[];
   cities?: ExploreCity[];
-  dates?: DateRange | null;
+  dates?: DateRange[];
   withTabBar?: boolean; // dans l'onglet Explorer : la fiche se pose au-dessus de la barre d'onglets
   onBack: () => void; // chevron « < » : retour à la liste
   onOpenEvent: (eventId: string) => void; // appui sur la fiche de l'event
@@ -102,7 +102,7 @@ export default function ExploreMap({
   query = '',
   types = [],
   cities = [],
-  dates = null,
+  dates = [],
   withTabBar,
   onBack,
   onOpenEvent,
@@ -126,7 +126,7 @@ export default function ExploreMap({
   // si son contenu n'a pas changé)
   const typesKey = types.join('|');
   const citiesKey = cities.map((chosen) => chosen.code).join('|');
-  const dateKey = dates ? dates.from.toISOString() + '|' + dates.to.toISOString() : null;
+  const dateKey = dates.map(({ from, to }) => from.toISOString() + '/' + to.toISOString()).join('|');
 
   // Pas de ville : on demande la position de l'utilisateur (refusée → toute la France, sans distances)
   useEffect(() => {
@@ -189,7 +189,7 @@ export default function ExploreMap({
     [
       cities.map((chosen) => chosen.name).join(', '),
       types.map(typeLabel).join(', '),
-      dates ? formatDateRange(dates) : '',
+      dates.map(formatDateRange).join(', '),
       query.trim() ? `« ${query.trim()} »` : '',
     ]
       .filter(Boolean)

@@ -44,7 +44,8 @@ export default function ExploreScreen() {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const [query, setQuery] = useState('');
   const [types, setTypes] = useState<string[]>([]); // types choisis (l'un ou l'autre)
-  const [dates, setDates] = useState<DateRange | null>(null); // plage de jours (un seul jour : from = to)
+  // plages de jours choisies (l'une ou l'autre) ; un seul jour : from = to
+  const [dates, setDates] = useState<DateRange[]>([]);
   const [cities, setCities] = useState<ExploreCity[]>([]); // villes choisies (l'une ou l'autre)
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
   // dateFrom puis dateTo : deux calendriers à la suite pour choisir la plage
@@ -57,8 +58,9 @@ export default function ExploreScreen() {
   // Une seule ville : distances depuis elle. Plusieurs (ou aucune) : depuis la position de l'utilisateur.
   const city = cities.length === 1 ? cities[0] : null;
   const origin = city ?? deviceLocation;
-  // 6 filtres au plus (types + villes + plage de dates) : au-delà, il faut en retirer un
-  const filterCount = types.length + cities.length + (dates ? 1 : 0);
+  // 6 filtres au plus (types + villes + plages de dates) : au-delà, il faut en retirer un
+  const filterCount = types.length + cities.length + dates.length;
+  const lastRange = dates[dates.length - 1]; // plage en cours de choix (calendrier de fin)
   const filtersFull = filterCount >= MAX_EXPLORE_FILTERS;
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function ExploreScreen() {
       if (state && state.routes[state.index]?.name !== 'ExploreTab') {
         setQuery('');
         setTypes([]);
-        setDates(null);
+        setDates([]);
         setCities([]);
         setPicker(null);
         setView('list');
@@ -181,8 +183,8 @@ export default function ExploreScreen() {
         <IconButton
           icon='calendar'
           label='Filtrer par date'
-          // déjà une plage : on la remplace (pas un filtre de plus)
-          onPress={() => (dates || !filtersFull) && setPicker('dateFrom')}
+          // chaque appui ajoute une plage de dates
+          onPress={() => !filtersFull && setPicker('dateFrom')}
         />
       </View>
 
@@ -218,9 +220,14 @@ export default function ExploreScreen() {
               onPress={() => setCities((list) => list.filter((value) => value.code !== chosen.code))}
             />
           ))}
-          {dates && (
-            <Chip active label={formatDateRange(dates) + ' ×'} onPress={() => setDates(null)} />
-          )}
+          {dates.map((range, index) => (
+            <Chip
+              key={'dates-' + index}
+              active
+              label={formatDateRange(range) + ' ×'}
+              onPress={() => setDates((list) => list.filter((_, i) => i !== index))}
+            />
+          ))}
         </View>
       )}
       {filtersFull && (
@@ -290,15 +297,15 @@ export default function ExploreScreen() {
 
       {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
 
-      {/* Plage de dates : calendrier « début » puis, à sa fermeture, calendrier « fin ».
-          Annuler la fin → recherche sur le seul jour de début */}
+      {/* Nouvelle plage de dates : calendrier « début » puis, à sa fermeture, calendrier « fin ».
+          Annuler la fin → la plage est le seul jour de début */}
       <DateTimePickerModal
         isVisible={picker === 'dateFrom' || picker === 'dateTo'}
         mode='date'
-        date={(picker === 'dateTo' ? dates?.to : dates?.from) ?? new Date()}
+        date={(picker === 'dateTo' ? lastRange?.from : undefined) ?? new Date()}
         // Mêmes réglages que la date à la création d'un event (CreateEventScreen)
         // on cherche une sortie à venir ; la fin ne peut pas être avant le début
-        minimumDate={picker === 'dateTo' && dates ? dates.from : new Date()}
+        minimumDate={picker === 'dateTo' && lastRange ? lastRange.from : new Date()}
         display={Platform.OS === 'ios' ? 'inline' : 'default'}
         locale='fr-FR'
         themeVariant='light'
@@ -308,10 +315,14 @@ export default function ExploreScreen() {
         cancelTextIOS='Annuler'
         onConfirm={(value) => {
           if (picker === 'dateFrom') {
-            setDates({ from: value, to: value }); // un seul jour tant que la fin n'est pas choisie
+            // nouvelle plage à la fin de la liste : un seul jour tant que la fin n'est pas choisie
+            setDates((list) => [...list, { from: value, to: value }]);
             askEndDate.current = true;
           } else {
-            setDates((current) => current && { from: current.from, to: value });
+            // fin de la dernière plage ajoutée
+            setDates((list) =>
+              list.map((range, i) => (i === list.length - 1 ? { ...range, to: value } : range)),
+            );
           }
           setPicker(null);
         }}

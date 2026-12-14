@@ -144,7 +144,7 @@ test('pin : fond rose clair, prune pour l’event sélectionné', async () => {
 
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {
   const day = new Date(2026, 11, 19, 15, 0);
-  mockParams = { query: '', types: ['concert'], cities: [LYON], dates: { from: day, to: day } };
+  mockParams = { query: '', types: ['concert'], cities: [LYON], dates: [{ from: day, to: day }] };
   const spy = mockBackend();
   await renderScreen();
 
@@ -166,7 +166,7 @@ test('les critères de la liste (ville, type, date) partent dans la recherche', 
 test('plage de dates → du premier jour à minuit au lendemain du dernier, « 19/12 → 23/12 »', async () => {
   const from = new Date(2026, 11, 19, 15, 0);
   const to = new Date(2026, 11, 23, 10, 0);
-  mockParams = { cities: [LYON], dates: { from, to } };
+  mockParams = { cities: [LYON], dates: [{ from, to }] };
   const spy = mockBackend();
   await renderScreen();
 
@@ -192,11 +192,35 @@ test('plusieurs types et plusieurs villes → paramètres répétés, carte cent
   expect(screen.getByText('Lyon, Paris · Concert, Apéro')).toBeOnTheScreen();
 });
 
+test('deux plages de dates → deux paires dateFrom / dateTo, « 19/12 → 20/12, 26/12 »', async () => {
+  mockParams = {
+    cities: [LYON],
+    dates: [
+      { from: new Date(2026, 11, 19), to: new Date(2026, 11, 20) },
+      { from: new Date(2026, 11, 26), to: new Date(2026, 11, 26) },
+    ],
+  };
+  const spy = mockBackend();
+  await renderScreen();
+
+  await screen.findByTestId('marker-e1');
+  const params = sentParams(spy);
+  expect(params.getAll('dateFrom')).toEqual([
+    new Date(2026, 11, 19).toISOString(),
+    new Date(2026, 11, 26).toISOString(),
+  ]);
+  expect(params.getAll('dateTo')).toEqual([
+    new Date(2026, 11, 21).toISOString(),
+    new Date(2026, 11, 27).toISOString(),
+  ]);
+  expect(screen.getByText('Lyon · 19/12 → 20/12, 26/12/2026')).toBeOnTheScreen();
+});
+
 test('type et date sans ville → c’est la position de l’utilisateur qui compte', async () => {
   mockParams = {
     types: ['apero'],
     cities: [],
-    dates: { from: new Date(2026, 11, 19), to: new Date(2026, 11, 19) },
+    dates: [{ from: new Date(2026, 11, 19), to: new Date(2026, 11, 19) }],
   };
   const spy = mockBackend();
   await renderScreen();

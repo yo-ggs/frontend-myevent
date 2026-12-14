@@ -79,11 +79,11 @@ export type ExploreFilters = {
   query?: string;
   types?: string[]; // l'un de ces types
   cities?: ExploreCity[]; // l'une de ces villes
-  dates?: DateRange | null; // plage de jours choisie (from = to : un seul jour)
+  dates?: DateRange[]; // l'une de ces plages de jours (from = to : un seul jour)
   origin?: ExploreOrigin | null; // ville choisie, sinon position de l'utilisateur
 };
 
-// Filtres actifs d'Explorer (types + villes + plage de dates) : 6 au plus
+// Filtres actifs d'Explorer (types + villes + plages de dates) : 6 au plus
 export const MAX_EXPLORE_FILTERS = 6;
 
 // Paramètres de GET /events/explore : même recherche pour la liste et la carte
@@ -91,23 +91,23 @@ export function exploreParams({
   query = '',
   types = [],
   cities = [],
-  dates,
+  dates = [],
   origin,
 }: ExploreFilters) {
   const params = new URLSearchParams({ q: query.trim() });
   // paramètres répétés : type=concert&type=apero, city=Lyon&city=Paris
   types.forEach((type) => params.append('type', type));
   cities.forEach((city) => params.append('city', city.name));
-  if (dates) {
-    // du premier jour à minuit jusqu'au lendemain du dernier jour à minuit
-    const start = new Date(dates.from);
+  // une paire dateFrom / dateTo par plage : du premier jour à minuit au lendemain du dernier à minuit
+  dates.forEach(({ from, to }) => {
+    const start = new Date(from);
     start.setHours(0, 0, 0, 0);
-    const end = new Date(dates.to);
+    const end = new Date(to);
     end.setHours(0, 0, 0, 0);
     end.setDate(end.getDate() + 1);
-    params.set('dateFrom', start.toISOString());
-    params.set('dateTo', end.toISOString());
-  }
+    params.append('dateFrom', start.toISOString());
+    params.append('dateTo', end.toISOString());
+  });
   if (origin) {
     params.set('lat', String(origin.latitude));
     params.set('lng', String(origin.longitude));

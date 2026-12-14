@@ -180,3 +180,28 @@ test('6 filtres au plus : message, et « Type » n’ouvre plus la fenêtre', as
   await fireEvent.press(screen.getByRole('button', { name: 'Anniv ×' }));
   expect(screen.queryByText(/6 filtres maximum/)).toBeNull();
 });
+
+test('plusieurs plages de dates : chaque appui sur le calendrier en ajoute une, avec sa pastille', async () => {
+  await renderScreen();
+  const picker = () => mockPicker.mock.lastCall[0];
+  // Ajoute une plage : début, puis fin dans le calendrier qui s'ouvre ensuite
+  const addRange = async (from: Date, to: Date) => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Filtrer par date' }));
+    await act(async () => picker().onConfirm(from));
+    await act(async () => {
+      picker().onHide();
+      jest.runOnlyPendingTimers();
+    });
+    await act(async () => picker().onConfirm(to));
+  };
+
+  await addRange(new Date(2030, 11, 19), new Date(2030, 11, 20));
+  await addRange(new Date(2030, 11, 26), new Date(2030, 11, 28));
+
+  expect(screen.getByRole('button', { name: '19/12 → 20/12 ×' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: '26/12 → 28/12 ×' })).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: '19/12 → 20/12 ×' }));
+  expect(screen.queryByRole('button', { name: '19/12 → 20/12 ×' })).toBeNull();
+  expect(screen.getByRole('button', { name: '26/12 → 28/12 ×' })).toBeOnTheScreen();
+});
