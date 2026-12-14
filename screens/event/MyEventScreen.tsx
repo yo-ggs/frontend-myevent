@@ -486,22 +486,6 @@ export default function MyEventScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {/* Pas de flèche retour après une création */}
         {!fromCreation && <IconButton icon='back' label='Retour' onPress={goBack} />}
-        {/* Badge Privé / Public (déplacé de la photo vers l'en-tête, comme sur la maquette) */}
-        <Glass
-          rounded={radius.m}
-          style={{
-            height: 44,
-            paddingHorizontal: 10,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <View testID='visibility-badge' style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name={isPrivate ? 'lock' : 'globe'} size={13} />
-            <AppText variant='micro'>{isPrivate ? 'Privé' : 'Public'}</AppText>
-          </View>
-        </Glass>
         <Pressable
           onPress={() => open('title')}
           accessibilityRole='button'
@@ -531,9 +515,14 @@ export default function MyEventScreen() {
         />
       </View>
 
-      {/* Couverture (bouton image) + type, puis date / lieu / description modifiables */}
+      {/* Couverture (appui → changer la photo) + type + Privé/Public, puis date / lieu / description */}
       <Glass rounded={radius.xl}>
-        <View style={{ height: 220 }}>
+        <Pressable
+          style={{ height: 220 }}
+          onPress={changeCover}
+          accessibilityRole='button'
+          accessibilityLabel='Changer la couverture'
+        >
           {event.coverImage?.url ? (
             <Image
               source={{ uri: event.coverImage.url }}
@@ -543,7 +532,7 @@ export default function MyEventScreen() {
           ) : (
             <Prune rounded={0} style={{ flex: 1 }} />
           )}
-          {/* Type (modifiable) + Privé / Public, côte à côte en haut à gauche de la photo */}
+          {/* Type (modifiable), en haut à gauche de la photo */}
           <View
             style={{
               position: 'absolute',
@@ -562,14 +551,9 @@ export default function MyEventScreen() {
               <Pill label={typeLabel(event.type)} rose />
             </Pressable>
           </View>
-          <View style={{ position: 'absolute', top: 10, right: 10 }}>
-            <IconButton
-              icon='image'
-              variant='rose'
-              size={36}
-              label='Changer la couverture'
-              onPress={changeCover}
-            />
+          {/* Privé / Public, en haut à droite de la photo (comme sur la maquette) */}
+          <View testID='visibility-badge' style={{ position: 'absolute', top: 12, right: 12 }}>
+            <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'globe'} />
           </View>
           {saving && !editing && (
             <View
@@ -584,7 +568,7 @@ export default function MyEventScreen() {
               <ActivityIndicator color={colors.white} />
             </View>
           )}
-        </View>
+        </Pressable>
 
         <View style={{ padding: 16, gap: 12 }}>
           {editing === 'date' ? (
