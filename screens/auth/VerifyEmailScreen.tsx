@@ -33,6 +33,7 @@ export default function VerifyEmailScreen() {
   );
   // E-mail validé : explosion de confettis, puis l'Accueil (voir <Explosion />)
   const [verified, setVerified] = useState(false);
+  const [loading, setLoading] = useState(false); // renvoi en cours : roue d'attente sur le bouton
 
   // Polling : toutes les 3 secondes, demande au backend (GET /users/me) si le compte est validé.
   // Dès que l'utilisateur a cliqué sur le lien de l'e-mail, isVerified passe à true
@@ -59,6 +60,7 @@ export default function VerifyEmailScreen() {
 
   // Renvoie un nouvel e-mail (POST /users/resend-email) : l'ancien lien ne fonctionne plus
   const handleResend = async () => {
+    setLoading(true);
     try {
       const response = await fetch(`${BACKEND_URL}/users/resend-email`, {
         method: 'POST',
@@ -68,6 +70,8 @@ export default function VerifyEmailScreen() {
       Alert.alert('E-mail', data.result ? "Un nouveau lien t'a été envoyé." : data.error);
     } catch (error) {
       Alert.alert('Erreur', 'Impossible de joindre le serveur.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -122,7 +126,7 @@ export default function VerifyEmailScreen() {
                 autoCorrect={false}
                 textContentType="emailAddress"
               />
-              <Button label="Renvoyer l'e-mail" onPress={handleResend} />
+              <Button label="Renvoyer l'e-mail" onPress={handleResend} loading={loading} />
             </View>
 
             <View style={styles.footer}>

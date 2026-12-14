@@ -99,7 +99,7 @@ test('sans critère : position de l’utilisateur envoyée, un marqueur par even
   for (const id of ['marker-e1', 'marker-e2']) {
     expect(within(screen.getByTestId(id)).getByTestId('pin-icon')).toBeOnTheScreen();
   }
-  expect(screen.getByText('Lieux · type · date')).toBeOnTheScreen();
+  expect(screen.getByText('Lieux · Type · Date')).toBeOnTheScreen();
 
   const params = sentParams(spy);
   expect(params.get('lat')).toBe('48.85');
