@@ -239,7 +239,7 @@ test('Retirer (ou appui sur « Ajouté ») → la personne sort de la liste', as
 
 // ---------- Envoi ----------
 
-test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » bloqués', async () => {
+test('Envoyer → POST /events/:id/invite, liste et champ vidés, boutons « Invité » bloqués', async () => {
   mockBackend({ result: true, invited: ['u-bob', 'u-bea'], alreadyParticipants: [] });
   await renderScreen();
   await search('ma');
@@ -257,6 +257,13 @@ test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » b
 
   expect(screen.queryByText('Liste d’invitation à envoyer')).toBeNull();
   expect(sendButton()).toBeDisabled();
+
+  // le champ de recherche est vidé, les résultats disparaissent
+  expect(screen.getByPlaceholderText('Chercher un nom…')).toHaveDisplayValue('');
+  expect(screen.queryByText('Bob Martin')).toBeNull();
+
+  // en recherchant à nouveau, les personnes invitées sont en « Invité »
+  await search('ma');
   const invited = buttons(/Invité/);
   expect(invited).toHaveLength(2);
   invited.forEach((b) => expect(b).toBeDisabled());
@@ -274,6 +281,7 @@ test('personne déjà participante → signalée et bloquée en « Invité »', 
   await fireEvent.press(sendButton());
 
   expect(await screen.findByText('1 déjà invité(s).')).toBeOnTheScreen();
+  await search('ma'); // le champ a été vidé : on recherche à nouveau
   expect(button(/Invité/)).toBeDisabled();
   expect(explosionShown(false)).toBe(false); // personne de nouveau : pas de confettis
 });
