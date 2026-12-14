@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import CountdownDigits from '../components/publications/CountdownDigits';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -247,14 +248,6 @@ export default function HomeScreen() {
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
   const nextEvent = events.find((event) => event.myStatus !== 'invited' && eventTime(event) > now);
   const nextEventCover = nextEvent?.coverImage?.url?.trim();
-  const millisecondsLeft = nextEvent ? eventTime(nextEvent) - now : 0;
-  const secondsLeft = Math.ceil(millisecondsLeft / 1000);
-  const countdown = [
-    { label: 'jours', value: Math.floor(secondsLeft / 86400) },
-    { label: 'heures', value: Math.floor(secondsLeft / 3600) % 24 },
-    { label: 'min', value: Math.floor(secondsLeft / 60) % 60 },
-    { label: 'sec', value: secondsLeft % 60 },
-  ];
   // Les événements restent sur l’accueil jusqu’à la fin de leur journée locale.
   const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const archivedEvents = events
@@ -333,23 +326,7 @@ export default function HomeScreen() {
               <AppText variant='small' style={styles.onPruneSecondary}>
                 {eventFormat.format(eventTime(nextEvent))} · {eventPlace(nextEvent)}
               </AppText>
-              <View style={styles.countdown}>
-                {countdown.map(({ label, value }) => (
-                  <View key={label} style={styles.countdownCell}>
-                    <AppText
-                      variant='titleM'
-                      style={styles.digits}
-                      adjustsFontSizeToFit
-                      numberOfLines={1}
-                    >
-                      {String(value).padStart(2, '0')}
-                    </AppText>
-                    <AppText variant='micro' style={styles.onPruneSecondary}>
-                      {label}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
+              <CountdownDigits target={eventTime(nextEvent)} now={now} />
             </View>
           </Prune>
         </Pressable>
@@ -476,16 +453,6 @@ const styles = StyleSheet.create({
   hero: { padding: space.l, gap: space.s },
   onPrune: { color: colors.onPrune },
   onPruneSecondary: { color: colors.onPruneSecondary },
-  countdown: { flexDirection: 'row', gap: space.xs, marginTop: space.xs },
-  countdownCell: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: radius.s,
-    paddingVertical: space.s,
-    alignItems: 'center',
-    backgroundColor: colors.pruneCell,
-  },
-  digits: { color: colors.onPrune, paddingHorizontal: space.xs },
   filters: { alignItems: 'center', gap: space.xs, paddingRight: space.xs },
   modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,16,34,0.35)' },
   sheet: {

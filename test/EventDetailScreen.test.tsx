@@ -37,6 +37,7 @@ const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url:
 
 // Titre de l'event (un test le remplace par un titre long)
 let mockTitle = 'Rooftop d’hiver';
+let mockFinished = false;
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -45,7 +46,7 @@ const detailResponse = (myRole: string | null) => ({
     _id: 'ev1',
     title: mockTitle,
     type: 'autre',
-    date: '2026-12-12T21:00:00.000Z',
+    date: mockFinished ? '2000-12-12T21:00:00.000Z' : '2099-12-12T21:00:00.000Z',
     format: 'inPerson',
     location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
     visibility: 'private',
@@ -53,6 +54,7 @@ const detailResponse = (myRole: string | null) => ({
     description: 'Vin chaud, DJ set et vue sur la ville.',
     organiser: user1,
   },
+  isFinished: mockFinished,
   myRole,
   myStatus: myRole ? (mockStatus ?? 'accepted') : null,
   participants: [
@@ -401,4 +403,40 @@ test('photo de profil : affichée dans « Les invités » et sur ses posts (sino
   expect(rendered.split(LOU_PHOTO).length - 1).toBe(2);
   // Sam n'a pas de photo : ses initiales restent affichées
   expect(screen.getAllByText('SL').length).toBeGreaterThan(0);
+});
+
+test('une fiche terminée affiche son historique et masque la participation', async () => {
+  mockFinished = true;
+  mockRole = 'guest';
+  fetchMock();
+  try {
+    await renderScreen();
+    expect(await screen.findByText('EVENT TERMINÉ')).toBeOnTheScreen();
+    expect(screen.getByText('Ils ont participé')).toBeOnTheScreen();
+    expect(screen.queryByRole('switch', { name: 'Je participe' })).toBeNull();
+  } finally {
+    mockFinished = false;
+  }
+});
+
+test('un coorganisateur peut publier un compte à rebours avec un texte', async () => {
+  mockRole = 'coorganiser';
+  const spy = fetchMock();
+  const responses = spy.getMockImplementation();
+  spy.mockImplementation(async (input, options) => {
+    if (options?.method !== 'POST') return responses!(input, options);
+    const body = JSON.parse(String(options.body));
+    expect(body.kind).toBe('countdown');
+    expect(body.countdownText).toBe('Ouverture des portes');
+    expect(Date.parse(body.countdownTo)).toBeGreaterThan(Date.now());
+    return {
+      ok: true,
+      json: async () => ({ result: true, publication: { _id: 'countdown-new', ...body } }),
+    } as Response;
+  });
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Ajouter : Compte à rebours'));
+  await fireEvent.changeText(screen.getByLabelText('Texte du compte à rebours'), 'Ouverture des portes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Publier' }));
+  expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
 });
