@@ -15,6 +15,7 @@ export type IconName =
   | 'pin'
   | 'clock'
   | 'heart'
+  | 'heartFull'
   | 'message'
   | 'chat'
   | 'image'
@@ -62,6 +63,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   pin: 'map-marker',
   clock: 'clock-o',
   heart: 'heart-o',
+  heartFull: 'heart',
   message: 'comment-o',
   chat: 'comments-o',
   image: 'image',

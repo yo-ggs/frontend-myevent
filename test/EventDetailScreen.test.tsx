@@ -38,6 +38,7 @@ const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url:
 // Titre de l'event (un test le remplace par un titre long)
 let mockTitle = 'Rooftop d’hiver';
 let mockFinished = false;
+let mockVisibility = 'private';
 let mockOrganiser = user1; // organisateur de l'event (user1 = l'utilisateur connecté)
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
@@ -50,7 +51,7 @@ const detailResponse = (myRole: string | null) => ({
     date: mockFinished ? '2000-12-12T21:00:00.000Z' : '2099-12-12T21:00:00.000Z',
     format: 'inPerson',
     location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
-    visibility: 'private',
+    visibility: mockVisibility,
     showGuestList: true,
     description: 'Vin chaud, DJ set et vue sur la ville.',
     organiser: mockOrganiser,
@@ -109,7 +110,7 @@ const fetchMock = () =>
       ? feedResponse
       : url.endsWith('/participants')
         ? { result: true, participants: mockGuestRows }
-        : url.includes('/pin') || url.endsWith('/participation')
+        : url.includes('/pin') || url.endsWith('/participation') || url.endsWith('/join')
           ? { result: true }
           : detailResponse(mockRole);
     return { ok: true, status: 200, json: async () => body } as Response;
@@ -144,6 +145,8 @@ afterEach(() => {
   mockReset.mockClear();
   (Explosion as jest.Mock).mockClear();
   mockStatus = null;
+  mockVisibility = 'private';
+  mockFinished = false;
   mockGuestRows = [];
   mockTitle = 'Rooftop d’hiver';
   mockOrganiser = user1;
@@ -547,4 +550,32 @@ test('invité confirmé → vote à un sondage : PUT /publications/:id/vote, coc
   expect(String(voteCall?.[0])).toBe('http://backend.test/publications/poll1/vote');
   expect((voteCall?.[1] as RequestInit).method).toBe('PUT');
   expect(JSON.parse(String((voteCall?.[1] as RequestInit).body))).toEqual({ optionIds: ['o2'] });
+});
+
+test('event public dont je ne fais pas partie → « Je ne participe pas » ; un appui rejoint l’event', async () => {
+  mockRole = null; // pas de participation
+  mockVisibility = 'public';
+  const spy = fetchMock();
+  await renderScreen();
+
+  const toggle = screen.getByRole('switch');
+  expect(toggle).toHaveAccessibleName('Je ne participe pas');
+  expect(toggle).not.toBeChecked();
+  expect(screen.queryByLabelText('Quitter l’événement')).toBeNull();
+
+  await fireEvent.press(toggle);
+  await waitFor(() => {
+    const joinCall = spy.mock.calls.find(([url]) => String(url).endsWith('/join'));
+    expect(String(joinCall?.[0])).toBe('http://backend.test/events/ev1/join');
+    expect((joinCall?.[1] as RequestInit).method).toBe('POST');
+  });
+});
+
+test('event public terminé, sans participation → pas d’interrupteur', async () => {
+  mockRole = null;
+  mockVisibility = 'public';
+  mockFinished = true;
+  fetchMock();
+  await renderScreen();
+  expect(screen.queryByRole('switch')).toBeNull();
 });
