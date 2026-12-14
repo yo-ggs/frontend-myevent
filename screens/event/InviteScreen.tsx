@@ -53,8 +53,10 @@ export default function InviteScreen() {
   const [loading, setLoading] = useState(false);
   const [celebrate, setCelebrate] = useState(false); // explosion de confettis après l'envoi
 
-  // Dans Expo Go : exp://…/--/event/<token>. L'app l'ouvre sur l'écran Join
-  const inviteLink = Linking.createURL(`event/${inviteToken}`);
+  // Lien https, cliquable dans toutes les messageries : la page /join du backend ouvre l'app (écran Join).
+  // appLink = exp://…/--/event/<token> dans Expo Go, myevent://event/<token> dans une app installée
+  const appLink = Linking.createURL(`event/${inviteToken}`);
+  const inviteLink = `${BACKEND_URL}/join/${inviteToken}?app=${encodeURIComponent(appLink)}`;
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
 
   // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend

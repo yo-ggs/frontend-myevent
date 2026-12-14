@@ -52,7 +52,14 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Pourquoi** : c'est le module officiel d'Expo, il marche dans Expo Go. Le même code donnera `myevent://…` dans une vraie app, sans rien changer. Un lien `https` demanderait un nom de domaine et une page de redirection.
 - **Conséquence** : le lien n'ouvre l'app que sur un téléphone qui a Expo Go et le projet lancé (`npx expo start --tunnel` pour un autre réseau). Si une messagerie n'affiche pas les liens `exp://` comme cliquables, on pourra ajouter plus tard une route `https` de redirection sur le backend (`/i/:token`).
 
-## Copier le lien : `expo-clipboard`
+## Lien d'invitation en https : page `/join` du backend (14/12)
+
+- **Contexte** : sur Android, les messageries n'affichent pas les liens `exp://` ou `myevent://` comme cliquables. Une coéquipière, qui lance l'app hors d'Expo Go, partageait `myevent://event/<token>` : impossible de cliquer dessus.
+- **Décision** : le lien partagé devient `<backend>/join/<token>?app=<lien createURL>`. La page du backend affiche un bouton qui ouvre l'app avec ce lien. Elle n'accepte que `exp://` et `myevent://`, sinon le bouton ouvre `myevent://event/<token>`.
+- **Pourquoi** : un lien https est cliquable partout et le backend est déjà en ligne sur Render. Le paramètre `?app` garde Expo Go utilisable pour la démo. Les App Links (Android) et Universal Links (iOS), qui ouvrent l'app sans page intermédiaire, demandent un nom de domaine et un vrai build : trop lourd pour le projet.
+- **Conséquence** : l'invité passe par une page web et appuie sur un bouton. Le premier clic peut prendre ~30 s si Render est endormi (offre gratuite). Dans Expo Go, il faut toujours le même Wi-Fi que la personne qui partage, ou `npx expo start --tunnel`.
+
+
 
 - **Contexte** : le bouton « Copier » de l'écran « Inviter » doit mettre le lien dans le presse-papiers. Le `Clipboard` intégré à React Native a été retiré.
 - **Décision** : `expo-clipboard`, installé avec `npx expo install expo-clipboard`.
