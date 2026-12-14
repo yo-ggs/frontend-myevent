@@ -230,7 +230,8 @@ export default function CoorganisersScreen() {
       setMessage(
         count > 1 ? `${count} demandes envoyées.` : count === 1 ? '1 demande envoyée.' : '',
       );
-      await load();
+      await load(); // laisse aussi l'écran se mettre à jour (liste vide) avant de partir
+      navigation.navigate('MyEvent', { eventId }); // retour sur la page de modif de l'event
     } catch (e) {
       setError(errorText(e));
     } finally {

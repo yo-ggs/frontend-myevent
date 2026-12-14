@@ -143,6 +143,8 @@ test('organisateur : chercher, ajouter à la liste, puis envoyer les demandes', 
   expect(calls(spy, 'POST')).toEqual([
     { url: expect.stringContaining('/events/ev1/coorganisers'), body: { userIds: ['u-karim'] } },
   ]);
+  // retour sur la page de modif de l'event
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', { eventId: 'ev1' });
 });
 
 test('après l’envoi des demandes, le champ de recherche se vide', async () => {
