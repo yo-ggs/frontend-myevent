@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import user from '../reducers/user';
+import ExploreScreen from '../screens/explore/ExploreScreen';
+
+// Sélecteur de date d'Explorer : mêmes réglages qu'à la création d'un event.
+// Le sélecteur est remplacé par un faux qui garde ses props (pour les vérifier).
+
+const mockPicker = jest.fn();
+jest.mock('react-native-modal-datetime-picker', () => (props: { isVisible: boolean }) => {
+  mockPicker(props);
+  return null;
+});
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
+  useRoute: () => ({ name: 'Explore' }),
+}));
+
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
+  getForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
+  getCurrentPositionAsync: jest.fn(),
+}));
+
+afterEach(() => jest.restoreAllMocks());
+
+const renderScreen = async () => {
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ result: true, events: [] }),
+  } as Response);
+  const store = configureStore({
+    reducer: { user },
+    preloadedState: {
+      user: { value: { token: null, email: '', photos: [], profile: null } },
+    },
+  });
+  await render(
+    <Provider store={store}>
+      <ExploreScreen />
+    </Provider>,
+  );
+};
+
+test('« Carte » affiche la carte dans le même écran, le chevron revient à la liste', async () => {
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Carte' }));
+  expect(await screen.findByText('Lieux · type · date')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Rechercher un événement')).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retour à la liste' }));
+  expect(await screen.findByLabelText('Rechercher un événement')).toBeOnTheScreen();
+});
+
+test('date : calendrier en français, Valider / Annuler, rose, pas de date passée', async () => {
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Filtrer par date' }));
+
+  await waitFor(() =>
+    expect(mockPicker).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        isVisible: true,
+        mode: 'date',
+        locale: 'fr-FR',
+        confirmTextIOS: 'Valider',
+        cancelTextIOS: 'Annuler',
+        accentColor: '#FF3D8B',
+        themeVariant: 'light',
+        isDarkModeEnabled: false,
+        minimumDate: expect.any(Date),
+      }),
+    ),
+  );
+  // Pas de date passée : la date minimum est aujourd'hui
+  const { minimumDate } = mockPicker.mock.lastCall[0];
+  expect(minimumDate.toDateString()).toBe(new Date().toDateString());
+});

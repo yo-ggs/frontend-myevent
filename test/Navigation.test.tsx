@@ -57,7 +57,7 @@ test('un visiteur peut rechercher des événements dans Explorer', async () => {
       'http://backend.test/events/explore?q=jazz',
       expect.objectContaining({ headers: {} }),
     );
-    expect(screen.getByText(/0\.8 km.*2 participants/)).toBeOnTheScreen();
+    expect(screen.getByText(/800 m.*2 participants/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Type' }));
     for (const name of ['Anniv', 'Mariage', 'Apéro', 'Concert', 'Autre']) {
       expect(await screen.findByRole('button', { name })).toBeOnTheScreen();
@@ -65,8 +65,9 @@ test('un visiteur peut rechercher des événements dans Explorer', async () => {
     await user.press(screen.getByRole('button', { name: 'Concert' }));
     expect(await screen.findByRole('button', { name: 'Concert', selected: true })).toBeOnTheScreen();
     expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
+    // La carte reçoit les critères de la liste (type Concert, recherche « jazz »)
     await user.press(screen.getByRole('button', { name: 'Carte' }));
-    expect(await screen.findByText('ExploreMapScreen')).toBeOnTheScreen();
+    expect(await screen.findByText('Concert · « jazz »')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Retour à la liste' }));
     expect(await screen.findByDisplayValue('jazz')).toBeOnTheScreen();
   } finally {

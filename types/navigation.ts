@@ -12,8 +12,7 @@ export type TabParams = {
 // Tous les écrans de la pile principale, avec leurs paramètres
 export type RootStackParams = {
   // Sans compte
-  Explore: undefined;
-  ExploreMap: undefined;
+  Explore: undefined; // la carte s'affiche dans ce même écran (bouton « Liste / Carte »)
   Login: undefined;
   SignUp: undefined;
   VerifyEmail: { email: string };

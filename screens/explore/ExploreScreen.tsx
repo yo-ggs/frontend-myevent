@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
@@ -17,11 +17,13 @@ import {
   SearchBar,
   Segmented,
 } from '../../components/ui';
+import CityPicker from '../../components/explore/CityPicker';
+import ExploreMap from '../../components/explore/ExploreMap';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
-import { formatExploreDistance, searchExploreCities } from '../../utils/explore';
+import { exploreParams, formatExploreDistance } from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 const exploreTypes = [...LISTED_TYPES, 'autre'];
@@ -37,12 +39,10 @@ export default function ExploreScreen() {
   const [city, setCity] = useState<ExploreCity | null>(null);
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
   const [picker, setPicker] = useState<'date' | 'type' | 'city' | null>(null);
-  const [cityQuery, setCityQuery] = useState('');
-  const [cities, setCities] = useState<ExploreCity[]>([]);
-  const [cityStatus, setCityStatus] = useState('');
   const [events, setEvents] = useState<ExploreEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [view, setView] = useState<'list' | 'map'>('list'); // « Liste / Carte » : même écran, mêmes filtres
   const origin = city ?? deviceLocation;
 
   useEffect(() => {
@@ -55,6 +55,7 @@ export default function ExploreScreen() {
         setDate(null);
         setCity(null);
         setPicker(null);
+        setView('list');
       }
     });
   }, [isTab, navigation]);
@@ -76,56 +77,14 @@ export default function ExploreScreen() {
   }, []);
 
   useEffect(() => {
-    if (picker !== 'city') return;
-    const search = cityQuery.trim();
-    setCities([]);
-    setCityStatus('');
-    if (search.length < 2) return;
-
-    const controller = new AbortController();
-    setCityStatus('Recherche des villes…');
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchExploreCities(search, controller.signal);
-        if (!controller.signal.aborted) {
-          setCities(results);
-          setCityStatus(results.length ? '' : 'Aucune ville trouvée.');
-        }
-      } catch {
-        if (!controller.signal.aborted) setCityStatus('Recherche de villes indisponible.');
-      }
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [cityQuery, picker]);
-
-  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
 
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q: query.trim() });
-        if (type) params.set('type', type);
-        if (city) params.set('city', city.name);
-        if (date) {
-          const start = new Date(date);
-          start.setHours(0, 0, 0, 0);
-          const end = new Date(start);
-          end.setDate(end.getDate() + 1);
-          params.set('dateFrom', start.toISOString());
-          params.set('dateTo', end.toISOString());
-        }
-        if (origin) {
-          params.set('lat', String(origin.latitude));
-          params.set('lng', String(origin.longitude));
-        }
-
         const data = await apiRequest<{ events: ExploreEvent[] }>(
-          '/events/explore?' + params.toString(),
+          '/events/explore?' + exploreParams({ query, type, city, date, origin }),
           { token },
         );
         if (!cancelled) setEvents(data.events);
@@ -143,6 +102,21 @@ export default function ExploreScreen() {
     };
   }, [query, token, type, city, date, origin]);
 
+  // Vue « Carte » : plein écran, avec les critères de la liste (la barre d'onglets reste visible)
+  if (view === 'map') {
+    return (
+      <ExploreMap
+        query={query}
+        type={type}
+        city={city}
+        date={date}
+        withTabBar={isTab}
+        onBack={() => setView('list')}
+        onOpenEvent={(eventId) => navigation.navigate('EventDetail', { eventId })}
+      />
+    );
+  }
+
   return (
     <Screen withTabBar={isTab}>
       <View style={styles.heading}>
@@ -155,9 +129,7 @@ export default function ExploreScreen() {
             { value: 'map', label: 'Carte' },
           ]}
           value='list'
-          onChange={(view) => {
-            if (view === 'map') navigation.navigate('ExploreMap');
-          }}
+          onChange={(value) => setView(value === 'map' ? 'map' : 'list')}
         />
       </View>
 
@@ -190,10 +162,7 @@ export default function ExploreScreen() {
           label={city?.name ?? 'Ville'}
           active={!!city}
           style={styles.filter}
-          onPress={() => {
-            setCityQuery('');
-            setPicker('city');
-          }}
+          onPress={() => setPicker('city')}
         />
       </View>
       {date && (
@@ -260,6 +229,15 @@ export default function ExploreScreen() {
         isVisible={picker === 'date'}
         mode='date'
         date={date ?? new Date()}
+        // Mêmes réglages que la date à la création d'un event (CreateEventScreen)
+        minimumDate={new Date()} // on cherche une sortie à venir
+        display={Platform.OS === 'ios' ? 'inline' : 'default'}
+        locale='fr-FR'
+        themeVariant='light'
+        isDarkModeEnabled={false}
+        accentColor={colors.rose}
+        confirmTextIOS='Valider'
+        cancelTextIOS='Annuler'
         onConfirm={(value) => {
           setPicker(null);
           setDate(value);
@@ -267,8 +245,16 @@ export default function ExploreScreen() {
         onCancel={() => setPicker(null)}
       />
 
+      {/* Fenêtre « Ville » : champ fixe, villes en lignes, au-dessus du clavier */}
+      <CityPicker
+        visible={picker === 'city'}
+        selected={city}
+        onSelect={setCity}
+        onClose={() => setPicker(null)}
+      />
+
       <Modal
-        visible={picker === 'type' || picker === 'city'}
+        visible={picker === 'type'}
         transparent
         animationType='slide'
         onRequestClose={() => setPicker(null)}
@@ -284,63 +270,29 @@ export default function ExploreScreen() {
             style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.l) }]}
           >
             <View style={styles.heading}>
-              <AppText variant='titleM'>{picker === 'type' ? 'Type d’événement' : 'Ville'}</AppText>
+              <AppText variant='titleM'>Type d’événement</AppText>
               <IconButton icon='x' label='Fermer le filtre' onPress={() => setPicker(null)} />
             </View>
-            <ScrollView keyboardShouldPersistTaps='handled' contentContainerStyle={styles.options}>
-              {picker === 'type' ? (
-                <>
-                  <Chip
-                    label='Tous les types'
-                    active={!type}
-                    onPress={() => {
-                      setType('');
-                      setPicker(null);
-                    }}
-                  />
-                  {exploreTypes.map((option) => (
-                    <Chip
-                      key={option}
-                      label={typeLabel(option)}
-                      active={option === type}
-                      onPress={() => {
-                        setType(option);
-                        setPicker(null);
-                      }}
-                    />
-                  ))}
-                </>
-              ) : (
-                <>
-                  <SearchBar
-                    placeholder='Rechercher une ville'
-                    accessibilityLabel='Rechercher une ville'
-                    value={cityQuery}
-                    onChangeText={setCityQuery}
-                    maxLength={100}
-                  />
-                  <Chip
-                    label='Toutes les villes'
-                    active={!city}
-                    onPress={() => {
-                      setCity(null);
-                      setPicker(null);
-                    }}
-                  />
-                  {!!cityStatus && <AppText variant='small'>{cityStatus}</AppText>}
-                  {cities.map((option) => (
-                    <Chip
-                      key={option.code}
-                      label={option.name + ' (' + option.department + ')'}
-                      active={city?.code === option.code}
-                      onPress={() => {
-                        setCity(option);
-                        setPicker(null);
-                      }}
-                    />
-                  ))}
-                </>
-              )}
+            <ScrollView contentContainerStyle={styles.options}>
+              <Chip
+                label='Tous les types'
+                active={!type}
+                onPress={() => {
+                  setType('');
+                  setPicker(null);
+                }}
+              />
+              {exploreTypes.map((option) => (
+                <Chip
+                  key={option}
+                  label={typeLabel(option)}
+                  active={option === type}
+                  onPress={() => {
+                    setType(option);
+                    setPicker(null);
+                  }}
+                />
+              ))}
             </ScrollView>
           </View>
         </View>
