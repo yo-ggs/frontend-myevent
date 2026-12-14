@@ -20,6 +20,7 @@ const ICONS = {
   pin: require('phosphor-react-native/src/icons/MapPin').MapPinIcon,
   clock: require('phosphor-react-native/src/icons/Clock').ClockIcon,
   heart: require('phosphor-react-native/src/icons/Heart').HeartIcon,
+  heartFull: require('phosphor-react-native/src/icons/Heart').HeartIcon, // même cœur, en style « fill »
   message: require('phosphor-react-native/src/icons/ChatCircle').ChatCircleIcon,
   chat: require('phosphor-react-native/src/icons/ChatsCircle').ChatsCircleIcon,
   image: require('phosphor-react-native/src/icons/Image').ImageIcon,
@@ -62,6 +63,8 @@ export type IconName = keyof typeof ICONS;
 // Icônes faites d'un simple trait (rien à remplir) : en duotone elles auraient un carré pâle
 // derrière et un trait trop fin → style « bold » (trait épais, bouts arrondis)
 const BOLD: IconName[] = ['plus', 'x', 'check'];
+// Icônes pleines (ex. cœur du « j'aime » activé)
+const FILL: IconName[] = ['heartFull'];
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />
 export default function Icon({
@@ -78,7 +81,7 @@ export default function Icon({
     <Glyph
       size={size}
       color={color}
-      weight={BOLD.includes(name) ? 'bold' : 'duotone'}
+      weight={FILL.includes(name) ? 'fill' : BOLD.includes(name) ? 'bold' : 'duotone'}
       // partie remplie : rose sur les icônes sombres, sinon la couleur du trait (ex. blanc sur rose)
       duotoneColor={color === colors.text ? colors.rose : color}
       duotoneOpacity={0.25}

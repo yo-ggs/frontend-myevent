@@ -241,6 +241,25 @@ export default function EventPage() {
   const myStatus = detail.myStatus;
   const showToggle = !isFinished && !!myStatus && !canManage(myRole);
   const canLeave = !!myStatus && event.visibility === 'private' && !canManage(myRole);
+  // Event public dont je ne fais pas encore partie : « Je ne participe pas », un appui me fait rejoindre
+  const canJoin = !isFinished && !myStatus && event.visibility === 'public';
+
+  // Rejoindre un event public (POST /events/:id/join) : je deviens invité, participation confirmée
+  const joinEvent = async () => {
+    setParticipationBusy(true);
+    try {
+      await apiRequest(`/events/${event._id}/join`, { token, method: 'POST' });
+      setCelebrate(true);
+      await load();
+    } catch (e) {
+      Alert.alert(
+        'Participation impossible',
+        e instanceof Error ? e.message : 'Réessaie plus tard.',
+      );
+    } finally {
+      setParticipationBusy(false);
+    }
+  };
 
   // Interrupteur : accepted ↔ declined (PUT /events/:id/participation). Un invité en attente passe à « je participe ».
   // L'écran change tout de suite, puis se recharge (compteur, liste, rôle).
@@ -533,6 +552,10 @@ export default function EventPage() {
           busy={participationBusy}
         />
       )}
+      {/* Event public sans participation : « Je ne participe pas », un appui rejoint l'event */}
+      {canJoin && (
+        <ParticipationButtons status='declined' onToggle={joinEvent} busy={participationBusy} />
+      )}
 
       {/* L'organisateur quitte : choix du coorganisateur qui devient organisateur */}
       <EditModal
@@ -634,6 +657,7 @@ export default function EventPage() {
             myId={myId}
             canVote={canVote}
             onVote={(optionIds) => votePoll(p, optionIds)}
+            canModerate={isManager}
             canPin={isManager}
             onTogglePin={() => togglePin(p)}
             canEdit={canEdit(p)}

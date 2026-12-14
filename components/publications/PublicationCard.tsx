@@ -6,12 +6,14 @@ import CountdownCard from './CountdownCard';
 // Choisit le bon composant selon le kind de la publication (post, poll, countdown).
 // canPin / onTogglePin / canEdit / onEdit / canDelete / onDelete ne servent qu'aux posts
 // (épingler, modifier, supprimer). myId / canVote / onVote servent aux sondages ;
-// canDelete / onDelete servent aux posts et aux sondages.
+// canDelete / onDelete servent aux posts et aux sondages. canVote (invitation acceptée) sert aussi
+// à aimer et commenter un post ; canModerate (orga, coorgas) à supprimer tous les commentaires.
 type Props = {
   publication: Publication;
   myId?: string;
   canVote?: boolean;
   onVote?: (optionIds: string[]) => void;
+  canModerate?: boolean;
   canPin?: boolean;
   onTogglePin?: () => void;
   canEdit?: boolean;
@@ -25,6 +27,7 @@ export default function PublicationCard({
   myId,
   canVote,
   onVote,
+  canModerate,
   canPin,
   onTogglePin,
   canEdit,
@@ -37,6 +40,9 @@ export default function PublicationCard({
       return (
         <PostCard
           publication={publication}
+          myId={myId}
+          canReact={canVote}
+          canModerate={canModerate}
           canPin={canPin}
           onTogglePin={onTogglePin}
           canEdit={canEdit}
