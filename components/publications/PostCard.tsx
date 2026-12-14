@@ -1,24 +1,49 @@
-import { Image, Linking, Pressable, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { AppText, Avatar, Glass, Icon } from '../ui';
 import { Publication } from '../../types/event';
 import { timeAgo } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
+import PhotoGallery from './PhotoGallery';
+import PhotoViewer from './PhotoViewer';
 
 // Publication de type "post" : texte, photos, lien, likes et commentaires (affichés seulement pour l'instant).
 // canPin : organiser / coorganiser → la punaise est visible et permet d'épingler / désépingler le post.
-// canDelete : l'auteur du post ou l'organisateur de l'event → la poubelle est visible.
+// Bouton « ⋯ » : « Modifier le post » (canEdit : l'auteur) et « Supprimer le post »
+// (canDelete : l'auteur ou l'organisateur de l'event).
 type Props = {
   publication: Publication;
   canPin?: boolean;
   onTogglePin?: () => void;
+  canEdit?: boolean;
+  onEdit?: () => void;
   canDelete?: boolean;
   onDelete?: () => void;
 };
 
-export default function PostCard({ publication, canPin, onTogglePin, canDelete, onDelete }: Props) {
+export default function PostCard({
+  publication,
+  canPin,
+  onTogglePin,
+  canEdit,
+  onEdit,
+  canDelete,
+  onDelete,
+}: Props) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null); // photo ouverte en plein écran
   const post = publication.post;
   if (!post) return null;
   const author = `${publication.author.firstname} ${publication.author.lastname}`;
+
+  // Menu du bouton « ⋯ » : l'auteur peut modifier et supprimer, l'organisateur seulement supprimer
+  const openMenu = () =>
+    Alert.alert('Ce post', undefined, [
+      ...(canEdit && onEdit ? [{ text: 'Modifier le post', onPress: onEdit }] : []),
+      ...(canDelete && onDelete
+        ? [{ text: 'Supprimer le post', style: 'destructive' as const, onPress: onDelete }]
+        : []),
+      { text: 'Annuler', style: 'cancel' as const },
+    ]);
 
   return (
     <Glass rounded={radius.l} style={{ padding: 14, gap: 10 }}>
@@ -32,7 +57,7 @@ export default function PostCard({ publication, canPin, onTogglePin, canDelete, 
         </View>
       )}
 
-      {/* Auteur + date + punaise (gestionnaires) + poubelle (auteur ou organisateur) */}
+      {/* Auteur + date + punaise (gestionnaires) + « ⋯ » (auteur ou organisateur) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Avatar name={author} uri={publication.author.avatar?.url} size={32} />
         <View style={{ flex: 1 }}>
@@ -65,12 +90,12 @@ export default function PostCard({ publication, canPin, onTogglePin, canDelete, 
             />
           </Pressable>
         )}
-        {canDelete && (
+        {(canEdit || canDelete) && (
           <Pressable
-            onPress={onDelete}
+            onPress={openMenu}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Supprimer le post"
+            accessibilityLabel="Options du post"
             style={{
               width: 34,
               height: 34,
@@ -82,28 +107,23 @@ export default function PostCard({ publication, canPin, onTogglePin, canDelete, 
               borderColor: colors.glassBorder,
             }}
           >
-            <Icon name="trash" size={15} color={colors.textSecondary} />
+            <Icon name="more" size={15} color={colors.textSecondary} />
           </Pressable>
         )}
       </View>
 
       {!!post.content && <AppText variant="body">{post.content}</AppText>}
 
-      {/* Photos : défilent horizontalement s'il y en a plusieurs */}
+      {/* Photos en galerie (1 à 4 cases) ; un appui ouvre la photo en plein écran */}
       {post.media.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {post.media.map((m) => (
-            <Image
-              key={m.publicId}
-              source={{ uri: m.url }}
-              style={{ width: 160, height: 120, borderRadius: radius.s }}
-            />
-          ))}
-        </ScrollView>
+        <>
+          <PhotoGallery media={post.media} onOpen={setViewerIndex} />
+          <PhotoViewer
+            media={post.media}
+            index={viewerIndex}
+            onClose={() => setViewerIndex(null)}
+          />
+        </>
       )}
 
       {/* Lien (cagnotte, billetterie…) */}

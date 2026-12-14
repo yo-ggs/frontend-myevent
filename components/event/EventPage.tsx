@@ -149,6 +149,7 @@ export default function EventPage() {
 
   const { event, myRole, participants, participantsCount } = detail;
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
+  const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
 
   // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
@@ -436,6 +437,14 @@ export default function EventPage() {
             publication={p}
             canPin={isManager}
             onTogglePin={() => togglePin(p)}
+            canEdit={canEdit(p)}
+            onEdit={() =>
+              navigation.navigate('CreatePost', {
+                eventId: event._id,
+                eventTitle: event.title,
+                publication: p,
+              })
+            }
             canDelete={canDelete(p)}
             onDelete={() => confirmDelete(p)}
           />

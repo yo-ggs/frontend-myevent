@@ -134,7 +134,7 @@ test("affiche l'écran 04b : paramètres de l'event, invitations, public/privé 
   expect(await screen.findByText('Rooftop d’hiver')).toBeOnTheScreen();
   expect(screen.getByLabelText('Voir comme un invité')).toBeOnTheScreen();
   expect(screen.getByText('Gérer les invitations')).toBeOnTheScreen();
-  expect(screen.getByText('24')).toBeOnTheScreen();
+  expect(screen.queryByText('24')).toBeNull(); // plus de compteur à côté du texte
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
   expect(screen.getByLabelText('Privé')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Ajouter : Post')).toBeNull(); // les publications s'ajoutent depuis 5a
