@@ -12,6 +12,10 @@ export type ExploreEvent = {
   participantsCount?: number;
 };
 
+export function isPastExploreEvent(event: ExploreEvent, now: number) {
+  return Date.parse(event.date ?? '') <= now;
+}
+
 export type ExploreCity = ExploreOrigin & {
   code: string;
   name: string;
