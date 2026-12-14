@@ -32,6 +32,7 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [loading, setLoading] = useState(false); // requête en cours : roue d'attente sur le bouton
 
   async function choosePhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -49,6 +50,7 @@ export default function SignUpScreen() {
       return;
     }
 
+    setLoading(true);
     try {
       const formData = new FormData();
       formData.append('firstname', firstname.trim());
@@ -76,6 +78,8 @@ export default function SignUpScreen() {
     } catch (error) {
       console.error('Erreur signup', error instanceof Error ? error.message : String(error));
       Alert.alert('Inscription', 'Impossible de terminer la demande.');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -172,7 +176,12 @@ export default function SignUpScreen() {
                   onChangeText={setPassword}
                 />
 
-                <Button label="Créer mon compte" variant="principal" onPress={handleSignup} />
+                <Button
+                  label="Créer mon compte"
+                  variant="principal"
+                  onPress={handleSignup}
+                  loading={loading}
+                />
 
                 <View style={styles.loginRow}>
                   <AppText variant="small" style={styles.secondary}>
