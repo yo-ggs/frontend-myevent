@@ -7,7 +7,7 @@ import * as Location from 'expo-location';
 
 import { AppText, Button, DateBadge, Icon } from '../ui';
 import type { UserState } from '../../reducers/user';
-import { colors, gradients, radius, space } from '../../styles/theme';
+import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { momentOfDay, typeLabel } from '../../utils/eventFormat';
 import {
@@ -27,11 +27,11 @@ const ZOOM = { latitudeDelta: 0.08, longitudeDelta: 0.08 };
 const TAB_BAR_HEIGHT = 64;
 const PIN = 44;
 
-// Icône de l'app (cotillon), affichée dans chaque marqueur : copie réduite en 96 × 96 px
-// de assets/icon.png (11 Ko au lieu de 877 Ko), suffisante pour un affichage en 28 px
+// Cornet et confettis de l'app, sans le carré de fond : copie recadrée et réduite en 96 × 96 px
+// de assets/android-icon-foreground.png (fond transparent), suffisante pour un affichage en 30 px
 const APP_ICON = require('../../assets/images/marker-icon.png');
 
-// Marqueur d'un event : goutte (pointe en bas) rose, prune si sélectionnée, bord blanc, icône de l'app.
+// Marqueur d'un event : goutte (pointe en bas) claire, prune si sélectionnée, bord blanc, cornet de l'app.
 // Un carré à 3 coins arrondis, tourné de 45° ; l'image est tournée dans l'autre sens pour rester droite.
 function EventMarker({
   event,
@@ -57,7 +57,7 @@ function EventMarker({
     >
       <View style={styles.pinBox}>
         <View
-          style={[styles.pin, { backgroundColor: selected ? gradients.prune[0] : colors.rose }]}
+          style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.white }]}
         >
           <Image
             source={APP_ICON}
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  pinImage: { width: 28, height: 28, borderRadius: 8, transform: [{ rotate: '-45deg' }] },
+  pinImage: { width: 30, height: 30, transform: [{ rotate: '-45deg' }] },
   meBox: { alignItems: 'center', gap: 3 },
   meLabel: {
     flexDirection: 'row',

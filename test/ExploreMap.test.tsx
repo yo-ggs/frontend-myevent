@@ -93,7 +93,7 @@ test('sans critère : position de l’utilisateur envoyée, un marqueur par even
   expect(await screen.findByTestId('marker-e1')).toBeOnTheScreen();
   expect(screen.getByTestId('marker-e2')).toBeOnTheScreen();
   expect(screen.queryByTestId('marker-e3')).toBeNull(); // lieu libre : pas de coordonnées
-  // Chaque marqueur contient l'icône de l'app (assets/icon.png)
+  // Chaque marqueur contient le cornet de l'app (sans carré de fond)
   for (const id of ['marker-e1', 'marker-e2']) {
     expect(within(screen.getByTestId(id)).getByTestId('pin-icon')).toBeOnTheScreen();
   }
@@ -119,6 +119,24 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
   // Un appui ailleurs sur la carte ferme la fiche
   await fireEvent.press(screen.getByTestId('explore-map'), { nativeEvent: {} });
   expect(screen.queryByText('Ciné plein air d’hiver')).toBeNull();
+});
+
+test('pin : fond clair, prune pour l’event sélectionné', async () => {
+  const { StyleSheet } = require('react-native');
+  const { colors } = require('../styles/theme');
+  mockBackend();
+  await renderScreen();
+  // Fond de la goutte = parent de l'image du cornet
+  const pinColor = (id: string) =>
+    StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('pin-icon').parent?.props.style)
+      ?.backgroundColor;
+
+  await screen.findByTestId('marker-e1');
+  expect(pinColor('marker-e1')).toBe(colors.white);
+
+  await fireEvent.press(screen.getByTestId('marker-e1'));
+  expect(pinColor('marker-e1')).toBe(colors.prune);
+  expect(pinColor('marker-e2')).toBe(colors.white);
 });
 
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {
