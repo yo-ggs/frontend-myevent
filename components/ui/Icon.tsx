@@ -42,6 +42,7 @@ export type IconName =
   | 'pushpin'
   | 'archive'
   | 'trash'
+  | 'more'
   | 'share'
   | 'copy'
   | 'at'
@@ -88,6 +89,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   pushpin: 'thumb-tack',
   archive: 'archive',
   trash: 'trash-o',
+  more: 'ellipsis-h',
   share: 'share-square-o',
   copy: 'copy',
   at: 'at',

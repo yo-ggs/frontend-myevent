@@ -21,6 +21,7 @@ import EditModal from './EditModal';
 import UserRow from '../UserRow';
 import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
+import CreateCountdownModal from '../publications/CreateCountdownModal';
 import {
   EventDetailResponse,
   GuestRow,
@@ -93,6 +94,7 @@ export default function EventPage() {
   const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
   const [detail, setDetail] = useState<EventDetailResponse | null>(null);
+  const [showCountdownForm, setShowCountdownForm] = useState(false);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +162,9 @@ export default function EventPage() {
   }
 
   const { event, myRole, participants, participantsCount } = detail;
+  const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
+  const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
 
   // Compte à rebours : seul le plus récent est affiché, sous la description (pas dans la liste)
@@ -199,7 +203,7 @@ export default function EventPage() {
   // « Je participe » ↔ « Je ne participe pas » : invités seulement (pas l'organisateur ni les coorganisateurs).
   // « Quitter l'événement » : tout le monde, pour un event privé (l'organisateur transmet d'abord son rôle).
   const myStatus = detail.myStatus;
-  const showToggle = !!myStatus && !canManage(myRole);
+  const showToggle = !isFinished && !!myStatus && !canManage(myRole);
   const canLeave = !!myStatus && event.visibility === 'private';
 
   // Interrupteur : accepted ↔ declined (PUT /events/:id/participation). Un invité en attente passe à « je participe ».
@@ -385,6 +389,14 @@ export default function EventPage() {
         )}
       </View>
 
+      {isFinished && (
+        <Glass rounded={radius.l} style={{ padding: 14, alignItems: 'center' }}>
+          <AppText variant="label" accessibilityRole="header" style={{ color: colors.text }}>
+            EVENT TERMINÉ
+          </AppText>
+        </Glass>
+      )}
+
       {/* Carte principale : couverture + infos */}
       <Glass rounded={radius.xl}>
         <View style={{ height: 230 }}>
@@ -497,7 +509,7 @@ export default function EventPage() {
             })
           }
           accessibilityRole='button'
-          accessibilityLabel='Voir la liste des invités'
+          accessibilityLabel={isFinished ? 'Voir les participants' : 'Voir la liste des invités'}
           style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
         >
           <Glass
@@ -510,7 +522,7 @@ export default function EventPage() {
             }}
           >
             <View style={{ gap: 2 }}>
-              <AppText variant='label'>Les invités</AppText>
+              <AppText variant='label'>{isFinished ? 'Ils ont participé' : 'Les invités'}</AppText>
               <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
                 {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
               </AppText>
@@ -540,13 +552,21 @@ export default function EventPage() {
             publication={p}
             canPin={isManager}
             onTogglePin={() => togglePin(p)}
+            canEdit={canEdit(p)}
+            onEdit={() =>
+              navigation.navigate('CreatePost', {
+                eventId: event._id,
+                eventTitle: event.title,
+                publication: p,
+              })
+            }
             canDelete={canDelete(p)}
             onDelete={() => confirmDelete(p)}
           />
         ))
       )}
 
-      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché.
+      {/* Ajouter une publication : gestionnaires uniquement.
           Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -557,8 +577,20 @@ export default function EventPage() {
             }
           />
           <AddButton label='Sondage' onPress={soon} />
-          <AddButton label='Compte à rebours' onPress={soon} />
+          <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
         </View>
+      )}
+
+      {isManager && showCountdownForm && (
+        <CreateCountdownModal
+          eventId={event._id}
+          token={token}
+          onClose={() => setShowCountdownForm(false)}
+          onPublished={(publication) => {
+            setPublications((list) => [publication, ...list]);
+            setShowCountdownForm(false);
+          }}
+        />
       )}
 
       {/* « Je participe » : le logo explose par-dessus l'écran, sans fond */}

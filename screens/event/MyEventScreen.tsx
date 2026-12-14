@@ -237,14 +237,15 @@ export default function MyEventScreen() {
     );
   }
 
-  const { event, participantsCount } = detail;
+  const { event } = detail;
+  const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   const isCreator = !!myId && event.organiser?._id === myId; // lui seul peut supprimer l'event
   const setEvent = (updated: EventItem) => setDetail({ ...detail, event: updated });
   const soon = () => Alert.alert('Bientôt disponible', 'Ce réglage arrive bientôt.');
   // 04c : on passe le token d'invitation (renvoyé aux gestionnaires) pour afficher le lien à partager.
   // Cet écran est réservé aux gestionnaires : le token est donc toujours là.
   const goToInvite = () => {
-    if (!event.inviteToken) return;
+    if (isFinished || !event.inviteToken) return;
     navigation.navigate('Invite', {
       eventId: event._id,
       title: event.title,
@@ -603,7 +604,8 @@ export default function MyEventScreen() {
       <Pressable
         onPress={() => goToInvite()}
         accessibilityRole='button'
-        accessibilityLabel='Gérer les invitations'
+        disabled={isFinished}
+        accessibilityLabel={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
       >
         <Glass
           rounded={radius.pill}
@@ -617,41 +619,27 @@ export default function MyEventScreen() {
           }}
         >
           <Icon name='users' />
-          <AppText variant='button'>Gérer les invitations</AppText>
-          {/* Nombre de participants : pastille rose, chiffre blanc centré */}
-          <View
-            style={{
-              minWidth: 24,
-              height: 24,
-              paddingHorizontal: 7,
-              borderRadius: 12,
-              backgroundColor: colors.rose,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText variant='micro' style={{ color: colors.onRose, textAlign: 'center' }}>
-              {participantsCount}
-            </AppText>
-          </View>
+          <AppText variant='button'>{isFinished ? 'Ils ont participé' : 'Gérer les invitations'}</AppText>
           <View style={{ flex: 1 }} />
           {/* « + » dans la bulle, tout à droite */}
-          <Pressable
-            onPress={() => goToInvite()}
-            accessibilityRole='button'
-            accessibilityLabel='Inviter'
-            hitSlop={8}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: colors.rose,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name='plus' size={16} color={colors.onRose} />
-          </Pressable>
+          {!isFinished && (
+            <Pressable
+              onPress={() => goToInvite()}
+              accessibilityRole='button'
+              accessibilityLabel='Inviter'
+              hitSlop={8}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: colors.rose,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name='plus' size={16} color={colors.onRose} />
+            </Pressable>
+          )}
         </Glass>
       </Pressable>
 
@@ -685,7 +673,7 @@ export default function MyEventScreen() {
       </View>
 
       {/* Coorganisateurs : page dédiée, pour l'organisateur et les coorganisateurs */}
-      {(detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
+      {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
         <Pressable
           onPress={() =>
             navigation.navigate('Coorganisers', {

@@ -12,7 +12,7 @@ import { UserState } from '../../reducers/user';
 import { apiRequest, BACKEND_URL } from '../../utils/api';
 import { colors, fonts, radius } from '../../styles/theme';
 
-const MAX_PHOTOS = 6; // même limite que le backend
+const MAX_PHOTOS = 4; // même limite que le backend
 
 // Envoie une photo à POST /api/upload (rangée dans le dossier Cloudinary "publications")
 // et renvoie { url, publicId, ... }. expo/fetch est nécessaire pour envoyer un fichier du téléphone.
@@ -34,14 +34,18 @@ async function uploadPhoto(
   return data.media;
 }
 
-// Formulaire de post : texte, photos (galerie du téléphone) et lien
+// Formulaire de post : texte, photos (galerie du téléphone) et lien.
+// Avec params.publication : mode modification (champs pré-remplis, PUT /publications/:id).
 export default function CreatePostScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, 'CreatePost'>>();
+  const editing = params.publication; // post à modifier (undefined = nouveau post)
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
-  const [content, setContent] = useState('');
-  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
-  const [url, setUrl] = useState('');
+  const [content, setContent] = useState(editing?.post?.content ?? '');
+  const [keptMedia, setKeptMedia] = useState<Media[]>(editing?.post?.media ?? []); // photos déjà en ligne
+  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]); // nouvelles photos du téléphone
+  const [url, setUrl] = useState(editing?.post?.url ?? '');
+  const photoCount = keptMedia.length + photos.length;
   const [loading, setLoading] = useState(false);
 
   // Ouvre la galerie : plusieurs photos possibles, dans la limite de MAX_PHOTOS
@@ -49,16 +53,19 @@ export default function CreatePostScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
-      selectionLimit: MAX_PHOTOS - photos.length,
+      selectionLimit: MAX_PHOTOS - photoCount,
       quality: 0.8,
     });
-    if (!result.canceled) setPhotos([...photos, ...result.assets].slice(0, MAX_PHOTOS));
+    if (!result.canceled)
+      setPhotos([...photos, ...result.assets].slice(0, MAX_PHOTOS - keptMedia.length));
   };
 
   const removePhoto = (uri: string) => setPhotos(photos.filter((p) => p.uri !== uri));
+  const removeKept = (publicId: string) =>
+    setKeptMedia(keptMedia.filter((m) => m.publicId !== publicId));
 
   const publish = async () => {
-    if (!content.trim() && photos.length === 0) {
+    if (!content.trim() && photoCount === 0) {
       Alert.alert('Post vide', 'Écris un message ou ajoute au moins une photo.');
       return;
     }
@@ -70,18 +77,32 @@ export default function CreatePostScreen() {
         media.push(await uploadPhoto(photo, token));
       }
       // 2. Puis le post lui-même, avec le tableau media
-      await apiRequest(`/events/${params.eventId}/publications`, {
-        token,
-        method: 'POST',
-        body: {
-          kind: 'post',
-          post: { content: content.trim(), url: url.trim() || undefined, media },
-        },
-      });
+      if (editing) {
+        // Modification : photos gardées + nouvelles ; un lien vide retire le lien
+        await apiRequest(`/publications/${editing._id}`, {
+          token,
+          method: 'PUT',
+          body: {
+            post: { content: content.trim(), url: url.trim(), media: [...keptMedia, ...media] },
+          },
+        });
+      } else {
+        await apiRequest(`/events/${params.eventId}/publications`, {
+          token,
+          method: 'POST',
+          body: {
+            kind: 'post',
+            post: { content: content.trim(), url: url.trim() || undefined, media },
+          },
+        });
+      }
       // Retour au détail de l'event, qui se recharge tout seul et affiche le nouveau post
       navigation.goBack();
     } catch (e) {
-      Alert.alert('Publication impossible', e instanceof Error ? e.message : 'Réessaie plus tard.');
+      Alert.alert(
+        editing ? 'Modification impossible' : 'Publication impossible',
+        e instanceof Error ? e.message : 'Réessaie plus tard.',
+      );
     } finally {
       setLoading(false);
     }
@@ -92,11 +113,16 @@ export default function CreatePostScreen() {
       gap={14}
       footer={
         <View style={{ padding: 20, paddingTop: 8 }}>
-          <Button label="Publier" icon="send" loading={loading} onPress={publish} />
+          <Button
+            label={editing ? 'Enregistrer' : 'Publier'}
+            icon={editing ? 'check' : 'send'}
+            loading={loading}
+            onPress={publish}
+          />
         </View>
       }
     >
-      <Header title="Nouveau post" subtitle={params.eventTitle} />
+      <Header title={editing ? 'Modifier le post' : 'Nouveau post'} subtitle={params.eventTitle} />
 
       {/* Texte */}
       <Glass rounded={radius.l} style={{ padding: 14 }}>
@@ -119,17 +145,24 @@ export default function CreatePostScreen() {
 
       {/* Photos */}
       <AppText variant="label">
-        Photos ({photos.length}/{MAX_PHOTOS})
+        Photos ({photoCount}/{MAX_PHOTOS})
       </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {photos.map((p) => (
-          <View key={p.uri}>
+        {[
+          ...keptMedia.map((m) => ({
+            key: m.publicId,
+            uri: m.url,
+            remove: () => removeKept(m.publicId),
+          })),
+          ...photos.map((p) => ({ key: p.uri, uri: p.uri, remove: () => removePhoto(p.uri) })),
+        ].map((p) => (
+          <View key={p.key}>
             <Image
               source={{ uri: p.uri }}
               style={{ width: 96, height: 96, borderRadius: radius.s }}
             />
             <Pressable
-              onPress={() => removePhoto(p.uri)}
+              onPress={p.remove}
               accessibilityRole="button"
               accessibilityLabel="Retirer la photo"
               hitSlop={8}
@@ -149,7 +182,7 @@ export default function CreatePostScreen() {
             </Pressable>
           </View>
         ))}
-        {photos.length < MAX_PHOTOS && (
+        {photoCount < MAX_PHOTOS && (
           <Pressable
             onPress={pickPhotos}
             accessibilityRole="button"

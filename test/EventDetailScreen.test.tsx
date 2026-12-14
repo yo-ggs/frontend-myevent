@@ -37,6 +37,7 @@ const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url:
 
 // Titre de l'event (un test le remplace par un titre long)
 let mockTitle = 'Rooftop d’hiver';
+let mockFinished = false;
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -45,7 +46,7 @@ const detailResponse = (myRole: string | null) => ({
     _id: 'ev1',
     title: mockTitle,
     type: 'autre',
-    date: '2026-12-12T21:00:00.000Z',
+    date: mockFinished ? '2000-12-12T21:00:00.000Z' : '2099-12-12T21:00:00.000Z',
     format: 'inPerson',
     location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
     visibility: 'private',
@@ -53,6 +54,7 @@ const detailResponse = (myRole: string | null) => ({
     description: 'Vin chaud, DJ set et vue sur la ville.',
     organiser: user1,
   },
+  isFinished: mockFinished,
   myRole,
   myStatus: myRole ? (mockStatus ?? 'accepted') : null,
   participants: [
@@ -194,18 +196,50 @@ test("invité (guest) → ne voit ni Modifier, ni les boutons d'ajout, ni les pu
   expect(screen.getByText('Messagerie de l’event')).toBeOnTheScreen();
 });
 
-test("poubelle : visible sur ses propres posts, et sur tous les posts pour l'organisateur", async () => {
+// Libellés des boutons du menu « ⋯ » ouvert par Alert.alert
+const menuButtons = (alertSpy: jest.SpyInstance) =>
+  (alertSpy.mock.calls.at(-1)![2] as { text: string }[]).map((b) => b.text);
+
+test('« ⋯ » : visible sur ses propres posts seulement pour un coorganisateur', async () => {
   mockRole = 'coorganiser'; // coorganisateur : seulement son propre post (pub1, auteur u-me)
   fetchMock();
   await renderScreen();
-  expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(1);
+  expect(screen.getAllByLabelText('Options du post')).toHaveLength(1);
 });
 
-test('organisateur → poubelle sur tous les posts', async () => {
+test('organisateur → « ⋯ » sur tous les posts', async () => {
   mockRole = 'organiser';
   fetchMock();
   await renderScreen();
-  expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(2);
+  expect(screen.getAllByLabelText('Options du post')).toHaveLength(2);
+});
+
+test('auteur → le menu propose Modifier et Supprimer ; Modifier ouvre le formulaire pré-rempli', async () => {
+  mockRole = 'coorganiser';
+  fetchMock();
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Options du post')); // pub1, son propre post
+  expect(menuButtons(alertSpy)).toEqual(['Modifier le post', 'Supprimer le post', 'Annuler']);
+
+  const buttons = alertSpy.mock.calls.at(-1)![2]!;
+  await buttons.find((b) => b.text === 'Modifier le post')!.onPress!();
+  expect(mockNavigate).toHaveBeenCalledWith('CreatePost', {
+    eventId: 'ev1',
+    eventTitle: 'Rooftop d’hiver',
+    publication: expect.objectContaining({ _id: 'pub1' }),
+  });
+});
+
+test("organisateur sur le post d'un autre → seulement Supprimer", async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getAllByLabelText('Options du post')[1]); // pub2, publié par Lou
+  expect(menuButtons(alertSpy)).toEqual(['Supprimer le post', 'Annuler']);
 });
 
 test('épingler → appelle PUT /publications/:id/pin et remonte le post avec le badge', async () => {
@@ -401,4 +435,40 @@ test('photo de profil : affichée dans « Les invités » et sur ses posts (sino
   expect(rendered.split(LOU_PHOTO).length - 1).toBe(2);
   // Sam n'a pas de photo : ses initiales restent affichées
   expect(screen.getAllByText('SL').length).toBeGreaterThan(0);
+});
+
+test('une fiche terminée affiche son historique et masque la participation', async () => {
+  mockFinished = true;
+  mockRole = 'guest';
+  fetchMock();
+  try {
+    await renderScreen();
+    expect(await screen.findByText('EVENT TERMINÉ')).toBeOnTheScreen();
+    expect(screen.getByText('Ils ont participé')).toBeOnTheScreen();
+    expect(screen.queryByRole('switch', { name: 'Je participe' })).toBeNull();
+  } finally {
+    mockFinished = false;
+  }
+});
+
+test('un coorganisateur peut publier un compte à rebours avec un texte', async () => {
+  mockRole = 'coorganiser';
+  const spy = fetchMock();
+  const responses = spy.getMockImplementation();
+  spy.mockImplementation(async (input, options) => {
+    if (options?.method !== 'POST') return responses!(input, options);
+    const body = JSON.parse(String(options.body));
+    expect(body.kind).toBe('countdown');
+    expect(body.countdownText).toBe('Ouverture des portes');
+    expect(Date.parse(body.countdownTo)).toBeGreaterThan(Date.now());
+    return {
+      ok: true,
+      json: async () => ({ result: true, publication: { _id: 'countdown-new', ...body } }),
+    } as Response;
+  });
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Ajouter : Compte à rebours'));
+  await fireEvent.changeText(screen.getByLabelText('Texte du compte à rebours'), 'Ouverture des portes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Publier' }));
+  expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
 });

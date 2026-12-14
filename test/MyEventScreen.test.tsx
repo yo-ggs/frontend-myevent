@@ -50,7 +50,7 @@ const baseEvent = {
   _id: 'ev1',
   title: 'Rooftop d’hiver',
   type: 'autre',
-  date: '2026-12-12T21:00:00.000Z',
+  date: '2099-12-12T21:00:00.000Z',
   format: 'inPerson',
   location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
   visibility: 'private',
@@ -134,7 +134,7 @@ test("affiche l'écran 04b : paramètres de l'event, invitations, public/privé 
   expect(await screen.findByText('Rooftop d’hiver')).toBeOnTheScreen();
   expect(screen.getByLabelText('Voir comme un invité')).toBeOnTheScreen();
   expect(screen.getByText('Gérer les invitations')).toBeOnTheScreen();
-  expect(screen.getByText('24')).toBeOnTheScreen();
+  expect(screen.queryByText('24')).toBeNull(); // plus de compteur à côté du texte
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
   expect(screen.getByLabelText('Privé')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Ajouter : Post')).toBeNull(); // les publications s'ajoutent depuis 5a
@@ -431,4 +431,12 @@ test('« Afficher la liste des invités » → PUT /events/:id { showGuestList: 
     ]),
   );
   expect(screen.getByRole('switch')).not.toBeChecked();
+});
+
+test('une fiche de gestion terminée masque les nouvelles invitations', async () => {
+  fetchMock('organiser', { date: '2000-01-01T10:00:00Z' });
+  await renderAs('u-createur');
+  expect(await screen.findByText('Ils ont participé')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Inviter')).toBeNull();
+  expect(screen.queryByLabelText('Ajouter un coorganisateur')).toBeNull();
 });
