@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { AppState, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, FlatList, Image, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import type { FlatListProps } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { AppText, Avatar, Button, Field, Glass, Icon, IconButton, Screen } from '../../components/ui';
 import { StaticTabBar } from '../../components/TabBar';
+import PhotoViewer from '../../components/publications/PhotoViewer';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import type { EventDetailResponse, Media, UserLite } from '../../types/event';
@@ -28,6 +29,7 @@ type ViewabilityCallback = NonNullable<FlatListProps<Message>['onViewableItemsCh
 type MessagePage = { messages: Message[]; nextCursor: string | null };
 const REFRESH_MS = 5000;
 const READ_BATCH_SIZE = 30;
+const messageTimeFormat = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 function mergeMessages(current: Message[], incoming: Message[]) {
   const byId = new Map(current.map((message) => [message._id, message]));
@@ -37,25 +39,34 @@ function mergeMessages(current: Message[], incoming: Message[]) {
   );
 }
 
-function MessageBubble({ message, mine }: { message: Message; mine: boolean }) {
+function MessageBubble({ message, mine, onOpenPhoto }: {
+  message: Message;
+  mine: boolean;
+  onOpenPhoto: (photo: Media) => void;
+}) {
   const name = [message.sender?.firstname, message.sender?.lastname].filter(Boolean).join(' ');
+  const photo = message.attachment;
+  const timestamp = Date.parse(message.createdAt);
   return (
     <View style={[styles.messageRow, mine && styles.ownRow]}>
       {!mine && <Avatar name={name || '?'} uri={message.sender?.avatar?.url} size={30} />}
-      <Glass rounded={radius.m} style={[styles.bubble, mine && styles.ownBubble]}>
-        {!mine && <AppText variant="micro">{name || 'Utilisateur supprimé'}</AppText>}
-        {!!message.attachment?.url && (
-          <Image
-            source={{ uri: message.attachment.url }}
-            style={styles.photo}
-            resizeMode="cover"
-            accessibilityLabel="Photo du message"
-          />
+      <View style={[styles.messageColumn, mine && styles.ownColumn]}>
+        <Glass rounded={radius.m} style={[styles.bubble, mine && styles.ownBubble]}>
+          {!mine && <AppText variant="micro">{name || 'Utilisateur supprimé'}</AppText>}
+          {!!photo?.url && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Agrandir la photo"
+              onPress={() => onOpenPhoto(photo)}>
+              <Image source={{ uri: photo.url }} style={styles.photo} resizeMode="cover" />
+            </Pressable>
+          )}
+          {!!message.content && (
+            <AppText variant="small" style={mine && styles.ownText}>{message.content}</AppText>
+          )}
+        </Glass>
+        {Number.isFinite(timestamp) && (
+          <AppText variant="micro" style={styles.messageTime}>{messageTimeFormat.format(timestamp)}</AppText>
         )}
-        {!!message.content && (
-          <AppText variant="small" style={mine && styles.ownText}>{message.content}</AppText>
-        )}
-      </Glass>
+      </View>
     </View>
   );
 }
@@ -94,7 +105,18 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
   const [actionError, setActionError] = useState('');
   const [content, setContent] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [viewedPhoto, setViewedPhoto] = useState<Media | null>(null);
   const [sending, setSending] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const list = useRef<FlatList<Message>>(null);
   const loadedMessages = useRef<Message[]>([]);
@@ -264,7 +286,14 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
 
   const title = detail?.event.title ?? 'Messagerie';
   return (
-    <Screen scroll={false} withTabBar gap={space.s} footer={<StaticTabBar />}>
+    <Screen
+      scroll={false}
+      avoidAndroidKeyboard
+      withTabBar={!keyboardVisible}
+      style={keyboardVisible ? styles.typingContent : undefined}
+      gap={space.s}
+      footer={keyboardVisible ? undefined : <StaticTabBar />}
+    >
       <View style={styles.header}>
         <IconButton icon="back" label="Retour" onPress={() => navigation.goBack()} />
         <Avatar name={title} uri={detail?.event.coverImage?.url} color="prune" size={38} />
@@ -291,7 +320,14 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
           return (
             <View>
               {newDay && <AppText variant="micro" style={styles.day}>{day}</AppText>}
-              <MessageBubble message={item} mine={!!userId && item.sender?._id === userId} />
+              <MessageBubble
+                message={item}
+                mine={!!userId && item.sender?._id === userId}
+                onOpenPhoto={(photo) => {
+                  Keyboard.dismiss();
+                  setViewedPhoto(photo);
+                }}
+              />
             </View>
           );
         }}
@@ -329,6 +365,10 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
         </View>
       )}
 
+      {viewedPhoto && (
+        <PhotoViewer media={[viewedPhoto]} index={0} onClose={() => setViewedPhoto(null)} />
+      )}
+
       <View style={styles.composer}>
         <IconButton icon="plus" size={40} label="Ajouter une photo" onPress={sending ? undefined : choosePhoto} />
         <Field accessibilityLabel="Écrire un message" placeholder="Écrire un message…"
@@ -357,10 +397,14 @@ const styles = StyleSheet.create({
   day: { textAlign: 'center', marginBottom: space.s, color: colors.textSecondary },
   messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
   ownRow: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '83%', paddingHorizontal: space.m, paddingVertical: space.s, gap: space.xs },
+  messageColumn: { maxWidth: '83%', alignItems: 'flex-start', gap: 2 },
+  ownColumn: { alignItems: 'flex-end' },
+  messageTime: { color: colors.textSecondary, paddingHorizontal: space.xs },
+  bubble: { paddingHorizontal: space.m, paddingVertical: space.s, gap: space.xs },
   ownBubble: { backgroundColor: colors.rose, borderColor: colors.rose },
   ownText: { color: colors.onRose },
   photo: { width: 184, maxWidth: '100%', aspectRatio: 1.4, borderRadius: radius.s },
+  typingContent: { paddingBottom: space.s },
   composer: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   input: { flex: 1, minWidth: 0 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.solid },

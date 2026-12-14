@@ -15,6 +15,7 @@ export default function Screen({
   children,
   scroll = true,
   withTabBar,
+  avoidAndroidKeyboard = false,
   gap = 14,
   style,
   footer,
@@ -22,10 +23,14 @@ export default function Screen({
   children: ReactNode;
   scroll?: boolean;
   withTabBar?: boolean;
+  avoidAndroidKeyboard?: boolean;
   gap?: number;
   style?: StyleProp<ViewStyle>;
   footer?: ReactNode;
 }) {
+  const keyboardBehavior = Platform.OS === 'ios'
+    ? 'padding'
+    : Platform.OS === 'android' && avoidAndroidKeyboard ? 'height' : undefined;
   const content = [
     { paddingHorizontal: 20, paddingTop: 8, paddingBottom: withTabBar ? TAB_BAR_SPACE : 24, gap },
     style,
@@ -34,7 +39,7 @@ export default function Screen({
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.page }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={keyboardBehavior}
       >
         {scroll ? (
           <ScrollView
