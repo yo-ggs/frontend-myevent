@@ -29,7 +29,6 @@ import {
   Icon,
   Screen,
   Segmented,
-  Toggle,
 } from '../../components/ui';
 import { UserState } from '../../reducers/user';
 import { TITLE_MAX } from '../../utils/eventFormat';
@@ -84,7 +83,6 @@ export default function CreateEventScreen() {
   const [format, setFormat] = useState<Format>('inPerson');
   const [place, setPlace] = useState(''); // adresse OU lien selon le format
   const [visibility, setVisibility] = useState<Visibility>('private');
-  const [showGuestList, setShowGuestList] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
@@ -198,7 +196,8 @@ export default function CreateEventScreen() {
       formData.append('date', date.toISOString());
       formData.append('format', format);
       formData.append('visibility', visibility);
-      formData.append('showGuestList', String(showGuestList));
+      // liste des invités visible par défaut (réglable ensuite dans « Modifier l'event »)
+      formData.append('showGuestList', 'true');
       // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
       const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
       formData.append(placeField, place.trim());
@@ -263,7 +262,6 @@ export default function CreateEventScreen() {
     setFormat('inPerson');
     setPlace('');
     setVisibility('private');
-    setShowGuestList(true);
     setError('');
     setSuggestions([]);
     setAddressChosen(false);
@@ -533,14 +531,6 @@ export default function CreateEventScreen() {
         })}
       </View>
 
-      {/* Liste des invités */}
-      <Glass rounded={radius.l} style={styles.optionRow}>
-        <AppText variant='small' style={{ flex: 1 }}>
-          Afficher la liste des invités
-        </AppText>
-        <Toggle value={showGuestList} onChange={setShowGuestList} />
-      </Glass>
-
       {error !== '' && (
         <AppText variant='small' style={styles.error}>
           {error}
@@ -601,13 +591,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   disabledRow: { opacity: 0.55 },
-  optionRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-  },
   error: { color: colors.rose, textAlign: 'center' },
   customTypeBox: {
     height: 38,
