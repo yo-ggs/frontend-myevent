@@ -196,18 +196,50 @@ test("invité (guest) → ne voit ni Modifier, ni les boutons d'ajout, ni les pu
   expect(screen.getByText('Messagerie de l’event')).toBeOnTheScreen();
 });
 
-test("poubelle : visible sur ses propres posts, et sur tous les posts pour l'organisateur", async () => {
+// Libellés des boutons du menu « ⋯ » ouvert par Alert.alert
+const menuButtons = (alertSpy: jest.SpyInstance) =>
+  (alertSpy.mock.calls.at(-1)![2] as { text: string }[]).map((b) => b.text);
+
+test('« ⋯ » : visible sur ses propres posts seulement pour un coorganisateur', async () => {
   mockRole = 'coorganiser'; // coorganisateur : seulement son propre post (pub1, auteur u-me)
   fetchMock();
   await renderScreen();
-  expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(1);
+  expect(screen.getAllByLabelText('Options du post')).toHaveLength(1);
 });
 
-test('organisateur → poubelle sur tous les posts', async () => {
+test('organisateur → « ⋯ » sur tous les posts', async () => {
   mockRole = 'organiser';
   fetchMock();
   await renderScreen();
-  expect(screen.getAllByLabelText('Supprimer le post')).toHaveLength(2);
+  expect(screen.getAllByLabelText('Options du post')).toHaveLength(2);
+});
+
+test('auteur → le menu propose Modifier et Supprimer ; Modifier ouvre le formulaire pré-rempli', async () => {
+  mockRole = 'coorganiser';
+  fetchMock();
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Options du post')); // pub1, son propre post
+  expect(menuButtons(alertSpy)).toEqual(['Modifier le post', 'Supprimer le post', 'Annuler']);
+
+  const buttons = alertSpy.mock.calls.at(-1)![2]!;
+  await buttons.find((b) => b.text === 'Modifier le post')!.onPress!();
+  expect(mockNavigate).toHaveBeenCalledWith('CreatePost', {
+    eventId: 'ev1',
+    eventTitle: 'Rooftop d’hiver',
+    publication: expect.objectContaining({ _id: 'pub1' }),
+  });
+});
+
+test("organisateur sur le post d'un autre → seulement Supprimer", async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getAllByLabelText('Options du post')[1]); // pub2, publié par Lou
+  expect(menuButtons(alertSpy)).toEqual(['Supprimer le post', 'Annuler']);
 });
 
 test('épingler → appelle PUT /publications/:id/pin et remonte le post avec le badge', async () => {

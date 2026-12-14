@@ -237,7 +237,7 @@ export default function MyEventScreen() {
     );
   }
 
-  const { event, participantsCount } = detail;
+  const { event } = detail;
   const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   const isCreator = !!myId && event.organiser?._id === myId; // lui seul peut supprimer l'event
   const setEvent = (updated: EventItem) => setDetail({ ...detail, event: updated });
@@ -620,22 +620,6 @@ export default function MyEventScreen() {
         >
           <Icon name='users' />
           <AppText variant='button'>{isFinished ? 'Ils ont participé' : 'Gérer les invitations'}</AppText>
-          {/* Nombre de participants : pastille rose, chiffre blanc centré */}
-          <View
-            style={{
-              minWidth: 24,
-              height: 24,
-              paddingHorizontal: 7,
-              borderRadius: 12,
-              backgroundColor: colors.rose,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText variant='micro' style={{ color: colors.onRose, textAlign: 'center' }}>
-              {participantsCount}
-            </AppText>
-          </View>
           <View style={{ flex: 1 }} />
           {/* « + » dans la bulle, tout à droite */}
           {!isFinished && (
