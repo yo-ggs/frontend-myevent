@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -26,10 +26,12 @@ import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
 import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
+const EXPLORE_REFRESH_INTERVAL = 1_000;
 const exploreTypes = [...LISTED_TYPES, 'autre'];
 
 export default function ExploreScreen() {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const isTab = useRoute().name === 'ExploreTab';
   const insets = useSafeAreaInsets();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -77,30 +79,44 @@ export default function ExploreScreen() {
   }, []);
 
   useEffect(() => {
+    if (!isFocused || view !== 'list') return;
+
     let cancelled = false;
+    let pending = false;
     setLoading(true);
     setError('');
 
-    const timer = setTimeout(async () => {
+    async function refresh(initial = false) {
+      if (pending) return;
+      pending = true;
       try {
         const data = await apiRequest<{ events: ExploreEvent[] }>(
           '/events/explore?' + exploreParams({ query, type, city, date, origin }),
           { token },
         );
-        if (!cancelled) setEvents(data.events);
+        if (!cancelled) {
+          setEvents(data.events);
+          setError('');
+        }
       } catch (error) {
-        if (!cancelled)
+        if (!cancelled && initial) {
           setError(error instanceof Error ? error.message : 'Recherche indisponible.');
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        pending = false;
+        if (!cancelled && initial) setLoading(false);
       }
-    }, 300);
+    }
+
+    const searchTimer = setTimeout(() => void refresh(true), 300);
+    const refreshTimer = setInterval(() => void refresh(), EXPLORE_REFRESH_INTERVAL);
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(searchTimer);
+      clearInterval(refreshTimer);
     };
-  }, [query, token, type, city, date, origin]);
+  }, [isFocused, view, query, token, type, city, date, origin]);
 
   const now = Date.now();
   const visibleEvents = events.filter((event) => !isPastExploreEvent(event, now));

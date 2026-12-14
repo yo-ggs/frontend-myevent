@@ -1,7 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Provider } from 'react-redux';
+import { DeviceEventEmitter } from 'react-native';
 
 import user from '../reducers/user';
 import ChatScreen from '../screens/event/ChatScreen';
@@ -16,7 +17,11 @@ jest.mock('@react-navigation/native', () => {
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
   };
 });
-jest.mock('../components/TabBar', () => ({ StaticTabBar: () => null }));
+jest.mock('../components/TabBar', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return { StaticTabBar: () => React.createElement(Text, null, 'Barre de navigation') };
+});
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('../utils/uploadPhoto', () => ({ uploadPhoto: jest.fn() }));
 
@@ -80,6 +85,14 @@ test('affiche la conversation, charge la page précédente et envoie un texte av
   await render(<Provider store={store}><ChatScreen /></Provider>);
 
   expect(await screen.findByText('Rooftop')).toBeOnTheScreen();
+  expect(screen.getByText('Barre de navigation')).toBeOnTheScreen();
+  const keyboardEvent = { endCoordinates: { screenY: 400, height: 300 }, duration: 0 };
+  await act(() => { DeviceEventEmitter.emit('keyboardDidShow', keyboardEvent); });
+  expect(screen.queryByText('Barre de navigation')).toBeNull();
+  expect(screen.getByLabelText('Écrire un message')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Envoyer' })).toBeOnTheScreen();
+  await act(() => { DeviceEventEmitter.emit('keyboardDidHide', keyboardEvent); });
+  expect(screen.getByText('Barre de navigation')).toBeOnTheScreen();
   expect(await screen.findByText('Salut MyEvent')).toBeOnTheScreen();
   expect(screen.getByText('Lou Martin')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Charger les anciens messages' }));
@@ -91,6 +104,12 @@ test('affiche la conversation, charge la page précédente et envoie un texte av
   await fireEvent.press(screen.getByRole('button', { name: 'Envoyer' }));
   expect(await screen.findByText('Voici la photo')).toBeOnTheScreen();
   expect(screen.getByLabelText('Écrire un message')).toHaveProp('value', '');
+  const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(date));
+  expect(screen.getAllByText(time)).toHaveLength(2);
+  await fireEvent.press(screen.getByRole('button', { name: 'Agrandir la photo' }));
+  expect(await screen.findByText('1/1')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Fermer la photo' }));
+  expect(screen.queryByRole('button', { name: 'Fermer la photo' })).toBeNull();
   expect(uploadPhoto).toHaveBeenCalledWith('file:///photo.jpg', 'messages', 'token');
   expect(fetchMock).toHaveBeenCalledWith(
     'http://backend.test/events/event-1/messages',

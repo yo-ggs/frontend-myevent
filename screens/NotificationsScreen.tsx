@@ -187,17 +187,17 @@ export default function NotificationsScreen() {
   return (
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
-        <AppText variant='titleXL'>Notifs</AppText>
-        <Pressable accessibilityRole='button' hitSlop={8} onPress={() => setReadState()}>
-          <AppText variant='small' style={styles.markAll}>
+        <AppText variant="titleXL">Notifs</AppText>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setReadState()}>
+          <AppText variant="small" style={styles.markAll}>
             Tout marquer vu
           </AppText>
         </Pressable>
       </View>
 
-      {loading && <AppText variant='small'>Chargement des notifications…</AppText>}
+      {loading && <AppText variant="small">Chargement des notifications…</AppText>}
       {!!error && (
-        <AppText style={styles.empty} accessibilityRole='alert'>
+        <AppText style={styles.empty} accessibilityRole="alert">
           {error}
         </AppText>
       )}
@@ -244,10 +244,10 @@ export default function NotificationsScreen() {
                 }
                 style={styles.messageLink}
               >
-                <AppText variant='small' style={styles.title}>
+                <AppText variant="small" style={styles.title}>
                   {title}
                 </AppText>
-                <AppText variant='micro'>
+                <AppText variant="micro">
                   {new Date(item.createdAt).toLocaleString('fr-FR')}
                 </AppText>
               </Pressable>
@@ -255,16 +255,16 @@ export default function NotificationsScreen() {
                 <View style={styles.actions}>
                   {!eventFinished && (
                     <Button
-                      size='S'
-                      variant='plein'
-                      label='Accepter'
+                      size="S"
+                      variant="plein"
+                      label="Accepter"
                       onPress={() => replyToInvitation(eventId, 'accepted')}
                     />
                   )}
                   <Button
-                    size='S'
-                    variant='verre'
-                    label='Refuser'
+                    size="S"
+                    variant="verre"
+                    label="Refuser"
                     onPress={() => replyToInvitation(eventId, 'declined')}
                   />
                 </View>
@@ -275,59 +275,69 @@ export default function NotificationsScreen() {
                 item.requestPending &&
                 item.statusBeforeRequest === 'invited' && (
                   // La demande remplace l'invitation sans réponse (sa notif a été supprimée)
-                  <AppText variant='micro'>
+                  <AppText variant="micro">
                     Tu avais déjà reçu une invitation à cet événement
                     {item.invitedAt ? ` le ${formatDateTime(item.invitedAt)}` : ''}.
                   </AppText>
                 )}
-              {item.type === 'coorganiserRequest' && eventId && item.requestPending && eventFinished && (
-                <Button size='S' variant='verre' label='Refuser la demande'
-                  onPress={() => replyToCoorganiserRequest(eventId, 'decline')} />
-              )}
-              {item.type === 'coorganiserRequest' && eventId && item.requestPending && !eventFinished && (
-                <View style={styles.actions}>
-                  {item.statusBeforeRequest === 'accepted' ? (
-                    // Invitation déjà acceptée : la demande ne porte que sur le rôle de coorganisateur
-                    <>
-                      <Button
-                        size='S'
-                        variant='plein'
-                        label='Coorganisateur'
-                        onPress={() => replyToCoorganiserRequest(eventId, 'both')}
-                      />
-                      <Button
-                        size='S'
-                        variant='verre'
-                        label='Refuser d’être coorganisateur'
-                        onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size='S'
-                        variant='plein'
-                        label='Invité + coorganisateur'
-                        onPress={() => replyToCoorganiserRequest(eventId, 'both')}
-                      />
-                      <Button
-                        size='S'
-                        variant='verre'
-                        label='Invité seulement'
-                        onPress={() => replyToCoorganiserRequest(eventId, 'guest')}
-                      />
-                      <Button
-                        size='S'
-                        variant='verre'
-                        label='Refuser'
-                        onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
-                      />
-                    </>
-                  )}
-                </View>
-              )}
+              {item.type === 'coorganiserRequest' &&
+                eventId &&
+                item.requestPending &&
+                eventFinished && (
+                  <Button
+                    size="S"
+                    variant="verre"
+                    label="Refuser la demande"
+                    onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                  />
+                )}
+              {item.type === 'coorganiserRequest' &&
+                eventId &&
+                item.requestPending &&
+                !eventFinished && (
+                  <View style={styles.actions}>
+                    {item.statusBeforeRequest === 'accepted' ? (
+                      // Invitation déjà acceptée : la demande ne porte que sur le rôle de coorganisateur
+                      <>
+                        <Button
+                          size="S"
+                          variant="plein"
+                          label="Coorganisateur"
+                          onPress={() => replyToCoorganiserRequest(eventId, 'both')}
+                        />
+                        <Button
+                          size="S"
+                          variant="verre"
+                          label="Refuser d’être coorganisateur"
+                          onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          size="S"
+                          variant="plein"
+                          label="Invité + coorganisateur"
+                          onPress={() => replyToCoorganiserRequest(eventId, 'both')}
+                        />
+                        <Button
+                          size="S"
+                          variant="verre"
+                          label="Invité seulement"
+                          onPress={() => replyToCoorganiserRequest(eventId, 'guest')}
+                        />
+                        <Button
+                          size="S"
+                          variant="verre"
+                          label="Refuser"
+                          onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                        />
+                      </>
+                    )}
+                  </View>
+                )}
               {item.type === 'coorganiserRequest' && item.requestPending === false && (
-                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
+                <AppText variant="small" style={styles.reply} accessibilityLiveRegion="polite">
                   {item.participantRole === 'coorganiser' || item.participantRole === 'organiser'
                     ? 'Tu es coorganisateur'
                     : item.participantRole && item.statusBeforeRequest === 'accepted'
@@ -341,21 +351,21 @@ export default function NotificationsScreen() {
               {item.type === 'organiserRequest' && eventId && item.requestPending && (
                 <View style={styles.actions}>
                   <Button
-                    size='S'
-                    variant='plein'
-                    label='Accepter'
+                    size="S"
+                    variant="plein"
+                    label="Accepter"
                     onPress={() => replyToOrganiserRequest(item._id, eventId, true)}
                   />
                   <Button
-                    size='S'
-                    variant='verre'
-                    label='Refuser'
+                    size="S"
+                    variant="verre"
+                    label="Refuser"
                     onPress={() => replyToOrganiserRequest(item._id, eventId, false)}
                   />
                 </View>
               )}
               {item.type === 'organiserRequest' && item.requestPending === false && (
-                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
+                <AppText variant="small" style={styles.reply} accessibilityLiveRegion="polite">
                   {item.participantRole === 'organiser' ? 'Tu es organisateur' : 'Demande refusée'}
                 </AppText>
               )}
@@ -363,15 +373,15 @@ export default function NotificationsScreen() {
               {/* Refus : choisir un autre coorganisateur, ou en nommer un s'il n'en reste aucun */}
               {item.type === 'organiserRequestDeclined' && eventId && (
                 <>
-                  <AppText variant='micro'>
+                  <AppText variant="micro">
                     {item.otherCoorganisers
                       ? 'Choisis un autre coorganisateur.'
                       : 'Nomme un autre coorganisateur.'}
                   </AppText>
                   <View style={styles.actions}>
                     <Button
-                      size='S'
-                      variant='verre'
+                      size="S"
+                      variant="verre"
                       label={
                         item.otherCoorganisers
                           ? 'Choisir un coorganisateur'
@@ -392,15 +402,18 @@ export default function NotificationsScreen() {
               {item.type === 'message' && eventId && (
                 <View style={styles.actions}>
                   <Button
-                    size='S'
-                    variant='verre'
-                    label='Ouvrir le chat'
-                    onPress={() => navigation.navigate('Chat', { eventId })}
+                    size="S"
+                    variant="verre"
+                    label="Ouvrir le chat"
+                    onPress={() => {
+                      if (!item.isRead) void setReadState(item._id);
+                      navigation.navigate('Chat', { eventId });
+                    }}
                   />
                 </View>
               )}
               {(reply === 'accepted' || reply === 'declined') && (
-                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
+                <AppText variant="small" style={styles.reply} accessibilityLiveRegion="polite">
                   {reply === 'accepted' ? 'Invitation acceptée' : 'Invitation refusée'}
                 </AppText>
               )}
@@ -416,11 +429,11 @@ export default function NotificationsScreen() {
             ) : (
               <Pressable
                 style={styles.seen}
-                accessibilityRole='button'
+                accessibilityRole="button"
                 accessibilityLabel={`Marquer comme non lue : ${title}`}
                 onPress={() => setReadState(item._id, false)}
               >
-                <Icon name='check' size={16} />
+                <Icon name="check" size={16} />
               </Pressable>
             )}
           </>
