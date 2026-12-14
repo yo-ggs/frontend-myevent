@@ -126,3 +126,17 @@ test('plage de dates : fin annulée → recherche sur le seul jour de début', a
 
   expect(await screen.findByText(from.toLocaleDateString('fr-FR') + ' ×')).toBeOnTheScreen();
 });
+
+test('filtre choisi → pastille « Concert × » ajoutée ; un appui la retire', async () => {
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Type' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Concert' }));
+
+  const chip = await screen.findByRole('button', { name: 'Concert ×' });
+  expect(screen.getByRole('button', { name: 'Type', selected: true })).toBeOnTheScreen();
+
+  await fireEvent.press(chip);
+  expect(screen.queryByRole('button', { name: 'Concert ×' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Type', selected: false })).toBeOnTheScreen();
+});

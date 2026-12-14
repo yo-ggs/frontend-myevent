@@ -121,7 +121,7 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
   expect(screen.queryByText('Ciné plein air d’hiver')).toBeNull();
 });
 
-test('pin : fond clair, prune pour l’event sélectionné', async () => {
+test('pin : fond rose clair, prune pour l’event sélectionné', async () => {
   const { StyleSheet } = require('react-native');
   const { colors } = require('../styles/theme');
   mockBackend();
@@ -132,11 +132,11 @@ test('pin : fond clair, prune pour l’event sélectionné', async () => {
       ?.backgroundColor;
 
   await screen.findByTestId('marker-e1');
-  expect(pinColor('marker-e1')).toBe(colors.white);
+  expect(pinColor('marker-e1')).toBe(colors.roseLight);
 
   await fireEvent.press(screen.getByTestId('marker-e1'));
   expect(pinColor('marker-e1')).toBe(colors.prune);
-  expect(pinColor('marker-e2')).toBe(colors.white);
+  expect(pinColor('marker-e2')).toBe(colors.roseLight);
 });
 
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {

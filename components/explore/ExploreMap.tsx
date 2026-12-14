@@ -28,10 +28,10 @@ const TAB_BAR_HEIGHT = 64;
 const PIN = 44;
 
 // Cornet et confettis de l'app, sans le carré de fond : copie recadrée et réduite en 96 × 96 px
-// de assets/android-icon-foreground.png (fond transparent), suffisante pour un affichage en 30 px
+// de assets/android-icon-foreground.png (fond transparent), suffisante pour un affichage en 26 px
 const APP_ICON = require('../../assets/images/marker-icon.png');
 
-// Marqueur d'un event : goutte (pointe en bas) claire, prune si sélectionnée, bord blanc, cornet de l'app.
+// Marqueur d'un event : goutte (pointe en bas) rose clair, prune si sélectionnée, bord blanc, cornet de l'app.
 // Un carré à 3 coins arrondis, tourné de 45° ; l'image est tournée dans l'autre sens pour rester droite.
 function EventMarker({
   event,
@@ -57,7 +57,7 @@ function EventMarker({
     >
       <View style={styles.pinBox}>
         <View
-          style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.white }]}
+          style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.roseLight }]}
         >
           <Image
             source={APP_ICON}
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  pinImage: { width: 30, height: 30, transform: [{ rotate: '-45deg' }] },
+  pinImage: { width: 26, height: 26, transform: [{ rotate: '-45deg' }] },
   meBox: { alignItems: 'center', gap: 3 },
   meLabel: {
     flexDirection: 'row',

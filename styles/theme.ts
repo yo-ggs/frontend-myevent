@@ -7,6 +7,7 @@ export const colors = {
   rose: '#FF3D8B',
   onRose: '#FFFFFF', // texte et icônes posés sur du rose : toujours blancs
   roseSoft: 'rgba(255,61,139,0.16)',
+  roseLight: '#F8D7E7', // roseSoft posé sur le fond de page, opaque (pins de la carte)
   solid: '#1C1022',
   onSolid: '#FFFFFF',
   // bord du verre : liseré blanc translucide qui se fond dans le fond (plutôt qu'un trait sombre)

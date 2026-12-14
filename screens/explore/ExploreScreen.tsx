@@ -180,27 +180,30 @@ export default function ExploreScreen() {
         />
       </View>
 
+      {/* Boutons pour ajouter un filtre (le libellé ne change pas) */}
       <View style={styles.filters}>
         <Chip
-          label={type ? typeLabel(type) : 'Type'}
+          label='Type'
           active={!!type}
           style={styles.filter}
           onPress={() => setPicker('type')}
         />
         <Chip
-          label={city?.name ?? 'Ville'}
+          label='Ville'
           active={!!city}
           style={styles.filter}
           onPress={() => setPicker('city')}
         />
       </View>
-      {dates && (
-        <Chip
-          active
-          label={formatDateRange(dates) + ' ×'}
-          onPress={() => setDates(null)}
-          style={styles.dateChip}
-        />
+      {/* Filtres actifs : une pastille chacun, un appui la retire */}
+      {(type || city || dates) && (
+        <View style={styles.activeFilters}>
+          {type ? <Chip active label={typeLabel(type) + ' ×'} onPress={() => setType('')} /> : null}
+          {city && <Chip active label={city.name + ' ×'} onPress={() => setCity(null)} />}
+          {dates && (
+            <Chip active label={formatDateRange(dates) + ' ×'} onPress={() => setDates(null)} />
+          )}
+        </View>
       )}
 
       <View style={styles.results}>
@@ -360,7 +363,7 @@ const styles = StyleSheet.create({
   search: { flex: 1, minWidth: 0 },
   filters: { flexDirection: 'row', gap: space.s },
   filter: { flex: 1, minWidth: 0 },
-  dateChip: { alignSelf: 'flex-start' },
+  activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   // « 12 événements près de toi » : centré dans l'écran
   results: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.xs },
   resultsLabel: { flexShrink: 1 }, // un nom de ville long passe à la ligne au lieu de déborder
