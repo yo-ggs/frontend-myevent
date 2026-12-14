@@ -6,13 +6,18 @@ import { timeAgo } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 import PhotoGallery from './PhotoGallery';
 import PhotoViewer from './PhotoViewer';
+import PostReactions from './PostReactions';
 
-// Publication de type "post" : texte, photos, lien, likes et commentaires (affichés seulement pour l'instant).
+// Publication de type "post" : texte, photos, lien, likes et commentaires.
+// myId / canReact (invitation acceptée) / canModerate (orga, coorgas) : voir PostReactions.
 // canPin : organiser / coorganiser → la punaise est visible et permet d'épingler / désépingler le post.
 // Bouton « ⋯ » : « Modifier le post » (canEdit : l'auteur) et « Supprimer le post »
 // (canDelete : l'auteur ou l'organisateur de l'event).
 type Props = {
   publication: Publication;
+  myId?: string;
+  canReact?: boolean;
+  canModerate?: boolean;
   canPin?: boolean;
   onTogglePin?: () => void;
   canEdit?: boolean;
@@ -23,6 +28,9 @@ type Props = {
 
 export default function PostCard({
   publication,
+  myId,
+  canReact,
+  canModerate,
   canPin,
   onTogglePin,
   canEdit,
@@ -140,20 +148,14 @@ export default function PostCard({
       )}
 
       {/* Likes + commentaires */}
-      <View style={{ flexDirection: 'row', gap: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon name="heart" size={15} color={colors.textSecondary} />
-          <AppText variant="small" style={{ color: colors.textSecondary }}>
-            {post.likes.length}
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon name="message" size={15} color={colors.textSecondary} />
-          <AppText variant="small" style={{ color: colors.textSecondary }}>
-            {post.comments.length}
-          </AppText>
-        </View>
-      </View>
+      <PostReactions
+        publicationId={publication._id}
+        likes={post.likes}
+        comments={post.comments}
+        myId={myId}
+        canReact={canReact}
+        canModerate={canModerate}
+      />
     </Glass>
   );
 }

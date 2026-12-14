@@ -42,7 +42,13 @@ export type GuestRow = Participant & {
   organiserRequest?: 'transfer' | 'leave' | null; // demande « devenir organisateur » en attente
 };
 
-export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
+export type Comment = {
+  _id: string;
+  author: UserLite;
+  content: string;
+  likes: string[];
+  createdAt: string;
+};
 
 export type Publication = {
   _id: string;
