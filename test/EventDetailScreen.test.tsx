@@ -38,6 +38,7 @@ const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url:
 // Titre de l'event (un test le remplace par un titre long)
 let mockTitle = 'Rooftop d’hiver';
 let mockFinished = false;
+let mockOrganiser = user1; // organisateur de l'event (user1 = l'utilisateur connecté)
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -52,7 +53,7 @@ const detailResponse = (myRole: string | null) => ({
     visibility: 'private',
     showGuestList: true,
     description: 'Vin chaud, DJ set et vue sur la ville.',
-    organiser: user1,
+    organiser: mockOrganiser,
   },
   isFinished: mockFinished,
   myRole,
@@ -145,6 +146,7 @@ afterEach(() => {
   mockStatus = null;
   mockGuestRows = [];
   mockTitle = 'Rooftop d’hiver';
+  mockOrganiser = user1;
 });
 
 test('titre long (32 caractères) → affiché en entier sur une ligne, sans « … »', async () => {
@@ -170,6 +172,23 @@ test("charge l'event depuis le backend (GET /events/:id et /publications) avec l
     Authorization: 'Bearer abc',
   });
   expect(screen.getByText('2 confirmés')).toBeOnTheScreen();
+});
+
+test("je suis l'organisateur → « Organisé par moi »", async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+
+  expect(screen.getByText('Organisé par moi')).toBeOnTheScreen();
+});
+
+test("un autre organise → son prénom et son nom sous l'adresse", async () => {
+  mockRole = 'guest';
+  mockOrganiser = lou;
+  fetchMock();
+  await renderScreen();
+
+  expect(screen.getByText('Organisé par Lou Martin')).toBeOnTheScreen();
 });
 
 test.each(['organiser', 'coorganiser'])(

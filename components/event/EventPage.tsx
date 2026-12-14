@@ -430,16 +430,35 @@ export default function EventPage() {
         </View>
 
         <View style={{ padding: 16, gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Icon name='clock' size={18} />
+          <View style={infoRow}>
+            <View style={infoIcon}>
+              <Icon name='clock' size={18} />
+            </View>
             <AppText variant='body'>{formatLongDate(event.date)}</AppText>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
+          <View style={infoRow}>
+            <View style={infoIcon}>
+              <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
+            </View>
             <AppText variant='body' style={{ flex: 1 }}>
               {place}
             </AppText>
           </View>
+          {/* Organisateur : sous l'adresse, icône et texte alignés sur les lignes du dessus */}
+          {!!event.organiser && (
+            <View style={infoRow}>
+              <View style={infoIcon}>
+                <Icon name='user' size={18} />
+              </View>
+              <AppText variant='body' style={{ flex: 1 }}>
+                {/* Si c'est moi l'organisateur : « Organisé par moi » au lieu de mon nom */}
+                Organisé par{' '}
+                {event.organiser._id === myId
+                  ? 'moi'
+                  : `${event.organiser.firstname} ${event.organiser.lastname}`}
+              </AppText>
+            </View>
+          )}
           {!!event.description && (
             <AppText variant='cardTitle' style={{ lineHeight: 22 }}>
               {event.description}
@@ -598,3 +617,8 @@ export default function EventPage() {
     </Screen>
   );
 }
+
+// Lignes date / lieu / organisateur : icône dans une case de largeur fixe
+// (les icônes FontAwesome n'ont pas la même largeur) → icônes et textes alignés
+const infoRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
+const infoIcon = { width: 22, alignItems: 'center' } as const;
