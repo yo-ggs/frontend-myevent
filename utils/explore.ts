@@ -12,7 +12,13 @@ export type ExploreEvent = {
   participantsCount?: number;
 };
 
-export type ExploreCity = ExploreOrigin & { code: string; name: string; department: string };
+export type ExploreCity = ExploreOrigin & {
+  code: string;
+  name: string;
+  department: string; // code du département (« 69 »)
+  departmentName?: string; // « Rhône »
+  postalCode?: string; // premier code postal de la commune (« 69001 »)
+};
 
 export async function searchExploreCities(
   query: string,
@@ -20,9 +26,10 @@ export async function searchExploreCities(
 ): Promise<ExploreCity[]> {
   const params = new URLSearchParams({
     nom: query,
-    fields: 'nom,centre,codeDepartement',
+    // departement et codesPostaux : pour afficher « 69001 · Rhône » sous le nom de la ville
+    fields: 'nom,centre,codeDepartement,departement,codesPostaux',
     boost: 'population',
-    limit: '6',
+    limit: '8',
   });
   const response = await fetch('https://geo.api.gouv.fr/communes?' + params.toString(), { signal });
   if (!response.ok) throw new Error('Impossible de rechercher des villes.');
@@ -30,17 +37,62 @@ export async function searchExploreCities(
     code: string;
     nom: string;
     codeDepartement: string;
+    departement?: { nom: string };
+    codesPostaux?: string[];
     centre?: { coordinates: [number, number] };
   }[] = await response.json();
 
-  return cities.flatMap(({ code, nom, codeDepartement, centre }) => {
+  return cities.flatMap(({ code, nom, codeDepartement, departement, codesPostaux, centre }) => {
     if (!centre) return [];
     const [longitude, latitude] = centre.coordinates;
-    return [{ code, name: nom, department: codeDepartement, longitude, latitude }];
+    return [
+      {
+        code,
+        name: nom,
+        department: codeDepartement,
+        departmentName: departement?.nom,
+        postalCode: codesPostaux?.[0],
+        longitude,
+        latitude,
+      },
+    ];
   });
 }
 
+// Critères de recherche Explorer, partagés par la liste et la carte
+export type ExploreFilters = {
+  query?: string;
+  type?: string;
+  city?: ExploreCity | null;
+  date?: Date | null; // le jour choisi (n'importe quelle heure)
+  origin?: ExploreOrigin | null; // ville choisie, sinon position de l'utilisateur
+};
+
+// Paramètres de GET /events/explore : même recherche pour la liste et la carte
+export function exploreParams({ query = '', type, city, date, origin }: ExploreFilters) {
+  const params = new URLSearchParams({ q: query.trim() });
+  if (type) params.set('type', type);
+  if (city) params.set('city', city.name);
+  if (date) {
+    const start = new Date(date);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    params.set('dateFrom', start.toISOString());
+    params.set('dateTo', end.toISOString());
+  }
+  if (origin) {
+    params.set('lat', String(origin.latitude));
+    params.set('lng', String(origin.longitude));
+  }
+  return params.toString();
+}
+
 export function formatExploreDistance(meters: number) {
+  // Moins de 1 km : en mètres, arrondi à la dizaine (« 800 m »). 995 m et plus s'arrondissent à « 1 km ».
+  const roundedMeters = Math.round(meters / 10) * 10;
+  if (roundedMeters < 1000) return roundedMeters + ' m';
   const kilometers = meters / 1000;
-  return Number(kilometers.toFixed(1)) + ' km';
+  // Virgule décimale, comme sur la maquette : « 1,8 km »
+  return String(Number(kilometers.toFixed(1))).replace('.', ',') + ' km';
 }

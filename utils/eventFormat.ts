@@ -45,6 +45,15 @@ export const formatLongDate = (iso: string) => {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} · ${hh}:${mm}`;
 };
 
+// Moment de la journée selon l'heure de l'event :
+// Matinée de 5 h à 11 h 59, Journée de 12 h à 17 h 59, Soirée de 18 h à 4 h 59
+export const momentOfDay = (iso: string) => {
+  const hour = new Date(iso).getHours();
+  if (hour >= 5 && hour < 12) return 'Matinée';
+  if (hour >= 12 && hour < 18) return 'Journée';
+  return 'Soirée';
+};
+
 // "il y a 5 min", "il y a 3 h", "il y a 2 j"
 export const timeAgo = (iso: string) => {
   const min = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));

@@ -21,7 +21,6 @@ import { AppText, LogoMark } from './components/ui';
 // screens
 
 import ExploreScreen from './screens/explore/ExploreScreen';
-import ExploreMapScreen from './screens/explore/ExploreMapScreen';
 import LoginScreen from './screens/auth/LoginScreen';
 import SignUpScreen from './screens/auth/SignUpScreen';
 import VerifyEmailScreen from './screens/auth/VerifyEmailScreen';
@@ -113,7 +112,6 @@ export const StackNavigator = () => {
           <Stack.Screen name='Onboarding' component={OnboardingScreen} />
           {/* Sans compte */}
           <Stack.Screen name='Explore' component={ExploreScreen} />
-          <Stack.Screen name='ExploreMap' component={ExploreMapScreen} />
           <Stack.Screen name='Login' component={LoginScreen} options={{ animation: 'fade' }} />
           <Stack.Screen name='SignUp' component={SignUpScreen} />
           <Stack.Screen name='VerifyEmail' component={VerifyEmailScreen} />

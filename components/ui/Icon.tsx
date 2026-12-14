@@ -45,7 +45,8 @@ export type IconName =
   | 'share'
   | 'copy'
   | 'at'
-  | 'key';
+  | 'key'
+  | 'myLocation';
 
 const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   home: 'home',
@@ -91,6 +92,7 @@ const GLYPHS: Record<IconName, keyof typeof FontAwesome.glyphMap> = {
   copy: 'copy',
   at: 'at',
   key: 'key',
+  myLocation: 'location-arrow',
 };
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />
