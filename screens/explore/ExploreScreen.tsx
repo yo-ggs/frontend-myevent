@@ -216,36 +216,37 @@ export default function ExploreScreen() {
       {!loading &&
         !error &&
         visibleEvents.map((event, index) => (
-          <Glass key={event._id} style={styles.card}>
-            <EventCardCover url={event.coverImage?.url} />
-            {event.date && (
-              <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
-            )}
-            <View style={styles.details}>
-              <AppText variant='cardTitle' numberOfLines={2}>
-                {event.title}
-              </AppText>
-              <AppText variant='micro'>
-                {[
-                  typeLabel(event.type),
-                  event.format === 'virtual' ? 'En ligne' : (event.location?.city ?? event.place),
-                  event.distanceMeters != null ? formatExploreDistance(event.distanceMeters) : '',
-                  event.participantsCount != null
-                    ? event.participantsCount +
-                      (event.participantsCount === 1 ? ' participant' : ' participants')
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </AppText>
-            </View>
-            <Button
-              label='Voir'
-              size='S'
-              variant='plein'
-              onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
-            />
-          </Glass>
+          <Pressable
+            key={event._id}
+            accessibilityRole='button'
+            accessibilityLabel={event.title}
+            onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
+          >
+            <Glass style={styles.card}>
+              <EventCardCover url={event.coverImage?.url} />
+              {event.date && (
+                <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
+              )}
+              <View style={styles.details}>
+                <AppText variant='cardTitle' numberOfLines={2}>
+                  {event.title}
+                </AppText>
+                <AppText variant='micro'>
+                  {[
+                    typeLabel(event.type),
+                    event.format === 'virtual' ? 'En ligne' : (event.location?.city ?? event.place),
+                    event.distanceMeters != null ? formatExploreDistance(event.distanceMeters) : '',
+                    event.participantsCount != null
+                      ? event.participantsCount +
+                        (event.participantsCount === 1 ? ' participant' : ' participants')
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </AppText>
+              </View>
+            </Glass>
+          </Pressable>
         ))}
 
       {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
