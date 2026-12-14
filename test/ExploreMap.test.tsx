@@ -105,7 +105,7 @@ test('sans critère : position de l’utilisateur envoyée, un marqueur par even
   expect(params.get('city')).toBeNull();
 });
 
-test('appui sur un marqueur → date, titre, moment, distance, participants et « Voir »', async () => {
+test('appui sur un marqueur → fiche (date, titre, moment, distance, participants), appui sur la fiche → l’event', async () => {
   mockBackend();
   await renderScreen();
 
@@ -113,7 +113,10 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
 
   expect(screen.getByText('Ciné plein air d’hiver')).toBeOnTheScreen();
   expect(screen.getByText('Soirée · 1,8 km · 130 participants')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Voir' }));
+  expect(screen.queryByRole('button', { name: 'Voir' })).toBeNull(); // plus de bouton « Voir »
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Voir l’événement : Ciné plein air d’hiver' }),
+  );
   expect(mockOpenEvent).toHaveBeenCalledWith('e1');
 
   // Un appui ailleurs sur la carte ferme la fiche

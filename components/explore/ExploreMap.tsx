@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 
-import { AppText, Button, DateBadge, Icon } from '../ui';
+import { AppText, DateBadge, Icon } from '../ui';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
@@ -93,7 +93,7 @@ type Props = {
   dates?: DateRange | null;
   withTabBar?: boolean; // dans l'onglet Explorer : la fiche se pose au-dessus de la barre d'onglets
   onBack: () => void; // chevron « < » : retour à la liste
-  onOpenEvent: (eventId: string) => void; // bouton « Voir »
+  onOpenEvent: (eventId: string) => void; // appui sur la fiche de l'event
 };
 
 // Carte Explorer : les events publics et les events privés de l'utilisateur, avec les critères
@@ -257,7 +257,13 @@ export default function ExploreMap({
       {/* Bas de l'écran : la fiche de l'event choisi, ou un message */}
       <View style={[styles.bottom, { bottom }]}>
         {selected ? (
-          <View style={[styles.dark, styles.card]}>
+          // Toute la fiche est cliquable : elle ouvre la page de l'event
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel={`Voir l’événement : ${selected.title}`}
+            onPress={() => onOpenEvent(selected._id)}
+            style={({ pressed }) => [styles.dark, styles.card, { opacity: pressed ? 0.85 : 1 }]}
+          >
             {selected.date && <DateBadge date={selected.date} variant='prune' />}
             <View style={styles.details}>
               <AppText variant='cardTitle' numberOfLines={1} style={styles.cardTitle}>
@@ -278,13 +284,7 @@ export default function ExploreMap({
                   .join(' · ')}
               </AppText>
             </View>
-            <Button
-              label='Voir'
-              size='S'
-              variant='plein'
-              onPress={() => onOpenEvent(selected._id)}
-            />
-          </View>
+          </Pressable>
         ) : loading ? null : error ? (
           <View style={[styles.dark, styles.message]}>
             <AppText variant='small' accessibilityRole='alert' style={styles.messageText}>
