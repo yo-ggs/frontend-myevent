@@ -905,7 +905,7 @@ export default function MyEventScreen() {
                       paddingHorizontal: 14,
                       paddingVertical: 10,
                       ...(index > 0
-                        ? { borderTopWidth: 1, borderTopColor: colors.glassBorder }
+                        ? { borderTopWidth: 1, borderTopColor: colors.divider }
                         : {}),
                     }}
                   >

@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
+  suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.divider },
   suggestionSectionBlock: { paddingTop: 6 },
   suggestionSection: {
     paddingHorizontal: 14,
