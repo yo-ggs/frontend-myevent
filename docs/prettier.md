@@ -79,7 +79,7 @@ npx prettier@3 --single-quote --print-width 100 --trailing-comma all --write "**
 npx prettier@3 --single-quote --print-width 100 --trailing-comma all --write "**/*.js"
 ```
 
-Prettier ignore `node_modules` et les fichiers listés dans `.gitignore`. Ensuite, relancer les tests (`npx jest --watchAll=false` dans le front, `yarn test` dans le backend), commiter avec le message « formatage du projet avec Prettier », pousser et ouvrir la PR.
+Prettier ignore `node_modules` et les fichiers listés dans `.gitignore`. Ensuite, relancer les tests (`yarn jest` dans le front, `yarn test` dans le backend), commiter avec le message « formatage du projet avec Prettier », pousser et ouvrir la PR.
 
 ## Bon à savoir
 
