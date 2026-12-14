@@ -59,6 +59,10 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+// Icônes faites d'un simple trait (rien à remplir) : en duotone elles auraient un carré pâle
+// derrière et un trait trop fin → style « bold » (trait épais, bouts arrondis)
+const BOLD: IconName[] = ['plus', 'x', 'check'];
+
 // Usage : <Icon name="search" size={20} color={colors.rose} />
 export default function Icon({
   name,
@@ -74,7 +78,7 @@ export default function Icon({
     <Glyph
       size={size}
       color={color}
-      weight="duotone"
+      weight={BOLD.includes(name) ? 'bold' : 'duotone'}
       // partie remplie : rose sur les icônes sombres, sinon la couleur du trait (ex. blanc sur rose)
       duotoneColor={color === colors.text ? colors.rose : color}
       duotoneOpacity={0.25}
