@@ -25,6 +25,12 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// Fausse galerie photo : l'utilisateur la ferme sans choisir (rien n'est envoyé)
+const mockPickImage = jest.fn(async () => ({ canceled: true, assets: null }));
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: () => mockPickImage(),
+}));
+
 // Le sélecteur de date est un module natif : on le remplace par un simple bouton
 // Même faux sélecteur que le test de création : quand il est ouvert, « Valider » choisit le 15/01/2030 à 19h30
 jest.mock('react-native-modal-datetime-picker', () => {
@@ -138,7 +144,7 @@ test("affiche l'écran 04b : paramètres de l'event, invitations, public/privé 
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
   expect(screen.getByLabelText('Privé')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Ajouter : Post')).toBeNull(); // les publications s'ajoutent depuis 5a
-  // Badge « Privé » dans l'en-tête, plus sur la photo : « Privé » = le badge + le choix Public / Privé
+  // Badge « Privé » sur la photo : « Privé » = le badge + le choix Public / Privé
   expect(within(screen.getByTestId('visibility-badge')).getByText('Privé')).toBeOnTheScreen();
   expect(screen.getAllByText('Privé')).toHaveLength(2);
 });
@@ -325,7 +331,7 @@ test('event avec un lieu en texte libre → affiché tel quel', async () => {
   expect(await screen.findByText('Chez moi')).toBeOnTheScreen();
 });
 
-test('le badge Privé est dans l’en-tête, avant le titre ; la photo ne garde que le type', async () => {
+test('le badge Privé est sur la photo, après le type et avant la date', async () => {
   fetchMock('organiser');
   await renderAs('u-createur');
   await screen.findByText('Rooftop d’hiver');
@@ -333,9 +339,17 @@ test('le badge Privé est dans l’en-tête, avant le titre ; la photo ne garde 
   const typePill = json.indexOf('"Autre"');
   const privatePill = json.indexOf('"Privé"');
   expect(typePill).toBeGreaterThan(-1);
-  // le badge vient en premier (en-tête), avant le titre et la photo
-  expect(privatePill).toBeLessThan(json.indexOf('Rooftop'));
-  expect(privatePill).toBeLessThan(typePill);
+  expect(privatePill).toBeGreaterThan(typePill);
+  expect(privatePill).toBeLessThan(json.indexOf('Modifier la date'));
+});
+
+test('appui sur la photo → ouvre la galerie pour changer la couverture', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+
+  await fireEvent.press(await screen.findByLabelText('Changer la couverture'));
+
+  await waitFor(() => expect(mockPickImage).toHaveBeenCalled());
 });
 
 test("passer en Public → PUT { visibility: 'public' }", async () => {
