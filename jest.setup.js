@@ -42,3 +42,9 @@ jest.mock('./components/ui/Explosion', () => {
     }),
   };
 });
+
+// expo-linking : sans Expo Go, createURL ne connaît pas l'adresse de l'app (pas de manifeste) et plante.
+// Dans les tests, le lien a toujours la même forme : exp://test/--/<chemin>
+jest.mock('expo-linking', () => ({
+  createURL: (path) => `exp://test/--/${path.replace(/^\//, '')}`,
+}));

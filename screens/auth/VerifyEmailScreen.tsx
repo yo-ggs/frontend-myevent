@@ -14,6 +14,7 @@ import { AppText, Button, Explosion, Field, LogoMark } from '../../components/ui
 import { colors, fonts, space } from '../../styles/theme';
 import { useSelector } from 'react-redux';
 import type { UserState } from '../../reducers/user';
+import type { AppState } from '../../reducers/app';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 // Intervalle entre deux vérifications de isVerified auprès du backend
@@ -30,6 +31,10 @@ export default function VerifyEmailScreen() {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const firstname = useSelector(
     (state: { user: UserState }) => state.user.value.profile?.firstname,
+  );
+  // Lien d'invitation ouvert avant l'inscription (écran Join)
+  const pendingInviteToken = useSelector(
+    (state: { app: AppState }) => state.app.value.pendingInviteToken,
   );
   // E-mail validé : explosion de confettis, puis l'Accueil (voir <Explosion />)
   const [verified, setVerified] = useState(false);
@@ -151,12 +156,16 @@ export default function VerifyEmailScreen() {
         withBackground
         title={firstname ? `Bienvenue ${firstname}` : 'Bienvenue'}
         message="Prêt pour ton premier event ? C'est parti !"
-        onFinish={() =>
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
-          })
-        }
+        onFinish={() => {
+          // Lien d'invitation en attente : on le termine (Join par-dessus l'Accueil)
+          const routes = pendingInviteToken
+            ? [
+                { name: 'TabNavigator' },
+                { name: 'Join', params: { inviteToken: pendingInviteToken } },
+              ]
+            : [{ name: 'TabNavigator', params: { screen: 'Home' } }];
+          navigation.reset({ index: routes.length - 1, routes } as never);
+        }}
       />
     </SafeAreaView>
   );
