@@ -10,8 +10,8 @@ type Props = {
   align?: 'center' | 'left'; // position du texte quand il tient dans la largeur (centré par défaut)
 };
 
-const PAUSE = 1500; // pause au début et à la fin du texte (ms)
-const MS_PER_PX = 30; // vitesse constante : environ 33 px par seconde
+const PAUSE = 800; // pause au début et à la fin du texte (ms)
+const MS_PER_PX = 20; // vitesse constante : 50 px par seconde
 
 // Texte sur une ligne : fixe s'il tient dans la largeur, sinon il défile en boucle
 // (pause au début, glisse jusqu'à la fin, pause, revient). Animated de React Native, useNativeDriver.

@@ -91,5 +91,13 @@ export const type = {
   },
 };
 
+// Effet néon léger pour les titres : un petit halo rose autour des lettres
+export const neon = {
+  color: colors.rose,
+  textShadowColor: colors.rose,
+  textShadowOffset: { width: 0, height: 0 },
+  textShadowRadius: 3,
+};
+
 export const TAB_BAR_SPACE = 104; // espace à laisser en bas des écrans à onglets
 export const COVER_RATIO = 7 / 5; // format de la photo de couverture (création + page de l'event)

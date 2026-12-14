@@ -187,7 +187,7 @@ export default function NotificationsScreen() {
   return (
     <Screen withTabBar gap={space.m}>
       <View style={styles.heading}>
-        <AppText variant='titleL'>Notifs</AppText>
+        <AppText variant='titleXL'>Notifs</AppText>
         <Pressable accessibilityRole='button' hitSlop={8} onPress={() => setReadState()}>
           <AppText variant='small' style={styles.markAll}>
             Tout marquer vu
@@ -450,6 +450,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: space.s,
+    paddingTop: 30, // titre à la même hauteur que sur l'Accueil (place de la date au-dessus de « Salut »)
   },
   markAll: { color: '#A81858' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },

@@ -65,17 +65,17 @@ test('texte trop long → pause, il glisse jusqu’à la fin, pause, puis revien
   const delay = jest.spyOn(Animated, 'delay');
   const loop = jest.spyOn(Animated, 'loop');
   await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
-  await measure(200, 300); // dépasse de 100 px → 3 s pour glisser
+  await measure(200, 300); // dépasse de 100 px → 2 s pour glisser
 
   expect(loop).toHaveBeenCalledTimes(1);
-  expect(delay.mock.calls).toEqual([[1500], [1500]]);
+  expect(delay.mock.calls).toEqual([[800], [800]]);
   const steps = timing.mock.calls.map(([, config]) => {
     const { toValue, duration } = config as { toValue: number; duration: number };
     return [toValue, duration];
   });
   expect(steps).toEqual([
-    [-100, 3000], // glisse jusqu'à la fin
-    [0, 3000], // revient au début
+    [-100, 2000], // glisse jusqu'à la fin
+    [0, 2000], // revient au début
   ]);
 });
 
