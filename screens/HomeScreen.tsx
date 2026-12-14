@@ -282,7 +282,7 @@ export default function HomeScreen() {
           </AppText>
           <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={LOGO_SIZE} />
+        <LogoMark size={LOGO_SIZE} square={false} />
       </View>
 
       <Button
