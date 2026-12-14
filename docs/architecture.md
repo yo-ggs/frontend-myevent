@@ -106,10 +106,10 @@ Où il apparaît :
 
 ### Texte qui défile : `MarqueeText`
 
-Un texte sur **une seule ligne**, affiché en entier. S'il tient dans la largeur, il reste fixe et centré. S'il est trop long, il défile en boucle : pause de 1,5 s sur le début, il glisse jusqu'à la fin (environ 33 px/s), pause de 1,5 s, puis il revient.
+Un texte sur **une seule ligne**, affiché en entier. S'il tient dans la largeur, il reste fixe et centré. S'il est trop long, il défile en boucle : pause de 0,8 s sur le début, il glisse jusqu'à la fin (50 px/s), pause de 0,8 s, puis il revient.
 
 ```tsx
-<MarqueeText variant='titleM' style={{ color: colors.rose }}>
+<MarqueeText variant='titleXL' style={[neon, { paddingTop: 14 }]}>
   {event.title}
 </MarqueeText>
 ```
@@ -181,6 +181,20 @@ Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le St
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 
+### Lien d'invitation (écran `Join`)
+
+Le lien partagé depuis « Inviter » est créé par `Linking.createURL('event/' + inviteToken)` (`expo-linking`). Dans Expo Go, il ressemble à `exp://<adresse d'Expo>/--/event/<token>`. Dans une vraie app, ce serait `myevent://event/<token>` (le `scheme` de `app.json`).
+
+Dans [App.tsx](../App.tsx), l'option `linking` du `NavigationContainer` relie `event/:inviteToken` à l'écran [JoinScreen](../screens/event/JoinScreen.tsx). `initialRouteName` laisse l'écran de départ habituel (Accueil, Explore ou Onboarding) sous Join : le retour arrière ne tombe pas sur un écran vide.
+
+| Situation | Ce que fait Join |
+|---|---|
+| Connecté | Appelle `POST /events/join/:inviteToken` (l'utilisateur devient invité), puis remplace Join par `EventDetail`. Il choisit ensuite s'il participe. |
+| Pas connecté | Garde le token dans Redux (`app.pendingInviteToken`, sauvegardé par redux-persist) et ouvre Login. Après la connexion (LoginScreen) ou la validation de l'e-mail (VerifyEmailScreen), l'app ouvre Join par-dessus l'Accueil, qui termine l'invitation et efface le token. |
+| Lien invalide, event terminé, serveur injoignable | Affiche le message d'erreur et un bouton « Retour à l'accueil ». |
+
+Pour tester le lien sur un autre téléphone, lancer Expo avec `npx expo start --tunnel` : le lien contient alors une adresse joignable depuis Internet.
+
 ### Carte Explorer
 
 Le bouton « Liste / Carte » d'[ExploreScreen](../screens/explore/ExploreScreen.tsx) bascule entre les deux vues **dans le même écran** : la carte est le composant [ExploreMap](../components/explore/ExploreMap.tsx), qui reçoit les critères de la liste (`query`, `type`, `city`, `date`). Dans l'onglet Explorer, la **barre d'onglets reste visible** sous la carte (`withTabBar` : la fiche se pose au-dessus). Le chevron « < » revient à la liste, avec les mêmes filtres. Quitter l'onglet remet la vue Liste. La liste et la carte font la **même recherche** `GET /events/explore` : les paramètres sont construits par `exploreParams` ([utils/explore.ts](../utils/explore.ts)). Le backend renvoie les events publics et les events privés où l'utilisateur est invité, organisateur ou coorganisateur.
@@ -188,7 +202,7 @@ Le bouton « Liste / Carte » d'[ExploreScreen](../screens/explore/ExploreScreen
 - **Centre de la carte et distances** : la ville choisie ; sans ville (même avec un type ou une date), la position de l'utilisateur (permission demandée à l'ouverture) ; position refusée et pas de ville : toute la France, sans distances.
 - **Marqueurs** : seuls les events avec une adresse géolocalisée (`location.coordinates`, `[longitude, latitude]`) en ont un. Les events en ligne ou avec un lieu libre (« Chez moi ») n'apparaissent pas sur la carte. Le marqueur est une goutte (carré à 3 coins arrondis tourné de 45°, pointe sur l'adresse) rose avec un bord blanc et l'icône de l'app (le cotillon : `assets/images/marker-icon.png`, copie de `assets/icon.png` réduite en 96 × 96 px avec `sips -z 96 96 assets/icon.png --out assets/images/marker-icon.png`, à refaire si l'icône change), prune quand il est sélectionné. Sur Android, une image n'apparaît dans un marqueur figé que si elle est chargée : le marqueur garde `tracksViewChanges` jusqu'au `onLoad` de l'image, puis il est figé. La position de l'utilisateur (marqueur `my-position`, pas le point bleu du système) est une pilule rose « ➤ Moi » (icône `myLocation`) au-dessus d'un petit point rose ancré sur la position exacte.
 - **Appui sur un marqueur** : fiche en bas avec la date, le titre, « moment · distance · participants » et le bouton « Voir » (page de l'event). Un appui ailleurs sur la carte la ferme. Le moment vient de `momentOfDay` ([utils/eventFormat.ts](../utils/eventFormat.ts)) : Matinée de 5 h à 11 h 59, Journée de 12 h à 17 h 59, Soirée de 18 h à 4 h 59.
-- **Barre du haut** : retour à la liste (les filtres y sont gardés) et le résumé des critères (« Lyon · Concert · 19/12/2026 »), ou « Lieux · type · date » sans critère.
+- **Barre du haut** : retour à la liste (les filtres y sont gardés) et le résumé des critères (« Lyon · Concert · 19/12/2026 »), ou « Lieux · Type · Date » sans critère.
 - **Filtre Ville** ([CityPicker](../components/explore/CityPicker.tsx)) : fenêtre qui remonte au-dessus du clavier (`KeyboardAvoidingView`), champ fixe en haut (sélectionné à l'ouverture, bouton ⓧ pour effacer), villes en lignes « Lyon » + « 69001 · Rhône » (champs `departement` et `codesPostaux` de geo.api.gouv.fr, dans `searchExploreCities`), ✓ sur la ville choisie, « Toutes les villes » en haut. Recherche dès 2 lettres ; messages « Tape au moins 2 lettres », « Recherche… », « Aucune ville trouvée », « Recherche de villes indisponible ». `keyboardShouldPersistTaps="handled"` : un seul appui choisit la ville, clavier ouvert. Testé dans [test/CityPicker.test.tsx](../test/CityPicker.test.tsx).
 - **Tests** ([test/ExploreMap.test.tsx](../test/ExploreMap.test.tsx), bascule Liste ↔ Carte dans [test/ExploreScreen.test.tsx](../test/ExploreScreen.test.tsx)) : `react-native-maps` est remplacé par des `<View>` (jest.setup.js), un marqueur se touche avec `fireEvent.press` sur son `testID` (`marker-<id>`). `expo-location` est remplacé par un faux dans le fichier de test.
 
@@ -226,6 +240,7 @@ Le store est créé dans [App.tsx](../App.tsx) avec Redux Toolkit, puis sauvegar
 | Slice | Fichier | Contenu |
 |---|---|---|
 | `user` | `reducers/user.ts` | Infos de l'utilisateur connecté |
+| `app` | `reducers/app.ts` | État de l'app, gardé à la déconnexion : `onboardingDone`, `pendingInviteToken` (lien d'invitation ouvert avant la connexion) |
 
 Pour ajouter un slice :
 

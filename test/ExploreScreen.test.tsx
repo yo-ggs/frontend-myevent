@@ -17,6 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
   useRoute: () => ({ name: 'Explore' }),
+  useIsFocused: () => true, // l'écran est affiché : la liste se charge
 }));
 
 jest.mock('expo-location', () => ({
@@ -51,7 +52,7 @@ test('« Carte » affiche la carte dans le même écran, le chevron revient à l
   await renderScreen();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Carte' }));
-  expect(await screen.findByText('Lieux · type · date')).toBeOnTheScreen();
+  expect(await screen.findByText('Lieux · Type · Date')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Rechercher un événement')).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Retour à la liste' }));

@@ -368,6 +368,12 @@ export default function ProfileScreen() {
           onPress={openPassword}
         />
         <Button
+          label="Confidentialité"
+          variant="verre"
+          icon="lock"
+          onPress={() => navigation.navigate('Privacy')}
+        />
+        <Button
           label="Supprimer mon compte"
           variant="verreRose"
           icon="shield"
@@ -380,7 +386,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: space.xl, marginBottom: space.s },
+  title: { marginTop: 30, marginBottom: space.s }, // même hauteur que le titre de l'Accueil
   identity: { flexDirection: 'row', alignItems: 'center', gap: space.l },
   name: { fontSize: 18, lineHeight: 22 },
   stats: { flexDirection: 'row', gap: space.m },

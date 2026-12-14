@@ -2,10 +2,14 @@
   "expo": {
     "name": "frontend-myevent",
     "slug": "frontend-myevent",
+    "scheme": "myevent",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#2A1338"
+    },
     "ios": {
       "supportsTablet": true
     },
@@ -20,10 +24,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      "expo-font",
-      "@react-native-community/datetimepicker",
-      "expo-status-bar"
-    ]
+    "plugins": ["expo-font", "@react-native-community/datetimepicker", "expo-status-bar"]
   }
 }

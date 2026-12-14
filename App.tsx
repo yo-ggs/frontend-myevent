@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
 
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, LinkingOptions, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { RootStackParams, TabParams } from './types/navigation';
 import TabBar from './components/TabBar';
 import { NotificationsProvider } from './utils/NotificationsProvider';
+import * as Linking from 'expo-linking';
 
 // UI kit
 
 import { useAppFonts } from './styles/fonts';
 import { colors } from './styles/theme';
-import { AppText, LogoMark } from './components/ui';
+import { AppText, LogoMark, Prune } from './components/ui';
 
 // screens
 
@@ -36,6 +36,8 @@ import MyEventScreen from './screens/event/MyEventScreen';
 import GuestListScreen from './screens/event/GuestListScreen';
 import InviteScreen from './screens/event/InviteScreen';
 import CoorganisersScreen from './screens/event/CoorganisersScreen';
+import PrivacyScreen from './screens/legal/PrivacyScreen';
+import JoinScreen from './screens/event/JoinScreen';
 
 // redux
 
@@ -101,9 +103,18 @@ export const StackNavigator = () => {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const initialRoute = token ? 'TabNavigator' : onboardingDone ? 'Explore' : 'Onboarding';
 
+  // Lien d'invitation : event/<token> ouvre Join, par-dessus l'écran de départ habituel
+  const linking: LinkingOptions<RootStackParams> = {
+    prefixes: [Linking.createURL('/')],
+    config: {
+      initialRouteName: initialRoute,
+      screens: { Join: 'event/:inviteToken' },
+    },
+  };
+
   return (
     <NotificationsProvider token={token}>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme} linking={linking}>
         <Stack.Navigator
           initialRouteName={initialRoute}
           screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
@@ -115,6 +126,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Login' component={LoginScreen} options={{ animation: 'fade' }} />
           <Stack.Screen name='SignUp' component={SignUpScreen} />
           <Stack.Screen name='VerifyEmail' component={VerifyEmailScreen} />
+          <Stack.Screen name='Privacy' component={PrivacyScreen} />
           {/* Connecté */}
           <Stack.Screen name='TabNavigator' component={TabNavigator} />
           <Stack.Screen name='EventDetail' component={EventDetailScreen} />
@@ -124,6 +136,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Guests' component={GuestListScreen} />
           <Stack.Screen name='Invite' component={InviteScreen} />
           <Stack.Screen name='Coorganisers' component={CoorganisersScreen} />
+          <Stack.Screen name='Join' component={JoinScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </NotificationsProvider>
@@ -142,13 +155,11 @@ export default function App() {
 
   if (!fontsLoaded || !introDone) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        {/* Fond dégradé sur tout l'écran */}
-        <Image
-          source={require('./assets/android-icon-background.png')}
-          resizeMode='stretch'
-          style={StyleSheet.absoluteFill}
-        />
+      // Fond dégradé prune sur tout l'écran (rounded={0} : pas de coins arrondis)
+      <Prune
+        rounded={0}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}
+      >
         <StatusBar style='light' />
         <LogoMark size={160} square={false} />
         {/* Le titre attend les polices, sinon il change de police en cours de route */}
@@ -157,7 +168,7 @@ export default function App() {
             myEvent
           </AppText>
         )}
-      </View>
+      </Prune>
     );
   }
 

@@ -71,7 +71,7 @@ async function renderProfile() {
           },
         },
       },
-      app: { value: { onboardingDone: true } },
+      app: { value: { onboardingDone: true, pendingInviteToken: null } },
     },
   });
   await render(
@@ -116,6 +116,14 @@ test('le back ne renvoie pas encore de stats → les compteurs restent à 00', a
   await renderProfile();
 
   expect(await screen.findAllByText('00')).toHaveLength(2);
+});
+
+test('Confidentialité → ouvre la page Confidentialité', async () => {
+  await renderProfile();
+
+  await fireEvent.press(screen.getByRole('button', { name: /Confidentialité/ }));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('Privacy');
 });
 
 // Se déconnecter ouvre une alerte de confirmation : on récupère ses boutons pour appuyer dessus

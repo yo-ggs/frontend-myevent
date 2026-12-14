@@ -106,7 +106,7 @@ test('affiche le titre de l’event, sa visibilité et le lien d’invitation', 
   await renderScreen();
 
   expect(screen.getByText('Rooftop d’hiver · privé')).toBeOnTheScreen();
-  expect(screen.getByDisplayValue('myevent.app/i/tok123')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('exp://test/--/event/tok123')).toBeOnTheScreen();
 });
 
 test('icône Copier → copie le lien complet', async () => {
@@ -115,7 +115,7 @@ test('icône Copier → copie le lien complet', async () => {
 
   await fireEvent.press(button(/Copier le lien/));
 
-  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
+  expect(mockSetString).toHaveBeenCalledWith('exp://test/--/event/tok123');
   expect(await screen.findByRole('button', { name: 'Lien copié' })).toBeOnTheScreen();
   expect(screen.getByText('Lien copié')).toBeOnTheScreen(); // petite notif
 });
@@ -124,9 +124,9 @@ test('appui sur le texte du lien → copie aussi le lien', async () => {
   mockBackend();
   await renderScreen();
 
-  await fireEvent.press(screen.getByDisplayValue('myevent.app/i/tok123'));
+  await fireEvent.press(screen.getByDisplayValue('exp://test/--/event/tok123'));
 
-  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
+  expect(mockSetString).toHaveBeenCalledWith('exp://test/--/event/tok123');
 });
 
 test('Partager → ouvre le partage du téléphone avec le lien', async () => {
@@ -139,7 +139,7 @@ test('Partager → ouvre le partage du téléphone avec le lien', async () => {
   await fireEvent.press(button(/Partager le lien/));
 
   expect(shareSpy).toHaveBeenCalledWith({
-    message: 'Rejoins « Rooftop d’hiver » sur myEvent : https://myevent.app/i/tok123',
+    message: 'Rejoins « Rooftop d’hiver » sur myEvent : exp://test/--/event/tok123',
   });
 });
 
@@ -239,7 +239,7 @@ test('Retirer (ou appui sur « Ajouté ») → la personne sort de la liste', as
 
 // ---------- Envoi ----------
 
-test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » bloqués', async () => {
+test('Envoyer → POST /events/:id/invite, liste et champ vidés, boutons « Invité » bloqués', async () => {
   mockBackend({ result: true, invited: ['u-bob', 'u-bea'], alreadyParticipants: [] });
   await renderScreen();
   await search('ma');
@@ -257,6 +257,13 @@ test('Envoyer → POST /events/:id/invite, liste vidée, boutons « Invité » b
 
   expect(screen.queryByText('Liste d’invitation à envoyer')).toBeNull();
   expect(sendButton()).toBeDisabled();
+
+  // le champ de recherche est vidé, les résultats disparaissent
+  expect(screen.getByPlaceholderText('Chercher un nom…')).toHaveDisplayValue('');
+  expect(screen.queryByText('Bob Martin')).toBeNull();
+
+  // en recherchant à nouveau, les personnes invitées sont en « Invité »
+  await search('ma');
   const invited = buttons(/Invité/);
   expect(invited).toHaveLength(2);
   invited.forEach((b) => expect(b).toBeDisabled());
@@ -274,6 +281,7 @@ test('personne déjà participante → signalée et bloquée en « Invité »', 
   await fireEvent.press(sendButton());
 
   expect(await screen.findByText('1 déjà invité(s).')).toBeOnTheScreen();
+  await search('ma'); // le champ a été vidé : on recherche à nouveau
   expect(button(/Invité/)).toBeDisabled();
   expect(explosionShown(false)).toBe(false); // personne de nouveau : pas de confettis
 });

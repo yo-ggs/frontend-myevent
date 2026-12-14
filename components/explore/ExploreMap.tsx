@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 
-import { AppText, Button, DateBadge, Glass, Icon } from '../ui';
+import { AppText, Button, DateBadge, Icon } from '../ui';
 import type { UserState } from '../../reducers/user';
 import { colors, gradients, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
@@ -180,7 +180,7 @@ export default function ExploreMap({
       query.trim() ? `« ${query.trim()} »` : '',
     ]
       .filter(Boolean)
-      .join(' · ') || 'Lieux · type · date';
+      .join(' · ') || 'Lieux · Type · Date';
 
   const region: Region = origin ? { ...origin, ...ZOOM } : FRANCE;
   // Bas de l'écran : au-dessus de la barre d'onglets, ou de la barre d'accueil de l'iPhone
@@ -232,7 +232,7 @@ export default function ExploreMap({
       )}
 
       {/* Barre du haut : chevron (retour à la liste) + critères de recherche */}
-      <Glass rounded={radius.pill} style={[styles.topBar, { top: insets.top + space.s }]}>
+      <View style={[styles.dark, styles.topBar, { top: insets.top + space.s }]}>
         <Pressable
           onPress={onBack}
           accessibilityRole='button'
@@ -240,23 +240,23 @@ export default function ExploreMap({
           hitSlop={10}
           style={styles.back}
         >
-          <Icon name='back' size={18} color={colors.text} />
+          <Icon name='back' size={18} color={colors.white} />
         </Pressable>
         <AppText variant='small' numberOfLines={1} style={styles.summary}>
           {summary}
         </AppText>
-      </Glass>
+      </View>
 
       {/* Bas de l'écran : la fiche de l'event choisi, ou un message */}
       <View style={[styles.bottom, { bottom }]}>
         {selected ? (
-          <Glass rounded={radius.l} style={styles.card}>
+          <View style={[styles.dark, styles.card]}>
             {selected.date && <DateBadge date={selected.date} variant='prune' />}
             <View style={styles.details}>
-              <AppText variant='cardTitle' numberOfLines={1}>
+              <AppText variant='cardTitle' numberOfLines={1} style={styles.cardTitle}>
                 {selected.title}
               </AppText>
-              <AppText variant='micro' numberOfLines={1}>
+              <AppText variant='micro' numberOfLines={1} style={styles.cardInfo}>
                 {[
                   selected.date ? momentOfDay(selected.date) : '',
                   selected.distanceMeters != null
@@ -277,17 +277,19 @@ export default function ExploreMap({
               variant='plein'
               onPress={() => onOpenEvent(selected._id)}
             />
-          </Glass>
+          </View>
         ) : loading ? null : error ? (
-          <Glass rounded={radius.l} style={styles.message}>
-            <AppText variant='small' accessibilityRole='alert'>
+          <View style={[styles.dark, styles.message]}>
+            <AppText variant='small' accessibilityRole='alert' style={styles.messageText}>
               {error}
             </AppText>
-          </Glass>
+          </View>
         ) : onMap.length === 0 ? (
-          <Glass rounded={radius.l} style={styles.message}>
-            <AppText variant='small'>Aucun événement avec une adresse à afficher.</AppText>
-          </Glass>
+          <View style={[styles.dark, styles.message]}>
+            <AppText variant='small' style={styles.messageText}>
+              Aucun événement avec une adresse à afficher.
+            </AppText>
+          </View>
         ) : null}
       </View>
     </View>
@@ -297,6 +299,12 @@ export default function ExploreMap({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.page },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // Fond sombre (prune très foncé, légèrement transparent) : texte lisible sur la carte
+  dark: {
+    backgroundColor: 'rgba(28, 16, 34, 0.9)', // colors.solid (#1C1022) à 90 %
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
   topBar: {
     position: 'absolute',
     left: space.l,
@@ -306,13 +314,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
     paddingHorizontal: space.l,
+    borderRadius: radius.pill,
   },
   back: { paddingRight: 4 },
-  summary: { flex: 1, color: colors.textSecondary },
+  summary: { flex: 1, color: colors.white },
   bottom: { position: 'absolute', left: space.l, right: space.l },
-  card: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: 12 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    padding: 12,
+    borderRadius: radius.l,
+  },
+  cardTitle: { color: colors.white },
+  cardInfo: { color: colors.onPruneSecondary },
   details: { flex: 1, gap: 2 },
-  message: { padding: 14 },
+  message: { padding: 14, borderRadius: radius.l },
+  messageText: { color: colors.white },
   // Goutte : la place de la pointe tournée est réservée en dessous (PIN * 0.2)
   pinBox: { width: PIN + 8, height: PIN * 1.25 + 4, alignItems: 'center' },
   pin: {

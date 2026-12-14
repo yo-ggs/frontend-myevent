@@ -41,5 +41,7 @@ yarn-error.*
 /ios
 /android
 
-yarn.lock
 .env
+
+# Yarn uniquement (docs/decisions.md)
+package-lock.json

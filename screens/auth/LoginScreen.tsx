@@ -10,13 +10,14 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome } from '@expo/vector-icons';
 
 import { AppText, Button, Field, LogoMark, PasswordField } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
+import type { AppState } from '../../reducers/app';
 import { colors, radius, space } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -25,6 +26,10 @@ const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 export default function LoginScreen() {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  // Lien d'invitation ouvert avant la connexion (écran Join)
+  const pendingInviteToken = useSelector(
+    (state: { app: AppState }) => state.app.value.pendingInviteToken,
+  );
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,10 +54,14 @@ export default function LoginScreen() {
         setPassword('');
         // Connexion réussie : toujours l'Accueil.
         // L'onboarding ne dépend pas du compte : il ne s'affiche qu'à la première ouverture de l'app (reducers/app.ts).
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'TabNavigator', params: { screen: 'Home' } }],
-        });
+        // Lien d'invitation en attente : on le termine (Join par-dessus l'Accueil)
+        const routes = pendingInviteToken
+          ? [
+              { name: 'TabNavigator' },
+              { name: 'Join', params: { inviteToken: pendingInviteToken } },
+            ]
+          : [{ name: 'TabNavigator', params: { screen: 'Home' } }];
+        navigation.reset({ index: routes.length - 1, routes } as never);
       } else if (response.status === 403) {
         navigation.navigate('VerifyEmail', { email: email.trim() });
       } else {

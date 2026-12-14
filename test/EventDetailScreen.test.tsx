@@ -38,6 +38,7 @@ const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url:
 // Titre de l'event (un test le remplace par un titre long)
 let mockTitle = 'Rooftop d’hiver';
 let mockFinished = false;
+let mockOrganiser = user1; // organisateur de l'event (user1 = l'utilisateur connecté)
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -52,7 +53,7 @@ const detailResponse = (myRole: string | null) => ({
     visibility: 'private',
     showGuestList: true,
     description: 'Vin chaud, DJ set et vue sur la ville.',
-    organiser: user1,
+    organiser: mockOrganiser,
   },
   isFinished: mockFinished,
   myRole,
@@ -145,6 +146,7 @@ afterEach(() => {
   mockStatus = null;
   mockGuestRows = [];
   mockTitle = 'Rooftop d’hiver';
+  mockOrganiser = user1;
 });
 
 test('titre long (32 caractères) → affiché en entier sur une ligne, sans « … »', async () => {
@@ -170,6 +172,23 @@ test("charge l'event depuis le backend (GET /events/:id et /publications) avec l
     Authorization: 'Bearer abc',
   });
   expect(screen.getByText('2 confirmés')).toBeOnTheScreen();
+});
+
+test("je suis l'organisateur → « Organisé par moi »", async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+
+  expect(screen.getByText('Organisé par moi')).toBeOnTheScreen();
+});
+
+test("un autre organise → son prénom et son nom sous l'adresse", async () => {
+  mockRole = 'guest';
+  mockOrganiser = lou;
+  fetchMock();
+  await renderScreen();
+
+  expect(screen.getByText('Organisé par Lou Martin')).toBeOnTheScreen();
 });
 
 test.each(['organiser', 'coorganiser'])(
@@ -460,7 +479,7 @@ test('un coorganisateur peut publier un compte à rebours avec un texte', async 
     const body = JSON.parse(String(options.body));
     expect(body.kind).toBe('countdown');
     expect(body.countdownText).toBe('Ouverture des portes');
-    expect(Date.parse(body.countdownTo)).toBeGreaterThan(Date.now());
+    expect(body.countdownTo).toBe(new Date(detailResponse('coorganiser').event.date).toISOString());
     return {
       ok: true,
       json: async () => ({ result: true, publication: { _id: 'countdown-new', ...body } }),
@@ -468,7 +487,64 @@ test('un coorganisateur peut publier un compte à rebours avec un texte', async 
   });
   await renderScreen();
   await fireEvent.press(screen.getByLabelText('Ajouter : Compte à rebours'));
-  await fireEvent.changeText(screen.getByLabelText('Texte du compte à rebours'), 'Ouverture des portes');
-  await fireEvent.press(screen.getByRole('button', { name: 'Publier' }));
+  await fireEvent.changeText(screen.getByPlaceholderText('Texte...'), 'Ouverture des portes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Oui' }));
   expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
+});
+
+test('« Sondage + » ouvre la fenêtre « Nouveau sondage » (gestionnaires)', async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Ajouter : Sondage'));
+  expect(screen.getByText('Nouveau sondage')).toBeOnTheScreen();
+});
+
+test('invité confirmé → vote à un sondage : PUT /publications/:id/vote, coche tout de suite', async () => {
+  mockRole = 'guest';
+  const poll = {
+    _id: 'poll1',
+    event: 'ev1',
+    author: lou,
+    kind: 'poll',
+    createdAt: '2026-12-09T15:00:00.000Z',
+    poll: {
+      question: 'On mange quoi ?',
+      options: [
+        { _id: 'o1', label: 'Pizzas', votes: ['u-lou'] },
+        { _id: 'o2', label: 'Raclette', votes: [] },
+      ],
+      multipleChoice: false,
+    },
+  };
+  const spy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    const body = url.endsWith('/vote')
+      ? {
+          result: true,
+          publication: {
+            ...poll,
+            poll: {
+              ...poll.poll,
+              options: [
+                { _id: 'o1', label: 'Pizzas', votes: ['u-lou'] },
+                { _id: 'o2', label: 'Raclette', votes: ['u-me'] },
+              ],
+            },
+          },
+        }
+      : url.endsWith('/publications')
+        ? { result: true, publications: [poll] }
+        : detailResponse(mockRole);
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Raclette, 0 %'));
+
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Raclette, 50 %' })).toBeChecked());
+  const voteCall = spy.mock.calls.find(([url]) => String(url).endsWith('/vote'));
+  expect(String(voteCall?.[0])).toBe('http://backend.test/publications/poll1/vote');
+  expect((voteCall?.[1] as RequestInit).method).toBe('PUT');
+  expect(JSON.parse(String((voteCall?.[1] as RequestInit).body))).toEqual({ optionIds: ['o2'] });
 });

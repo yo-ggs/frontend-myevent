@@ -17,6 +17,7 @@ export type RootStackParams = {
   Login: undefined;
   SignUp: undefined;
   VerifyEmail: { email: string };
+  Privacy: undefined; // politique de confidentialité (depuis l'inscription et le Profil)
   // Première connexion
   Onboarding: undefined; // les 3 pages défilent dans un seul écran
   // Connecté
@@ -39,6 +40,9 @@ export type RootStackParams = {
     visibility: 'public' | 'private';
     inviteToken: string; // chaque event a un lien d'invitation
   };
+
+  // Ouvert par un lien d'invitation (exp://…/--/event/<token> dans Expo Go)
+  Join: { inviteToken: string };
 };
 
 // Permet à useNavigation() de connaître toutes les routes sans les retaper

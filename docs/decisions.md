@@ -45,6 +45,13 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Pourquoi** : chaque application demande sa propre configuration (SDK, clés, schémas d'URL), alors que la fenêtre de partage du téléphone propose déjà toutes les apps installées, ainsi que « Copier ».
 - **Conséquence** : aucun paquet à installer pour le partage.
 
+## Lien d'invitation : `expo-linking`, sans site web
+
+- **Contexte** : le lien d'invitation était provisoire (`https://myevent.app/i/<token>`), une adresse qui n'existe pas.
+- **Décision** : le lien est créé par `Linking.createURL` d'`expo-linking` et ouvre directement l'app sur l'écran Join. Sans compte, le token est gardé dans Redux (`pendingInviteToken`) jusqu'à la connexion ou la validation de l'e-mail.
+- **Pourquoi** : c'est le module officiel d'Expo, il marche dans Expo Go. Le même code donnera `myevent://…` dans une vraie app, sans rien changer. Un lien `https` demanderait un nom de domaine et une page de redirection.
+- **Conséquence** : le lien n'ouvre l'app que sur un téléphone qui a Expo Go et le projet lancé (`npx expo start --tunnel` pour un autre réseau). Si une messagerie n'affiche pas les liens `exp://` comme cliquables, on pourra ajouter plus tard une route `https` de redirection sur le backend (`/i/:token`).
+
 ## Copier le lien : `expo-clipboard`
 
 - **Contexte** : le bouton « Copier » de l'écran « Inviter » doit mettre le lien dans le presse-papiers. Le `Clipboard` intégré à React Native a été retiré.
@@ -70,3 +77,21 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Décision** : les animations sont codées avec `Animated` de React Native et `react-native-svg` (déjà installé). Le logo est découpé en calques (un par morceau). LottieFiles a été écarté.
 - **Pourquoi** : aucune dépendance à ajouter, ça marche dans Expo Go, et on peut régler chaque morceau dans le code ([logoShapes.ts](../components/ui/logoShapes.ts)). Avec Lottie, il aurait fallu animer le logo dans un autre outil et ajouter `lottie-react-native`.
 - **Conséquence** : pour changer le logo, on met à jour les tracés et les réglages dans `logoShapes.ts`, et on refait les icônes PNG de `assets/`. Le splash natif (avant le démarrage du JS) reste une image fixe : l'animation commence dans `App.tsx`.
+
+## Yarn uniquement (pas npm)
+
+- **Contexte** : `yarn.lock` était ignoré par Git (chacun avait le sien) et `package-lock.json` n'était plus mis à jour depuis l'écran d'inscription (il ne contenait ni `expo-clipboard` ni la carte). Il n'y avait donc aucune liste de versions commune : chacun pouvait installer des versions différentes.
+- **Décision** : l'équipe utilise **seulement yarn** (version 1, installée avec `npm install -g yarn`). `yarn.lock` est maintenant commité (c'est la liste de versions commune) ; `package-lock.json` est supprimé et listé dans `.gitignore`.
+- **Commandes** :
+
+| À faire                                                                                                                                                   | À ne plus faire                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `yarn install`                                                                                                                                            | `npm install`                        |
+| `npx expo install <paquet>` (choisit la version compatible avec Expo, et utilise yarn grâce à `yarn.lock`) ; `yarn add -D <paquet>` pour un outil de test | `npm install <paquet>`               |
+| `yarn remove <paquet>`                                                                                                                                    | `npm uninstall <paquet>`             |
+| `npx expo start`, `yarn jest` (une fois) ou `yarn test` (mode surveillance, ne s'arrête pas)                                                              | `npm start`, `npm test`, `npm run …` |
+
+- **Conséquence** :
+  - `npx` reste autorisé pour lancer un outil sans l'installer (`npx expo start`, `npx prettier@3 …`) : il ne touche pas aux paquets du projet ;
+  - après un `git pull` qui change `package.json`, relancer `yarn install` ;
+  - si un `package-lock.json` réapparaît (quelqu'un a lancé `npm install`), le supprimer : il est ignoré par Git, mais il ne doit pas servir.

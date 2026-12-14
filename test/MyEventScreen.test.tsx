@@ -421,6 +421,19 @@ test('le nom est limité à 32 caractères dans la fenêtre d’édition', async
   expect(screen.getByPlaceholderText('Nom de l’événement').props.maxLength).toBe(32);
 });
 
+test('le nom affiche un compteur, puis un message quand les 32 caractères sont atteints', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByLabelText('Modifier le nom'));
+  const field = screen.getByPlaceholderText('Nom de l’événement');
+
+  await fireEvent.changeText(field, 'Fight club');
+  expect(screen.getByText('10/32')).toBeOnTheScreen();
+
+  await fireEvent.changeText(field, 'a'.repeat(32));
+  expect(screen.getByText('Maximum atteint : 32 caractères')).toBeOnTheScreen();
+});
+
 test('« Afficher la liste des invités » → PUT /events/:id { showGuestList: false }', async () => {
   const spy = fetchMock('organiser');
   await renderAs('u-createur');

@@ -1,14 +1,15 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 // État de l'application (séparé du user : une déconnexion ne remet pas l'onboarding)
 export type AppState = {
   value: {
     onboardingDone: boolean;
+    pendingInviteToken: string | null; // lien d'invitation ouvert sans être connecté
   };
 };
 
 const initialState: AppState = {
-  value: { onboardingDone: false },
+  value: { onboardingDone: false, pendingInviteToken: null },
 };
 
 export const appSlice = createSlice({
@@ -23,8 +24,16 @@ export const appSlice = createSlice({
     resetOnboarding: (state) => {
       state.value.onboardingDone = false;
     },
+    // Lien ouvert sans compte : on garde le token jusqu'à la connexion
+    setPendingInvite: (state, action: PayloadAction<string>) => {
+      state.value.pendingInviteToken = action.payload;
+    },
+    clearPendingInvite: (state) => {
+      state.value.pendingInviteToken = null;
+    },
   },
 });
 
-export const { finishOnboarding, resetOnboarding } = appSlice.actions;
+export const { finishOnboarding, resetOnboarding, setPendingInvite, clearPendingInvite } =
+  appSlice.actions;
 export default appSlice.reducer;
