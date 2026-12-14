@@ -45,6 +45,13 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Pourquoi** : chaque application demande sa propre configuration (SDK, clés, schémas d'URL), alors que la fenêtre de partage du téléphone propose déjà toutes les apps installées, ainsi que « Copier ».
 - **Conséquence** : aucun paquet à installer pour le partage.
 
+## Lien d'invitation : `expo-linking`, sans site web
+
+- **Contexte** : le lien d'invitation était provisoire (`https://myevent.app/i/<token>`), une adresse qui n'existe pas.
+- **Décision** : le lien est créé par `Linking.createURL` d'`expo-linking` et ouvre directement l'app sur l'écran Join. Sans compte, le token est gardé dans Redux (`pendingInviteToken`) jusqu'à la connexion ou la validation de l'e-mail.
+- **Pourquoi** : c'est le module officiel d'Expo, il marche dans Expo Go. Le même code donnera `myevent://…` dans une vraie app, sans rien changer. Un lien `https` demanderait un nom de domaine et une page de redirection.
+- **Conséquence** : le lien n'ouvre l'app que sur un téléphone qui a Expo Go et le projet lancé (`npx expo start --tunnel` pour un autre réseau). Si une messagerie n'affiche pas les liens `exp://` comme cliquables, on pourra ajouter plus tard une route `https` de redirection sur le backend (`/i/:token`).
+
 ## Copier le lien : `expo-clipboard`
 
 - **Contexte** : le bouton « Copier » de l'écran « Inviter » doit mettre le lien dans le presse-papiers. Le `Clipboard` intégré à React Native a été retiré.

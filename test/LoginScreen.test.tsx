@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import app, { setPendingInvite } from '../reducers/app';
 import LoginScreen from '../screens/auth/LoginScreen';
 
 // Fausse navigation : on vérifie seulement que l'écran l'appelle correctement
@@ -18,8 +19,10 @@ const mockFetch = (status: number, body: object) =>
     json: async () => body,
   } as Response);
 
-const renderScreen = async () => {
-  const store = configureStore({ reducer: { user } }); // store sans persistance
+// pendingInviteToken : lien d'invitation ouvert avant la connexion (écran Join)
+const renderScreen = async (pendingInviteToken?: string) => {
+  const store = configureStore({ reducer: { user, app } }); // store sans persistance
+  if (pendingInviteToken) store.dispatch(setPendingInvite(pendingInviteToken));
   await render(
     <Provider store={store}>
       <LoginScreen />
@@ -105,4 +108,21 @@ test("lien « Créer mon compte » → écran d'inscription", async () => {
   await fireEvent.press(screen.getByRole('link', { name: 'Créer mon compte' }));
 
   expect(mockNavigation.navigate).toHaveBeenCalledWith('SignUp');
+});
+
+test("lien d'invitation en attente → après la connexion, ouvre Join par-dessus l'Accueil", async () => {
+  mockFetch(200, {
+    result: true,
+    token: 'abc123',
+    user: { email: 'alice@test.fr', firstname: 'Alice', lastname: 'Martin' },
+  });
+  await renderScreen('tok123');
+
+  await fillAndSubmit('alice@test.fr', 'motdepasse');
+
+  await screen.findByPlaceholderText('Adresse email');
+  expect(mockNavigation.reset).toHaveBeenCalledWith({
+    index: 1,
+    routes: [{ name: 'TabNavigator' }, { name: 'Join', params: { inviteToken: 'tok123' } }],
+  });
 });
