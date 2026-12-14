@@ -77,3 +77,21 @@ Les choix qui ne sont pas évidents en lisant le code, et pourquoi on les a fait
 - **Décision** : les animations sont codées avec `Animated` de React Native et `react-native-svg` (déjà installé). Le logo est découpé en calques (un par morceau). LottieFiles a été écarté.
 - **Pourquoi** : aucune dépendance à ajouter, ça marche dans Expo Go, et on peut régler chaque morceau dans le code ([logoShapes.ts](../components/ui/logoShapes.ts)). Avec Lottie, il aurait fallu animer le logo dans un autre outil et ajouter `lottie-react-native`.
 - **Conséquence** : pour changer le logo, on met à jour les tracés et les réglages dans `logoShapes.ts`, et on refait les icônes PNG de `assets/`. Le splash natif (avant le démarrage du JS) reste une image fixe : l'animation commence dans `App.tsx`.
+
+## Yarn uniquement (pas npm)
+
+- **Contexte** : `yarn.lock` était ignoré par Git (chacun avait le sien) et `package-lock.json` n'était plus mis à jour depuis l'écran d'inscription (il ne contenait ni `expo-clipboard` ni la carte). Il n'y avait donc aucune liste de versions commune : chacun pouvait installer des versions différentes.
+- **Décision** : l'équipe utilise **seulement yarn** (version 1, installée avec `npm install -g yarn`). `yarn.lock` est maintenant commité (c'est la liste de versions commune) ; `package-lock.json` est supprimé et listé dans `.gitignore`.
+- **Commandes** :
+
+| À faire                                                                                                                                                   | À ne plus faire                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `yarn install`                                                                                                                                            | `npm install`                        |
+| `npx expo install <paquet>` (choisit la version compatible avec Expo, et utilise yarn grâce à `yarn.lock`) ; `yarn add -D <paquet>` pour un outil de test | `npm install <paquet>`               |
+| `yarn remove <paquet>`                                                                                                                                    | `npm uninstall <paquet>`             |
+| `npx expo start`, `yarn jest` (une fois) ou `yarn test` (mode surveillance, ne s'arrête pas)                                                              | `npm start`, `npm test`, `npm run …` |
+
+- **Conséquence** :
+  - `npx` reste autorisé pour lancer un outil sans l'installer (`npx expo start`, `npx prettier@3 …`) : il ne touche pas aux paquets du projet ;
+  - après un `git pull` qui change `package.json`, relancer `yarn install` ;
+  - si un `package-lock.json` réapparaît (quelqu'un a lancé `npm install`), le supprimer : il est ignoré par Git, mais il ne doit pas servir.
