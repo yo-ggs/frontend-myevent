@@ -71,7 +71,7 @@ async function renderProfile() {
           },
         },
       },
-      app: { value: { onboardingDone: true } },
+      app: { value: { onboardingDone: true, pendingInviteToken: null } },
     },
   });
   await render(

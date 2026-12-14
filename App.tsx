@@ -4,12 +4,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
 
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, LinkingOptions, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { RootStackParams, TabParams } from './types/navigation';
 import TabBar from './components/TabBar';
 import { NotificationsProvider } from './utils/NotificationsProvider';
+import * as Linking from 'expo-linking';
 
 // UI kit
 
@@ -36,6 +37,7 @@ import GuestListScreen from './screens/event/GuestListScreen';
 import InviteScreen from './screens/event/InviteScreen';
 import CoorganisersScreen from './screens/event/CoorganisersScreen';
 import PrivacyScreen from './screens/legal/PrivacyScreen';
+import JoinScreen from './screens/event/JoinScreen';
 
 // redux
 
@@ -101,9 +103,18 @@ export const StackNavigator = () => {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const initialRoute = token ? 'TabNavigator' : onboardingDone ? 'Explore' : 'Onboarding';
 
+  // Lien d'invitation : event/<token> ouvre Join, par-dessus l'écran de départ habituel
+  const linking: LinkingOptions<RootStackParams> = {
+    prefixes: [Linking.createURL('/')],
+    config: {
+      initialRouteName: initialRoute,
+      screens: { Join: 'event/:inviteToken' },
+    },
+  };
+
   return (
     <NotificationsProvider token={token}>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme} linking={linking}>
         <Stack.Navigator
           initialRouteName={initialRoute}
           screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
@@ -125,6 +136,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Guests' component={GuestListScreen} />
           <Stack.Screen name='Invite' component={InviteScreen} />
           <Stack.Screen name='Coorganisers' component={CoorganisersScreen} />
+          <Stack.Screen name='Join' component={JoinScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </NotificationsProvider>

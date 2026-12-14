@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Share, StyleSheet, View, Alert } from 'react-nat
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
 
 import {
   AppText,
@@ -21,8 +22,7 @@ import { RootStackParams } from '../../types/navigation';
 import { colors, radius } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
-// Adresse de base des liens d'invitation (à confirmer quand le backend gérera les liens)
-const INVITE_BASE_URL = 'https://myevent.app/i/';
+
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
 const MAX_RESULTS = 10;
 const VISIBLE_RESULTS = 5;
@@ -53,7 +53,8 @@ export default function InviteScreen() {
   const [loading, setLoading] = useState(false);
   const [celebrate, setCelebrate] = useState(false); // explosion de confettis après l'envoi
 
-  const inviteLink = `${INVITE_BASE_URL}${inviteToken}`;
+  // Dans Expo Go : exp://…/--/event/<token>. L'app l'ouvre sur l'écran Join
+  const inviteLink = Linking.createURL(`event/${inviteToken}`);
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
 
   // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend

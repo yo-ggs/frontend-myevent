@@ -181,6 +181,20 @@ Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le St
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 
+### Lien d'invitation (écran `Join`)
+
+Le lien partagé depuis « Inviter » est créé par `Linking.createURL('event/' + inviteToken)` (`expo-linking`). Dans Expo Go, il ressemble à `exp://<adresse d'Expo>/--/event/<token>`. Dans une vraie app, ce serait `myevent://event/<token>` (le `scheme` de `app.json`).
+
+Dans [App.tsx](../App.tsx), l'option `linking` du `NavigationContainer` relie `event/:inviteToken` à l'écran [JoinScreen](../screens/event/JoinScreen.tsx). `initialRouteName` laisse l'écran de départ habituel (Accueil, Explore ou Onboarding) sous Join : le retour arrière ne tombe pas sur un écran vide.
+
+| Situation | Ce que fait Join |
+|---|---|
+| Connecté | Appelle `POST /events/join/:inviteToken` (l'utilisateur devient invité), puis remplace Join par `EventDetail`. Il choisit ensuite s'il participe. |
+| Pas connecté | Garde le token dans Redux (`app.pendingInviteToken`, sauvegardé par redux-persist) et ouvre Login. Après la connexion (LoginScreen) ou la validation de l'e-mail (VerifyEmailScreen), l'app ouvre Join par-dessus l'Accueil, qui termine l'invitation et efface le token. |
+| Lien invalide, event terminé, serveur injoignable | Affiche le message d'erreur et un bouton « Retour à l'accueil ». |
+
+Pour tester le lien sur un autre téléphone, lancer Expo avec `npx expo start --tunnel` : le lien contient alors une adresse joignable depuis Internet.
+
 ### Carte Explorer
 
 Le bouton « Liste / Carte » d'[ExploreScreen](../screens/explore/ExploreScreen.tsx) bascule entre les deux vues **dans le même écran** : la carte est le composant [ExploreMap](../components/explore/ExploreMap.tsx), qui reçoit les critères de la liste (`query`, `type`, `city`, `date`). Dans l'onglet Explorer, la **barre d'onglets reste visible** sous la carte (`withTabBar` : la fiche se pose au-dessus). Le chevron « < » revient à la liste, avec les mêmes filtres. Quitter l'onglet remet la vue Liste. La liste et la carte font la **même recherche** `GET /events/explore` : les paramètres sont construits par `exploreParams` ([utils/explore.ts](../utils/explore.ts)). Le backend renvoie les events publics et les events privés où l'utilisateur est invité, organisateur ou coorganisateur.
@@ -226,6 +240,7 @@ Le store est créé dans [App.tsx](../App.tsx) avec Redux Toolkit, puis sauvegar
 | Slice | Fichier | Contenu |
 |---|---|---|
 | `user` | `reducers/user.ts` | Infos de l'utilisateur connecté |
+| `app` | `reducers/app.ts` | État de l'app, gardé à la déconnexion : `onboardingDone`, `pendingInviteToken` (lien d'invitation ouvert avant la connexion) |
 
 Pour ajouter un slice :
 

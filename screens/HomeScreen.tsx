@@ -248,19 +248,17 @@ export default function HomeScreen() {
   // Le serveur renvoie les événements par date croissante. On prend le premier futur.
   const nextEvent = events.find((event) => event.myStatus !== 'invited' && eventTime(event) > now);
   const nextEventCover = nextEvent?.coverImage?.url?.trim();
-  // Les événements restent sur l’accueil jusqu’à la fin de leur journée locale.
-  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const archivedEvents = events
     .filter((event) => {
       const organised = event.myRole === 'organiser';
       return (
-        eventTime(event) < startOfToday &&
+        eventTime(event) <= now &&
         (archiveFilter === 'organised' ? organised : !organised && event.myStatus === 'accepted')
       );
     })
     .sort((a, b) => eventTime(b) - eventTime(a));
   const visibleEvents = events
-    .filter((event) => !(eventTime(event) < startOfToday))
+    .filter((event) => !(eventTime(event) <= now))
     .filter(
       (event) =>
         filter.value === 'all' ||
@@ -284,7 +282,7 @@ export default function HomeScreen() {
           </AppText>
           <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={LOGO_SIZE} />
+        <LogoMark size={LOGO_SIZE} square={false} />
       </View>
 
       <Button

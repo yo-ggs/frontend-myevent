@@ -11,7 +11,7 @@ const renderWithState = async (token: string | null, onboardingDone: boolean) =>
     reducer: { user, app },
     preloadedState: {
       user: { value: { token, email: 'alice@test.fr', photos: [], profile: null } },
-      app: { value: { onboardingDone } },
+      app: { value: { onboardingDone, pendingInviteToken: null } },
     },
   });
   await render(

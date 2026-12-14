@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import app from '../reducers/app';
 import Explosion from '../components/ui/Explosion';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 
@@ -23,10 +24,12 @@ const mockBackend = (isVerified: boolean) =>
     json: async () => ({ result: true, user: { isVerified } }),
   } as Response);
 
-const renderScreen = async () => {
+// pendingInviteToken : lien d'invitation ouvert avant l'inscription (écran Join)
+const renderScreen = async (pendingInviteToken: string | null = null) => {
   const store = configureStore({
-    reducer: { user },
+    reducer: { user, app },
     preloadedState: {
+      app: { value: { onboardingDone: true, pendingInviteToken } },
       user: {
         value: {
           token: 'abc',
@@ -79,4 +82,16 @@ test('e-mail pas encore validé → pas de confettis, on reste sur l’écran', 
 
   expect(explosionProps()).toBeUndefined();
   expect(mockReset).not.toHaveBeenCalled();
+});
+
+test("lien d'invitation en attente → après les confettis, ouvre Join par-dessus l'Accueil", async () => {
+  mockBackend(true);
+  await renderScreen('tok123');
+
+  await act(() => jest.advanceTimersByTimeAsync(3000));
+
+  expect(mockReset).toHaveBeenCalledWith({
+    index: 1,
+    routes: [{ name: 'TabNavigator' }, { name: 'Join', params: { inviteToken: 'tok123' } }],
+  });
 });

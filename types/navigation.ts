@@ -40,6 +40,9 @@ export type RootStackParams = {
     visibility: 'public' | 'private';
     inviteToken: string; // chaque event a un lien d'invitation
   };
+
+  // Ouvert par un lien d'invitation (exp://…/--/event/<token> dans Expo Go)
+  Join: { inviteToken: string };
 };
 
 // Permet à useNavigation() de connaître toutes les routes sans les retaper

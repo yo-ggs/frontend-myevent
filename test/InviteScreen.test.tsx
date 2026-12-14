@@ -106,7 +106,7 @@ test('affiche le titre de l’event, sa visibilité et le lien d’invitation', 
   await renderScreen();
 
   expect(screen.getByText('Rooftop d’hiver · privé')).toBeOnTheScreen();
-  expect(screen.getByDisplayValue('myevent.app/i/tok123')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('exp://test/--/event/tok123')).toBeOnTheScreen();
 });
 
 test('icône Copier → copie le lien complet', async () => {
@@ -115,7 +115,7 @@ test('icône Copier → copie le lien complet', async () => {
 
   await fireEvent.press(button(/Copier le lien/));
 
-  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
+  expect(mockSetString).toHaveBeenCalledWith('exp://test/--/event/tok123');
   expect(await screen.findByRole('button', { name: 'Lien copié' })).toBeOnTheScreen();
   expect(screen.getByText('Lien copié')).toBeOnTheScreen(); // petite notif
 });
@@ -124,9 +124,9 @@ test('appui sur le texte du lien → copie aussi le lien', async () => {
   mockBackend();
   await renderScreen();
 
-  await fireEvent.press(screen.getByDisplayValue('myevent.app/i/tok123'));
+  await fireEvent.press(screen.getByDisplayValue('exp://test/--/event/tok123'));
 
-  expect(mockSetString).toHaveBeenCalledWith('https://myevent.app/i/tok123');
+  expect(mockSetString).toHaveBeenCalledWith('exp://test/--/event/tok123');
 });
 
 test('Partager → ouvre le partage du téléphone avec le lien', async () => {
@@ -139,7 +139,7 @@ test('Partager → ouvre le partage du téléphone avec le lien', async () => {
   await fireEvent.press(button(/Partager le lien/));
 
   expect(shareSpy).toHaveBeenCalledWith({
-    message: 'Rejoins « Rooftop d’hiver » sur myEvent : https://myevent.app/i/tok123',
+    message: 'Rejoins « Rooftop d’hiver » sur myEvent : exp://test/--/event/tok123',
   });
 });
 
