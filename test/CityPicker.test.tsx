@@ -29,7 +29,8 @@ const mockCities = (cities: object[]) =>
 const onSelect = jest.fn();
 const onClose = jest.fn();
 
-const renderPicker = async (selected: object | null = null) =>
+// selected : villes déjà choisies (cochées)
+const renderPicker = async (selected: object[] = []) =>
   render(
     <CityPicker
       visible
@@ -80,7 +81,7 @@ test('appui sur une ville → onSelect(ville) puis fermeture', async () => {
 });
 
 test('« Toutes les villes » → onSelect(null)', async () => {
-  await renderPicker({ code: '69123', name: 'Lyon' });
+  await renderPicker([{ code: '69123', name: 'Lyon' }]);
 
   await fireEvent.press(screen.getByRole('button', { name: /Toutes les villes/ }));
 

@@ -10,6 +10,7 @@ import { GuestRow, UserLite } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
+import { useLeaveGuard } from '../../utils/useLeaveGuard';
 import { colors, radius } from '../../styles/theme';
 
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
@@ -237,19 +238,13 @@ export default function CoorganisersScreen() {
     }
   };
 
-  // Terminé : prévient si des demandes n'ont pas été envoyées
-  const handleDone = () => {
-    if (toRequest.length === 0) return navigation.goBack();
-
-    Alert.alert(
-      'Demandes non envoyées',
-      `Tu as encore ${toRequest.length} personne(s) dans ta liste de demandes. Elles ne recevront rien si tu quittes.`,
-      [
-        { text: 'Revenir à la liste', style: 'cancel' },
-        { text: 'Quitter sans envoyer', style: 'destructive', onPress: () => navigation.goBack() },
-      ],
-    );
-  };
+  // Quitter (Terminé, retour, glissement du doigt) avec des demandes non envoyées → confirmation
+  useLeaveGuard(
+    toRequest.length > 0,
+    'Demandes non envoyées',
+    `Tu as encore ${toRequest.length} personne(s) dans ta liste de demandes. Elles ne recevront rien si tu quittes.`,
+  );
+  const handleDone = () => navigation.goBack();
 
   // ---------- Affichage ----------
 

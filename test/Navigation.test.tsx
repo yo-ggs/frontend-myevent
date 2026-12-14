@@ -52,7 +52,8 @@ test('un visiteur peut rechercher des événements dans Explorer', async () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Rechercher un événement'), 'jazz');
     expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Voir' })).toBeOnTheScreen();
+    // la carte de l'event est cliquable en entier (pas de bouton « Voir »)
+    expect(screen.getByRole('button', { name: 'Concert jazz' })).toBeOnTheScreen();
     expect(fetchMock).toHaveBeenCalledWith(
       'http://backend.test/events/explore?q=jazz',
       expect.objectContaining({ headers: {} }),
@@ -63,7 +64,8 @@ test('un visiteur peut rechercher des événements dans Explorer', async () => {
       expect(await screen.findByRole('button', { name })).toBeOnTheScreen();
     }
     await user.press(screen.getByRole('button', { name: 'Concert' }));
-    expect(await screen.findByRole('button', { name: 'Concert', selected: true })).toBeOnTheScreen();
+    // le filtre choisi s'ajoute en pastille qu'on peut retirer
+    expect(await screen.findByRole('button', { name: 'Concert ×' })).toBeOnTheScreen();
     expect(await screen.findByText('Concert jazz')).toBeOnTheScreen();
     // La carte reçoit les critères de la liste (type Concert, recherche « jazz »)
     await user.press(screen.getByRole('button', { name: 'Carte' }));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +24,14 @@ import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
-import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
+import {
+  MAX_EXPLORE_FILTERS,
+  exploreParams,
+  formatDateRange,
+  formatExploreDistance,
+  isPastExploreEvent,
+} from '../../utils/explore';
+import type { DateRange, ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 const EXPLORE_REFRESH_INTERVAL = 1_000;
 const exploreTypes = [...LISTED_TYPES, 'autre'];
@@ -37,16 +43,25 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('');
-  const [date, setDate] = useState<Date | null>(null);
-  const [city, setCity] = useState<ExploreCity | null>(null);
+  const [types, setTypes] = useState<string[]>([]); // types choisis (l'un ou l'autre)
+  // plages de jours choisies (l'une ou l'autre) ; un seul jour : from = to
+  const [dates, setDates] = useState<DateRange[]>([]);
+  const [cities, setCities] = useState<ExploreCity[]>([]); // villes choisies (l'une ou l'autre)
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
-  const [picker, setPicker] = useState<'date' | 'type' | 'city' | null>(null);
+  // dateFrom puis dateTo : deux calendriers à la suite pour choisir la plage
+  const [picker, setPicker] = useState<'dateFrom' | 'dateTo' | 'type' | 'city' | null>(null);
+  const askEndDate = useRef(false); // début validé → ouvrir le calendrier de fin à la fermeture
   const [events, setEvents] = useState<ExploreEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState<'list' | 'map'>('list'); // « Liste / Carte » : même écran, mêmes filtres
+  // Une seule ville : distances depuis elle. Plusieurs (ou aucune) : depuis la position de l'utilisateur.
+  const city = cities.length === 1 ? cities[0] : null;
   const origin = city ?? deviceLocation;
+  // 6 filtres au plus (types + villes + plages de dates) : au-delà, il faut en retirer un
+  const filterCount = types.length + cities.length + dates.length;
+  const lastRange = dates[dates.length - 1]; // plage en cours de choix (calendrier de fin)
+  const filtersFull = filterCount >= MAX_EXPLORE_FILTERS;
 
   useEffect(() => {
     if (!isTab) return;
@@ -54,9 +69,9 @@ export default function ExploreScreen() {
       const state = navigation.getState();
       if (state && state.routes[state.index]?.name !== 'ExploreTab') {
         setQuery('');
-        setType('');
-        setDate(null);
-        setCity(null);
+        setTypes([]);
+        setDates([]);
+        setCities([]);
         setPicker(null);
         setView('list');
       }
@@ -92,7 +107,7 @@ export default function ExploreScreen() {
       pending = true;
       try {
         const data = await apiRequest<{ events: ExploreEvent[] }>(
-          '/events/explore?' + exploreParams({ query, type, city, date, origin }),
+          '/events/explore?' + exploreParams({ query, types, cities, dates, origin }),
           { token },
         );
         if (!cancelled) {
@@ -117,7 +132,7 @@ export default function ExploreScreen() {
       clearTimeout(searchTimer);
       clearInterval(refreshTimer);
     };
-  }, [isFocused, view, query, token, type, city, date, origin]);
+  }, [isFocused, view, query, token, types, cities, dates, origin]);
 
   const now = Date.now();
   const visibleEvents = events.filter((event) => !isPastExploreEvent(event, now));
@@ -127,9 +142,9 @@ export default function ExploreScreen() {
     return (
       <ExploreMap
         query={query}
-        type={type}
-        city={city}
-        date={date}
+        types={types}
+        cities={cities}
+        dates={dates}
         withTabBar={isTab}
         onBack={() => setView('list')}
         onOpenEvent={(eventId) => navigation.navigate('EventDetail', { eventId })}
@@ -168,32 +183,57 @@ export default function ExploreScreen() {
         <IconButton
           icon='calendar'
           label='Filtrer par date'
-          variant={date ? 'rose' : 'verre'}
-          onPress={() => setPicker('date')}
+          // chaque appui ajoute une plage de dates
+          onPress={() => !filtersFull && setPicker('dateFrom')}
         />
       </View>
 
+      {/* Boutons pour ajouter un filtre : toujours neutres, les filtres choisis sont dans les pastilles */}
       <View style={styles.filters}>
         <Chip
-          label={type ? typeLabel(type) : 'Type'}
-          active={!!type}
+          label='Type'
           style={styles.filter}
-          onPress={() => setPicker('type')}
+          onPress={() => !filtersFull && setPicker('type')}
         />
         <Chip
-          label={city?.name ?? 'Ville'}
-          active={!!city}
+          label='Ville'
           style={styles.filter}
-          onPress={() => setPicker('city')}
+          onPress={() => !filtersFull && setPicker('city')}
         />
       </View>
-      {date && (
-        <Chip
-          active
-          label={date.toLocaleDateString('fr-FR') + ' ×'}
-          onPress={() => setDate(null)}
-          style={styles.dateChip}
-        />
+      {/* Filtres actifs : une pastille chacun, un appui la retire */}
+      {filterCount > 0 && (
+        <View style={styles.activeFilters}>
+          {types.map((chosen) => (
+            <Chip
+              key={'type-' + chosen}
+              active
+              label={typeLabel(chosen) + ' ×'}
+              onPress={() => setTypes((list) => list.filter((value) => value !== chosen))}
+            />
+          ))}
+          {cities.map((chosen) => (
+            <Chip
+              key={'city-' + chosen.code}
+              active
+              label={chosen.name + ' ×'}
+              onPress={() => setCities((list) => list.filter((value) => value.code !== chosen.code))}
+            />
+          ))}
+          {dates.map((range, index) => (
+            <Chip
+              key={'dates-' + index}
+              active
+              label={formatDateRange(range) + ' ×'}
+              onPress={() => setDates((list) => list.filter((_, i) => i !== index))}
+            />
+          ))}
+        </View>
+      )}
+      {filtersFull && (
+        <AppText variant='micro' style={styles.filtersHint}>
+          {MAX_EXPLORE_FILTERS} filtres maximum : retire-en un pour en ajouter un autre.
+        </AppText>
       )}
 
       <View style={styles.results}>
@@ -204,7 +244,13 @@ export default function ExploreScreen() {
             </AppText>
             <AppText variant='small' style={styles.resultsLabel}>
               {(visibleEvents.length === 1 ? 'événement' : 'événements') +
-                (city ? ' près de ' + city.name : origin ? ' près de toi' : '')}
+                (city
+                  ? ' près de ' + city.name
+                  : cities.length > 1
+                    ? ' à ' + cities.map((chosen) => chosen.name).join(', ')
+                    : origin
+                      ? ' près de toi'
+                      : '')}
             </AppText>
           </>
         )}
@@ -251,31 +297,58 @@ export default function ExploreScreen() {
 
       {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
 
+      {/* Nouvelle plage de dates : calendrier « début » puis, à sa fermeture, calendrier « fin ».
+          Annuler la fin → la plage est le seul jour de début */}
       <DateTimePickerModal
-        isVisible={picker === 'date'}
+        isVisible={picker === 'dateFrom' || picker === 'dateTo'}
         mode='date'
-        date={date ?? new Date()}
+        date={(picker === 'dateTo' ? lastRange?.from : undefined) ?? new Date()}
         // Mêmes réglages que la date à la création d'un event (CreateEventScreen)
-        minimumDate={new Date()} // on cherche une sortie à venir
+        // on cherche une sortie à venir ; la fin ne peut pas être avant le début
+        minimumDate={picker === 'dateTo' && lastRange ? lastRange.from : new Date()}
         display={Platform.OS === 'ios' ? 'inline' : 'default'}
         locale='fr-FR'
         themeVariant='light'
         isDarkModeEnabled={false}
         accentColor={colors.rose}
-        confirmTextIOS='Valider'
+        confirmTextIOS={picker === 'dateTo' ? 'Valider la fin' : 'Valider le début'}
         cancelTextIOS='Annuler'
         onConfirm={(value) => {
+          if (picker === 'dateFrom') {
+            // nouvelle plage à la fin de la liste : un seul jour tant que la fin n'est pas choisie
+            setDates((list) => [...list, { from: value, to: value }]);
+            askEndDate.current = true;
+          } else {
+            // fin de la dernière plage ajoutée
+            setDates((list) =>
+              list.map((range, i) => (i === list.length - 1 ? { ...range, to: value } : range)),
+            );
+          }
           setPicker(null);
-          setDate(value);
         }}
         onCancel={() => setPicker(null)}
+        // la fenêtre est fermée : on peut ouvrir la suivante (setTimeout : Android ouvre un nouveau dialogue)
+        onHide={() => {
+          if (!askEndDate.current) return;
+          askEndDate.current = false;
+          setTimeout(() => setPicker('dateTo'), 0);
+        }}
       />
 
       {/* Fenêtre « Ville » : champ fixe, villes en lignes, au-dessus du clavier */}
       <CityPicker
         visible={picker === 'city'}
-        selected={city}
-        onSelect={setCity}
+        selected={cities}
+        // « Toutes les villes » : plus de filtre ville ; une ville : ajoutée si elle n'y est pas déjà
+        onSelect={(chosen) =>
+          setCities((list) =>
+            !chosen
+              ? []
+              : list.some((value) => value.code === chosen.code)
+                ? list
+                : [...list, chosen],
+          )
+        }
         onClose={() => setPicker(null)}
       />
 
@@ -302,19 +375,24 @@ export default function ExploreScreen() {
             <ScrollView contentContainerStyle={styles.options}>
               <Chip
                 label='Tous les types'
-                active={!type}
+                active={types.length === 0}
                 onPress={() => {
-                  setType('');
+                  setTypes([]);
                   setPicker(null);
                 }}
               />
+              {/* Type déjà choisi (rose) : un appui le retire ; sinon il est ajouté */}
               {exploreTypes.map((option) => (
                 <Chip
                   key={option}
                   label={typeLabel(option)}
-                  active={option === type}
+                  active={types.includes(option)}
                   onPress={() => {
-                    setType(option);
+                    setTypes((list) =>
+                      list.includes(option)
+                        ? list.filter((value) => value !== option)
+                        : [...list, option],
+                    );
                     setPicker(null);
                   }}
                 />
@@ -339,7 +417,8 @@ const styles = StyleSheet.create({
   search: { flex: 1, minWidth: 0 },
   filters: { flexDirection: 'row', gap: space.s },
   filter: { flex: 1, minWidth: 0 },
-  dateChip: { alignSelf: 'flex-start' },
+  activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  filtersHint: { color: colors.textSecondary, textAlign: 'center' },
   // « 12 événements près de toi » : centré dans l'écran
   results: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.xs },
   resultsLabel: { flexShrink: 1 }, // un nom de ville long passe à la ligne au lieu de déborder

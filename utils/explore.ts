@@ -64,28 +64,50 @@ export async function searchExploreCities(
   });
 }
 
+// Plage de jours choisie dans Explorer (n'importe quelle heure dans chaque jour)
+export type DateRange = { from: Date; to: Date };
+
+// « 19/12/2026 » pour un seul jour, « 19/12 → 23/12 » pour une plage
+export function formatDateRange({ from, to }: DateRange) {
+  if (from.toDateString() === to.toDateString()) return from.toLocaleDateString('fr-FR');
+  const short = (d: Date) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  return short(from) + ' → ' + short(to);
+}
+
 // Critères de recherche Explorer, partagés par la liste et la carte
 export type ExploreFilters = {
   query?: string;
-  type?: string;
-  city?: ExploreCity | null;
-  date?: Date | null; // le jour choisi (n'importe quelle heure)
+  types?: string[]; // l'un de ces types
+  cities?: ExploreCity[]; // l'une de ces villes
+  dates?: DateRange[]; // l'une de ces plages de jours (from = to : un seul jour)
   origin?: ExploreOrigin | null; // ville choisie, sinon position de l'utilisateur
 };
 
+// Filtres actifs d'Explorer (types + villes + plages de dates) : 6 au plus
+export const MAX_EXPLORE_FILTERS = 6;
+
 // Paramètres de GET /events/explore : même recherche pour la liste et la carte
-export function exploreParams({ query = '', type, city, date, origin }: ExploreFilters) {
+export function exploreParams({
+  query = '',
+  types = [],
+  cities = [],
+  dates = [],
+  origin,
+}: ExploreFilters) {
   const params = new URLSearchParams({ q: query.trim() });
-  if (type) params.set('type', type);
-  if (city) params.set('city', city.name);
-  if (date) {
-    const start = new Date(date);
+  // paramètres répétés : type=concert&type=apero, city=Lyon&city=Paris
+  types.forEach((type) => params.append('type', type));
+  cities.forEach((city) => params.append('city', city.name));
+  // une paire dateFrom / dateTo par plage : du premier jour à minuit au lendemain du dernier à minuit
+  dates.forEach(({ from, to }) => {
+    const start = new Date(from);
     start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
+    const end = new Date(to);
+    end.setHours(0, 0, 0, 0);
     end.setDate(end.getDate() + 1);
-    params.set('dateFrom', start.toISOString());
-    params.set('dateTo', end.toISOString());
-  }
+    params.append('dateFrom', start.toISOString());
+    params.append('dateTo', end.toISOString());
+  });
   if (origin) {
     params.set('lat', String(origin.latitude));
     params.set('lng', String(origin.longitude));

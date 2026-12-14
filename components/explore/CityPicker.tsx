@@ -20,7 +20,7 @@ const MIN_LETTERS = 2;
 
 type Props = {
   visible: boolean;
-  selected: ExploreCity | null;
+  selected: ExploreCity[]; // villes déjà choisies (cochées)
   onSelect: (city: ExploreCity | null) => void; // null : « Toutes les villes »
   onClose: () => void;
 };
@@ -120,12 +120,12 @@ export default function CityPicker({ visible, selected, onSelect, onClose }: Pro
             <Pressable
               onPress={() => choose(null)}
               accessibilityRole='button'
-              accessibilityState={{ selected: !selected }}
+              accessibilityState={{ selected: selected.length === 0 }}
               style={styles.row}
             >
               <Icon name='locate' size={16} color={colors.rose} />
               <AppText style={styles.name}>Toutes les villes</AppText>
-              {!selected && <Icon name='check' size={16} color={colors.rose} />}
+              {selected.length === 0 && <Icon name='check' size={16} color={colors.rose} />}
             </Pressable>
 
             {!!status && (
@@ -135,7 +135,7 @@ export default function CityPicker({ visible, selected, onSelect, onClose }: Pro
             )}
 
             {cities.map((city) => {
-              const active = selected?.code === city.code;
+              const active = selected.some((chosen) => chosen.code === city.code);
               const details = [city.postalCode, city.departmentName ?? city.department]
                 .filter(Boolean)
                 .join(' · ');

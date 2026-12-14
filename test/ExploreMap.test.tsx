@@ -32,6 +32,7 @@ const events = [
     location: { city: 'Lyon', coordinates: [4.83, 45.76] },
     distanceMeters: 1800,
     participantsCount: 130,
+    coverImage: { url: 'https://img.test/cine.jpg' },
   },
   {
     _id: 'e2',
@@ -72,9 +73,7 @@ const renderScreen = async () => {
 
 const allowLocation = (granted: boolean) => {
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue({ granted } as never);
-  jest
-    .mocked(Location.getCurrentPositionAsync)
-    .mockResolvedValue({ coords: ME } as never);
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ coords: ME } as never);
 };
 
 beforeEach(() => {
@@ -95,7 +94,7 @@ test('sans critère : position de l’utilisateur envoyée, un marqueur par even
   expect(await screen.findByTestId('marker-e1')).toBeOnTheScreen();
   expect(screen.getByTestId('marker-e2')).toBeOnTheScreen();
   expect(screen.queryByTestId('marker-e3')).toBeNull(); // lieu libre : pas de coordonnées
-  // Chaque marqueur contient l'icône de l'app (assets/icon.png)
+  // Chaque marqueur contient le cornet de l'app (sans carré de fond)
   for (const id of ['marker-e1', 'marker-e2']) {
     expect(within(screen.getByTestId(id)).getByTestId('pin-icon')).toBeOnTheScreen();
   }
@@ -107,7 +106,7 @@ test('sans critère : position de l’utilisateur envoyée, un marqueur par even
   expect(params.get('city')).toBeNull();
 });
 
-test('appui sur un marqueur → date, titre, moment, distance, participants et « Voir »', async () => {
+test('appui sur un marqueur → fiche (date, titre, moment, distance, participants), appui sur la fiche → l’event', async () => {
   mockBackend();
   await renderScreen();
 
@@ -115,7 +114,10 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
 
   expect(screen.getByText('Ciné plein air d’hiver')).toBeOnTheScreen();
   expect(screen.getByText('Soirée · 1,8 km · 130 participants')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Voir' }));
+  expect(screen.queryByRole('button', { name: 'Voir' })).toBeNull(); // plus de bouton « Voir »
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Voir l’événement : Ciné plein air d’hiver' }),
+  );
   expect(mockOpenEvent).toHaveBeenCalledWith('e1');
 
   // Un appui ailleurs sur la carte ferme la fiche
@@ -123,9 +125,43 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
   expect(screen.queryByText('Ciné plein air d’hiver')).toBeNull();
 });
 
+test('pin : fond rose clair, prune pour l’event sélectionné', async () => {
+  const { StyleSheet } = require('react-native');
+  const { colors } = require('../styles/theme');
+  mockBackend();
+  await renderScreen();
+  // Fond de la goutte = parent de l'image du cornet
+  const pinColor = (id: string) =>
+    StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('pin-icon').parent?.props.style)
+      ?.backgroundColor;
+
+  await screen.findByTestId('marker-e1');
+  expect(pinColor('marker-e1')).toBe(colors.roseLight);
+
+  await fireEvent.press(screen.getByTestId('marker-e1'));
+  expect(pinColor('marker-e1')).toBe(colors.prune);
+  expect(pinColor('marker-e2')).toBe(colors.roseLight);
+});
+
+test('fiche de l’event : sa photo en fond, sous un dégradé foncé', async () => {
+  const { colors } = require('../styles/theme');
+  mockBackend();
+  await renderScreen();
+
+  await fireEvent.press(await screen.findByTestId('marker-e1'));
+  const card = screen.getByRole('button', { name: 'Voir l’événement : Ciné plein air d’hiver' });
+  const { processColor } = require('react-native');
+  const json = JSON.stringify(screen.toJSON());
+  expect(card).toBeOnTheScreen();
+  expect(json).toContain('https://img.test/cine.jpg');
+  // couleurs du dégradé, converties en nombres par React Native : foncé, pas le clair de la liste
+  expect(json).toContain(String(processColor('rgba(28,16,34,0.96)')));
+  expect(json).not.toContain(String(processColor(colors.page)));
+});
+
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {
   const day = new Date(2026, 11, 19, 15, 0);
-  mockParams = { query: '', type: 'concert', city: LYON, date: day };
+  mockParams = { query: '', types: ['concert'], cities: [LYON], dates: [{ from: day, to: day }] };
   const spy = mockBackend();
   await renderScreen();
 
@@ -141,13 +177,68 @@ test('les critères de la liste (ville, type, date) partent dans la recherche', 
   const from = new Date(day);
   from.setHours(0, 0, 0, 0);
   expect(params.get('dateFrom')).toBe(from.toISOString());
-  expect(
-    screen.getByText(`Lyon · Concert · ${day.toLocaleDateString('fr-FR')}`),
-  ).toBeOnTheScreen();
+  expect(screen.getByText(`Lyon · Concert · ${day.toLocaleDateString('fr-FR')}`)).toBeOnTheScreen();
+});
+
+test('plage de dates → du premier jour à minuit au lendemain du dernier, « 19/12 → 23/12 »', async () => {
+  const from = new Date(2026, 11, 19, 15, 0);
+  const to = new Date(2026, 11, 23, 10, 0);
+  mockParams = { cities: [LYON], dates: [{ from, to }] };
+  const spy = mockBackend();
+  await renderScreen();
+
+  await screen.findByTestId('marker-e1');
+  const params = sentParams(spy);
+  expect(params.get('dateFrom')).toBe(new Date(2026, 11, 19).toISOString());
+  expect(params.get('dateTo')).toBe(new Date(2026, 11, 24).toISOString());
+  expect(screen.getByText('Lyon · 19/12 → 23/12')).toBeOnTheScreen();
+});
+
+test('plusieurs types et plusieurs villes → paramètres répétés, carte centrée sur l’utilisateur', async () => {
+  const PARIS = { code: '75056', name: 'Paris', department: '75', latitude: 48.86, longitude: 2.35 };
+  mockParams = { types: ['concert', 'apero'], cities: [LYON, PARIS] };
+  const spy = mockBackend();
+  await renderScreen();
+
+  await screen.findByTestId('marker-e1');
+  const params = sentParams(spy);
+  expect(params.getAll('type')).toEqual(['concert', 'apero']);
+  expect(params.getAll('city')).toEqual(['Lyon', 'Paris']);
+  // plusieurs villes : c'est la position de l'utilisateur qui sert de centre
+  expect(params.get('lat')).toBe('48.85');
+  expect(screen.getByText('Lyon, Paris · Concert, Apéro')).toBeOnTheScreen();
+});
+
+test('deux plages de dates → deux paires dateFrom / dateTo, « 19/12 → 20/12, 26/12 »', async () => {
+  mockParams = {
+    cities: [LYON],
+    dates: [
+      { from: new Date(2026, 11, 19), to: new Date(2026, 11, 20) },
+      { from: new Date(2026, 11, 26), to: new Date(2026, 11, 26) },
+    ],
+  };
+  const spy = mockBackend();
+  await renderScreen();
+
+  await screen.findByTestId('marker-e1');
+  const params = sentParams(spy);
+  expect(params.getAll('dateFrom')).toEqual([
+    new Date(2026, 11, 19).toISOString(),
+    new Date(2026, 11, 26).toISOString(),
+  ]);
+  expect(params.getAll('dateTo')).toEqual([
+    new Date(2026, 11, 21).toISOString(),
+    new Date(2026, 11, 27).toISOString(),
+  ]);
+  expect(screen.getByText('Lyon · 19/12 → 20/12, 26/12/2026')).toBeOnTheScreen();
 });
 
 test('type et date sans ville → c’est la position de l’utilisateur qui compte', async () => {
-  mockParams = { type: 'apero', city: null, date: new Date(2026, 11, 19) };
+  mockParams = {
+    types: ['apero'],
+    cities: [],
+    dates: [{ from: new Date(2026, 11, 19), to: new Date(2026, 11, 19) }],
+  };
   const spy = mockBackend();
   await renderScreen();
 
@@ -171,9 +262,7 @@ test('aucun event avec adresse → message', async () => {
   mockBackend([events[2]]);
   await renderScreen();
 
-  expect(
-    await screen.findByText('Aucun événement avec une adresse à afficher.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Aucun événement avec une adresse à afficher.')).toBeOnTheScreen();
 });
 
 test('chevron « Retour à la liste » → onBack', async () => {

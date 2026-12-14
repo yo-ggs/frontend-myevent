@@ -5,12 +5,19 @@ import { useSelector } from 'react-redux';
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 
-import { AppText, Button, DateBadge, Icon } from '../ui';
+import { AppText, DateBadge, Icon } from '../ui';
+import EventCardCover from '../ui/EventCardCover';
 import type { UserState } from '../../reducers/user';
-import { colors, gradients, radius, space } from '../../styles/theme';
+import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { momentOfDay, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
+import {
+  DateRange,
+  exploreParams,
+  formatDateRange,
+  formatExploreDistance,
+  isPastExploreEvent,
+} from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 // Sans ville ni position : toute la France
@@ -21,11 +28,11 @@ const ZOOM = { latitudeDelta: 0.08, longitudeDelta: 0.08 };
 const TAB_BAR_HEIGHT = 64;
 const PIN = 44;
 
-// Icône de l'app (cotillon), affichée dans chaque marqueur : copie réduite en 96 × 96 px
-// de assets/icon.png (11 Ko au lieu de 877 Ko), suffisante pour un affichage en 28 px
+// Cornet et confettis de l'app, sans le carré de fond : copie recadrée et réduite en 96 × 96 px
+// de assets/android-icon-foreground.png (fond transparent), suffisante pour un affichage en 26 px
 const APP_ICON = require('../../assets/images/marker-icon.png');
 
-// Marqueur d'un event : goutte (pointe en bas) rose, prune si sélectionnée, bord blanc, icône de l'app.
+// Marqueur d'un event : goutte (pointe en bas) rose clair, prune si sélectionnée, bord blanc, cornet de l'app.
 // Un carré à 3 coins arrondis, tourné de 45° ; l'image est tournée dans l'autre sens pour rester droite.
 function EventMarker({
   event,
@@ -51,7 +58,7 @@ function EventMarker({
     >
       <View style={styles.pinBox}>
         <View
-          style={[styles.pin, { backgroundColor: selected ? gradients.prune[0] : colors.rose }]}
+          style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.roseLight }]}
         >
           <Image
             source={APP_ICON}
@@ -82,21 +89,21 @@ function MyPosition() {
 
 type Props = {
   query?: string;
-  type?: string;
-  city?: ExploreCity | null;
-  date?: Date | null;
+  types?: string[];
+  cities?: ExploreCity[];
+  dates?: DateRange[];
   withTabBar?: boolean; // dans l'onglet Explorer : la fiche se pose au-dessus de la barre d'onglets
   onBack: () => void; // chevron « < » : retour à la liste
-  onOpenEvent: (eventId: string) => void; // bouton « Voir »
+  onOpenEvent: (eventId: string) => void; // appui sur la fiche de l'event
 };
 
 // Carte Explorer : les events publics et les events privés de l'utilisateur, avec les critères
 // de la liste (type, ville, date). Centrée sur la ville choisie, sinon sur la position de l'utilisateur.
 export default function ExploreMap({
   query = '',
-  type = '',
-  city = null,
-  date = null,
+  types = [],
+  cities = [],
+  dates = [],
   withTabBar,
   onBack,
   onOpenEvent,
@@ -105,6 +112,9 @@ export default function ExploreMap({
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
+  // Une seule ville : la carte est centrée sur elle. Plusieurs (ou aucune) : sur la position de l'utilisateur.
+  const city = cities.length === 1 ? cities[0] : null;
+  const cityCode = city?.code ?? null; // dépendance stable de la demande de position
   const [locationChecked, setLocationChecked] = useState(!!city); // ville choisie : pas besoin de la position
   const [events, setEvents] = useState<ExploreEvent[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -113,7 +123,11 @@ export default function ExploreMap({
 
   // Ville choisie, sinon position de l'utilisateur (tri par distance et centre de la carte)
   const origin: ExploreOrigin | null = city ?? deviceLocation;
-  const dateKey = date ? date.toISOString() : null; // dépendance stable pour la recherche
+  // dépendances stables pour la recherche (un nouveau tableau ne relance pas la recherche
+  // si son contenu n'a pas changé)
+  const typesKey = types.join('|');
+  const citiesKey = cities.map((chosen) => chosen.code).join('|');
+  const dateKey = dates.map(({ from, to }) => from.toISOString() + '/' + to.toISOString()).join('|');
 
   // Pas de ville : on demande la position de l'utilisateur (refusée → toute la France, sans distances)
   useEffect(() => {
@@ -138,7 +152,7 @@ export default function ExploreMap({
     return () => {
       cancelled = true;
     };
-  }, [city]);
+  }, [cityCode]);
 
   // Même recherche que la liste (GET /events/explore), une fois la position connue
   useEffect(() => {
@@ -148,7 +162,7 @@ export default function ExploreMap({
     setError('');
     apiRequest<{ events: ExploreEvent[] }>(
       '/events/explore?' +
-        exploreParams({ query, type, city, date: dateKey ? new Date(dateKey) : null, origin }),
+        exploreParams({ query, types, cities, dates, origin }),
       { token },
     )
       .then((data) => {
@@ -163,7 +177,7 @@ export default function ExploreMap({
     return () => {
       cancelled = true;
     };
-  }, [locationChecked, query, type, city, dateKey, origin, token]);
+  }, [locationChecked, query, typesKey, citiesKey, dateKey, origin, token]);
 
   const now = Date.now();
   const onMap = events.filter(
@@ -174,9 +188,9 @@ export default function ExploreMap({
   // « Lyon · Concert · 19/12/2026 », ou la consigne de la maquette sans critère
   const summary =
     [
-      city?.name,
-      type ? typeLabel(type) : '',
-      date ? date.toLocaleDateString('fr-FR') : '',
+      cities.map((chosen) => chosen.name).join(', '),
+      types.map(typeLabel).join(', '),
+      dates.map(formatDateRange).join(', '),
       query.trim() ? `« ${query.trim()} »` : '',
     ]
       .filter(Boolean)
@@ -250,7 +264,15 @@ export default function ExploreMap({
       {/* Bas de l'écran : la fiche de l'event choisi, ou un message */}
       <View style={[styles.bottom, { bottom }]}>
         {selected ? (
-          <View style={[styles.dark, styles.card]}>
+          // Toute la fiche est cliquable : elle ouvre la page de l'event
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel={`Voir l’événement : ${selected.title}`}
+            onPress={() => onOpenEvent(selected._id)}
+            style={({ pressed }) => [styles.dark, styles.card, { opacity: pressed ? 0.85 : 1 }]}
+          >
+            {/* Photo de l'event en fond, assombrie (comme dans la liste, mais en foncé) */}
+            <EventCardCover url={selected.coverImage?.url} dark />
             {selected.date && <DateBadge date={selected.date} variant='prune' />}
             <View style={styles.details}>
               <AppText variant='cardTitle' numberOfLines={1} style={styles.cardTitle}>
@@ -271,13 +293,7 @@ export default function ExploreMap({
                   .join(' · ')}
               </AppText>
             </View>
-            <Button
-              label='Voir'
-              size='S'
-              variant='plein'
-              onPress={() => onOpenEvent(selected._id)}
-            />
-          </View>
+          </Pressable>
         ) : loading ? null : error ? (
           <View style={[styles.dark, styles.message]}>
             <AppText variant='small' accessibilityRole='alert' style={styles.messageText}>
@@ -325,6 +341,7 @@ const styles = StyleSheet.create({
     gap: space.m,
     padding: 12,
     borderRadius: radius.l,
+    overflow: 'hidden', // la photo de fond suit les coins arrondis
   },
   cardTitle: { color: colors.white },
   cardInfo: { color: colors.onPruneSecondary },
@@ -352,7 +369,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  pinImage: { width: 28, height: 28, borderRadius: 8, transform: [{ rotate: '-45deg' }] },
+  pinImage: { width: 26, height: 26, transform: [{ rotate: '-45deg' }] },
   meBox: { alignItems: 'center', gap: 3 },
   meLabel: {
     flexDirection: 'row',

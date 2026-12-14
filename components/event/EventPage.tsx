@@ -500,7 +500,7 @@ export default function EventPage() {
             <Pill label={typeLabel(event.type)} rose />
             <Pill
               label={event.visibility === 'private' ? 'Privé' : 'Public'}
-              icon={event.visibility === 'private' ? 'lock' : 'globe'}
+              icon={event.visibility === 'private' ? 'lock' : 'unlock'}
             />
           </View>
         </View>
