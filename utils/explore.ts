@@ -5,6 +5,7 @@ export type ExploreEvent = {
   title: string;
   type: string;
   date?: string | null;
+  coverImage?: { url?: string | null } | null;
   format?: 'inPerson' | 'virtual';
   location?: { city?: string; coordinates?: [number, number] } | null;
   place?: string | null; // lieu en texte libre (« Chez moi »)

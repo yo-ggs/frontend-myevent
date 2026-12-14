@@ -19,6 +19,7 @@ import {
 } from '../../components/ui';
 import CityPicker from '../../components/explore/CityPicker';
 import ExploreMap from '../../components/explore/ExploreMap';
+import EventCardCover from '../../components/ui/EventCardCover';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
@@ -214,9 +215,12 @@ export default function ExploreScreen() {
       {!loading && !error && visibleEvents.length === 0 && <AppText>Aucun événement trouvé.</AppText>}
       {!loading &&
         !error &&
-        visibleEvents.map((event) => (
+        visibleEvents.map((event, index) => (
           <Glass key={event._id} style={styles.card}>
-            {event.date && <DateBadge date={event.date} variant='prune' />}
+            <EventCardCover url={event.coverImage?.url} />
+            {event.date && (
+              <DateBadge date={event.date} variant={index % 2 === 0 ? 'rose' : 'prune'} />
+            )}
             <View style={styles.details}>
               <AppText variant='cardTitle' numberOfLines={2}>
                 {event.title}
@@ -338,8 +342,8 @@ const styles = StyleSheet.create({
   results: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   resultsLabel: { flex: 1 },
   count: { color: colors.rose },
-  card: { flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.m },
-  details: { flex: 1, minWidth: 0 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },
+  details: { flex: 1, minWidth: 0, gap: space.xs },
   modal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,16,34,0.35)' },
   sheet: {
     maxHeight: '75%',
