@@ -134,13 +134,6 @@ afterEach(() => {
   mockFetch.mockReset();
 });
 
-// ---------- Affichage ----------
-
-test('coorganisateur : affiché mais désactivé', async () => {
-  await renderScreen();
-  expect(screen.getByRole('button', { name: /coorganisateur/ })).toBeDisabled();
-});
-
 // ---------- Vérification des champs ----------
 
 test('nom vide → erreur, aucun appel au backend', async () => {
@@ -217,7 +210,10 @@ test('adresse introuvable → message du backend affiché', async () => {
   await typeTitle('Apéro');
   await chooseDateAndTime();
   await chooseType('Apéro');
-  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), 'zzzzzz');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'zzzzzz',
+  );
   await submit();
 
   expect(
@@ -238,10 +234,19 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   await typeTitle('Apéro de fin de formation');
   await chooseDateAndTime();
   await chooseType('Apéro');
+  // Aucune adresse trouvée : la liste propose quand même « Utiliser « Chez moi » »
   await fireEvent.changeText(
-    screen.getByPlaceholderText('Adresse du lieu'),
-    '1 rue de Rivoli, Paris',
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'Chez moi',
   );
+  expect(await screen.findByText('Utiliser « Chez moi »')).toBeOnTheScreen();
+  expect(screen.getByText('Aucune adresse trouvée pour ce texte.')).toBeOnTheScreen();
+  expect(screen.queryByText('Ou choisis une adresse')).toBeNull();
+
+  // Un appui confirme le texte : la liste se ferme, il part tel quel dans « place » (pas de géocodage)
+  await fireEvent.press(screen.getByLabelText('Utiliser « Chez moi » comme lieu'));
+  expect(screen.queryByText('Aucune adresse trouvée pour ce texte.')).toBeNull();
+  expect(screen.getByText(/sinon « Chez moi » sera affiché tel quel/)).toBeOnTheScreen();
   await submit();
 
   await screen.findByPlaceholderText('Nom de l’event…'); // laisse l'appel se terminer
@@ -252,11 +257,12 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
     title: 'Apéro de fin de formation',
     type: 'apero',
     format: 'inPerson',
-    address: '1 rue de Rivoli, Paris',
+    place: 'Chez moi',
     visibility: 'private', // valeur par défaut de la maquette
     showGuestList: 'true', // valeur par défaut de la maquette
   });
   expect(new Date(fields.date)).toEqual(new Date(2030, 0, 15, 19, 30));
+  expect(fields.address).toBeUndefined(); // pas d'adresse proposée choisie
   expect(fields.onlineUrl).toBeUndefined();
   expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
     eventId: 'evt123',
@@ -273,6 +279,50 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   );
   // le formulaire est vidé après la création
   expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('');
+});
+
+test('liste en 2 parties : « Utiliser ce texte » (lieu libre) puis les adresses proposées', async () => {
+  mockAddressSearch([RIVOLI]);
+  mockBackend({ status: 201, body: { result: true, event: { _id: 'evt9' } } });
+  await renderScreen();
+
+  await typeTitle('Anniv de Tati');
+  await chooseDateAndTime();
+  await chooseType('Apéro');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'Chez Tati',
+  );
+
+  // Les 2 parties, avec leur message
+  expect(await screen.findByText('Utiliser « Chez Tati »')).toBeOnTheScreen();
+  expect(screen.getByText('Ou choisis une adresse')).toBeOnTheScreen();
+  expect(
+    screen.getByText('Oui, prends une adresse ici : ton event apparaîtra sur la carte.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('1 Rue de Rivoli')).toBeOnTheScreen();
+
+  // « Utiliser ce texte » : la liste se ferme, le texte part dans « place »
+  await fireEvent.press(screen.getByLabelText('Utiliser « Chez Tati » comme lieu'));
+  expect(screen.queryByText('Ou choisis une adresse')).toBeNull();
+  await submit();
+
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields).toMatchObject({ place: 'Chez Tati' });
+  expect(sentFields().fields.address).toBeUndefined();
+});
+
+test('service d’adresses en panne → « Lieu libre » est quand même proposé', async () => {
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('réseau'));
+  await renderScreen();
+
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'Chez Tati',
+  );
+
+  expect(await screen.findByText('Utiliser « Chez Tati »')).toBeOnTheScreen();
+  expect(screen.getByText('Aucune adresse trouvée pour ce texte.')).toBeOnTheScreen();
 });
 
 test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
@@ -323,7 +373,7 @@ test('avec photo → le fichier part dans le même formulaire (coverImage)', asy
   await chooseDateAndTime();
   await chooseType('Mariage');
   await fireEvent.changeText(
-    screen.getByPlaceholderText('Adresse du lieu'),
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
     'Château de Versailles',
   );
   await submit();
@@ -344,7 +394,7 @@ test("le backend refuse → message d'erreur, pas de redirection", async () => {
   await chooseDateAndTime();
   await chooseType('Apéro');
   await fireEvent.changeText(
-    screen.getByPlaceholderText('Adresse du lieu'),
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
     '1 rue de Rivoli, Paris',
   );
   await submit();
@@ -370,7 +420,10 @@ test("en tapant l'adresse → suggestions proposées", async () => {
   const searchSpy = mockAddressSearch([RIVOLI]);
   await renderScreen();
 
-  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '1 rue de riv');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    '1 rue de riv',
+  );
 
   expect(await screen.findByText('1 Rue de Rivoli')).toBeOnTheScreen();
   expect(screen.getByText('75001 Paris')).toBeOnTheScreen();
@@ -388,10 +441,13 @@ test('choisir une suggestion → remplit le champ et envoie cette adresse', asyn
   await typeTitle('Apéro');
   await chooseDateAndTime();
   await chooseType('Apéro');
-  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '1 rue de riv');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    '1 rue de riv',
+  );
   await fireEvent.press(await screen.findByText('1 Rue de Rivoli'));
 
-  expect(screen.getByPlaceholderText('Adresse du lieu').props.value).toBe(
+  expect(screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)').props.value).toBe(
     '1 Rue de Rivoli 75001 Paris',
   );
   expect(screen.queryByText('75001 Paris')).toBeNull(); // la liste est fermée
@@ -405,7 +461,7 @@ test('moins de 3 lettres → aucune recherche', async () => {
   const searchSpy = mockAddressSearch([RIVOLI]);
   await renderScreen();
 
-  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), 'ru');
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'), 'ru');
   await new Promise((resolve) => setTimeout(resolve, 400)); // plus que le délai de 300 ms
 
   expect(searchSpy).not.toHaveBeenCalled();
@@ -431,7 +487,7 @@ test('« Autre » → fenêtre, « Créer le type » → la chip affiche le type
   expect(screen.queryByPlaceholderText('Précise le type (ex. Baptême)')).toBeNull(); // fenêtre fermée
 
   await fireEvent.changeText(
-    screen.getByPlaceholderText('Adresse du lieu'),
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
     '1 rue de Rivoli, Paris',
   );
   await submit();

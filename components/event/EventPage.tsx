@@ -11,18 +11,27 @@ import {
   Glass,
   Icon,
   IconButton,
+  MarqueeText,
   Prune,
   Screen,
 } from '../ui';
 import Pill from './Pill';
 import ParticipationButtons from './ParticipationButtons';
+import EditModal from './EditModal';
+import UserRow from '../UserRow';
 import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
-import { EventDetailResponse, ParticipationStatus, Publication } from '../../types/event';
+import CreateCountdownModal from '../publications/CreateCountdownModal';
+import {
+  EventDetailResponse,
+  GuestRow,
+  ParticipationStatus,
+  Publication,
+} from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
-import { canManage, formatLongDate, formatTitle, typeLabel } from '../../utils/eventFormat';
+import { canManage, formatLongDate, typeLabel } from '../../utils/eventFormat';
 import { colors, radius } from '../../styles/theme';
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
@@ -30,7 +39,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole='button'
       accessibilityLabel={`Ajouter : ${label}`}
       // flexShrink : sur un petit écran, le bouton peut rétrécir au lieu de passer à la ligne
       style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.8 : 1 })}
@@ -47,7 +56,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
         }}
       >
         <AppText
-          variant="small"
+          variant='small'
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.8}
@@ -66,7 +75,7 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
             justifyContent: 'center',
           }}
         >
-          <Icon name="plus" size={13} color={colors.white} />
+          <Icon name='plus' size={13} color={colors.white} />
         </View>
       </Glass>
     </Pressable>
@@ -85,11 +94,16 @@ export default function EventPage() {
   const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
   const [detail, setDetail] = useState<EventDetailResponse | null>(null);
+  const [showCountdownForm, setShowCountdownForm] = useState(false);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [participationBusy, setParticipationBusy] = useState(false); // envoi en cours (interrupteur / quitter)
   const [celebrate, setCelebrate] = useState(false); // explosion de confettis après « Je participe »
+  // L'organisateur quitte : coorganisateurs à qui transmettre son rôle (null : fenêtre fermée)
+  const [handOverChoices, setHandOverChoices] = useState<GuestRow[] | null>(null);
+  const [successorId, setSuccessorId] = useState<string | null>(null);
+  const [handOverError, setHandOverError] = useState<string | null>(null);
 
   // Charge l'event (GET /events/:id) et ses publications (GET /events/:id/publications) en même temps
   const load = useCallback(async () => {
@@ -129,18 +143,18 @@ export default function EventPage() {
           <ActivityIndicator color={colors.rose} accessibilityLabel="Chargement de l'événement" />
         ) : (
           <View style={{ gap: 12, alignItems: 'center' }}>
-            <AppText variant="body" style={{ textAlign: 'center' }}>
+            <AppText variant='body' style={{ textAlign: 'center' }}>
               {error}
             </AppText>
             <Button
-              label="Réessayer"
-              size="S"
+              label='Réessayer'
+              size='S'
               onPress={() => {
                 setLoading(true);
                 load();
               }}
             />
-            <Button label="Retour" size="S" variant="verre" onPress={goBack} />
+            <Button label='Retour' size='S' variant='verre' onPress={goBack} />
           </View>
         )}
       </Screen>
@@ -148,6 +162,7 @@ export default function EventPage() {
   }
 
   const { event, myRole, participants, participantsCount } = detail;
+  const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
@@ -185,9 +200,11 @@ export default function EventPage() {
   };
 
   // Supprimer (DELETE /publications/:id), après confirmation : les photos partent aussi de Cloudinary
-  // Côté participant (pas l'organisateur) : « Je participe » ↔ « Je ne participe pas » et « Quitter l'événement »
+  // « Je participe » ↔ « Je ne participe pas » : invités seulement (pas l'organisateur ni les coorganisateurs).
+  // « Quitter l'événement » : tout le monde, pour un event privé (l'organisateur transmet d'abord son rôle).
   const myStatus = detail.myStatus;
-  const showParticipation = !!myStatus && myRole !== 'organiser';
+  const showToggle = !isFinished && !!myStatus && !canManage(myRole);
+  const canLeave = !!myStatus && event.visibility === 'private';
 
   // Interrupteur : accepted ↔ declined (PUT /events/:id/participation). Un invité en attente passe à « je participe ».
   // L'écran change tout de suite, puis se recharge (compteur, liste, rôle).
@@ -242,6 +259,62 @@ export default function EventPage() {
       ],
     );
 
+  // L'organisateur quitte : il choisit d'abord à quel coorganisateur transmettre son rôle
+  const openHandOver = async () => {
+    setParticipationBusy(true);
+    try {
+      const data = await apiRequest<{ participants: GuestRow[] }>(
+        `/events/${event._id}/participants`,
+        { token },
+      );
+      const coorganisers = data.participants.filter(
+        (p) => p.role === 'coorganiser' && p.status === 'accepted',
+      );
+      if (coorganisers.length === 0) {
+        Alert.alert(
+          'Impossible de quitter',
+          'Nomme d’abord un coorganisateur pour lui transmettre ton rôle, ou supprime l’événement.',
+        );
+        return;
+      }
+      setSuccessorId(null);
+      setHandOverError(null);
+      setHandOverChoices(coorganisers);
+    } catch (e) {
+      Alert.alert('Impossible de quitter', e instanceof Error ? e.message : 'Réessaie plus tard.');
+    } finally {
+      setParticipationBusy(false);
+    }
+  };
+
+  // « Transmettre et quitter » : DELETE /events/:id/participation avec le nouvel organisateur.
+  // Le coorganisateur reçoit une demande : on reste dans l'event tant qu'il n'a pas accepté.
+  const handOverAndLeave = async () => {
+    if (!successorId) {
+      setHandOverError('Choisis un coorganisateur.');
+      return;
+    }
+    const successor = handOverChoices?.find((p) => p.user._id === successorId)?.user;
+    const name = successor ? `${successor.firstname} ${successor.lastname}` : 'Le coorganisateur';
+    setParticipationBusy(true);
+    try {
+      await apiRequest(`/events/${event._id}/participation`, {
+        token,
+        method: 'DELETE',
+        body: { newOrganiserId: successorId },
+      });
+      setParticipationBusy(false);
+      setHandOverChoices(null);
+      Alert.alert(
+        'Demande envoyée',
+        `Demande envoyée à ${name}. Tu quitteras l’événement quand il aura accepté de devenir organisateur.`,
+      );
+    } catch (e) {
+      setParticipationBusy(false);
+      setHandOverError(e instanceof Error ? e.message : 'Réessaie plus tard.');
+    }
+  };
+
   const confirmDelete = (publication: Publication) =>
     Alert.alert(
       'Supprimer ce post ?',
@@ -271,7 +344,9 @@ export default function EventPage() {
   const place =
     event.format === 'virtual'
       ? 'En ligne'
-      : [event.location?.address, event.location?.city].filter(Boolean).join(' · ');
+      : event.location?.address
+        ? [event.location.address, event.location.city].filter(Boolean).join(' · ')
+        : (event.place ?? '');
 
   return (
     <Screen
@@ -289,8 +364,8 @@ export default function EventPage() {
           }}
         >
           <Button
-            label="Messagerie de l’event"
-            icon="message"
+            label='Messagerie de l’event'
+            icon='message'
             onPress={() => navigation.navigate('Chat', { eventId: event._id })}
           />
         </View>
@@ -298,18 +373,14 @@ export default function EventPage() {
     >
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconButton icon="back" label="Retour" onPress={goBack} />
-        {/* Titre : 16 caractères par ligne, 2 lignes maximum */}
-        <AppText
-          variant="titleM"
-          numberOfLines={2}
-          style={{ flex: 1, textAlign: 'center', color: colors.rose }}
-        >
-          {formatTitle(event.title)}
-        </AppText>
+        <IconButton icon='back' label='Retour' onPress={goBack} />
+        {/* Titre : une ligne, il défile s'il est trop long */}
+        <MarqueeText variant='titleM' style={{ color: colors.rose }}>
+          {event.title}
+        </MarqueeText>
         {isManager ? (
           <IconButton
-            icon="edit"
+            icon='edit'
             label="Modifier l'event"
             onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
           />
@@ -318,6 +389,14 @@ export default function EventPage() {
         )}
       </View>
 
+      {isFinished && (
+        <Glass rounded={radius.l} style={{ padding: 14, alignItems: 'center' }}>
+          <AppText variant="label" accessibilityRole="header" style={{ color: colors.text }}>
+            EVENT TERMINÉ
+          </AppText>
+        </Glass>
+      )}
+
       {/* Carte principale : couverture + infos */}
       <Glass rounded={radius.xl}>
         <View style={{ height: 230 }}>
@@ -325,7 +404,7 @@ export default function EventPage() {
             <Image
               source={{ uri: event.coverImage.url }}
               style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
+              resizeMode='cover'
             />
           ) : (
             // Pas de couverture : fond prune du UI kit
@@ -352,32 +431,68 @@ export default function EventPage() {
 
         <View style={{ padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Icon name="clock" size={18} />
-            <AppText variant="body">{formatLongDate(event.date)}</AppText>
+            <Icon name='clock' size={18} />
+            <AppText variant='body'>{formatLongDate(event.date)}</AppText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
-            <AppText variant="body" style={{ flex: 1 }}>
+            <AppText variant='body' style={{ flex: 1 }}>
               {place}
             </AppText>
           </View>
           {!!event.description && (
-            <AppText variant="cardTitle" style={{ lineHeight: 22 }}>
+            <AppText variant='cardTitle' style={{ lineHeight: 22 }}>
               {event.description}
             </AppText>
           )}
         </View>
       </Glass>
 
-      {/* Je participe / Je ne participe pas + Quitter : participants uniquement (pas l'organisateur) */}
-      {showParticipation && (
+      {/* Je participe / Je ne participe pas : invités seulement. Quitter : tout le monde (event privé) */}
+      {myStatus && (showToggle || canLeave) && (
         <ParticipationButtons
           status={myStatus}
-          onToggle={toggleParticipation}
-          onLeave={confirmLeave}
+          onToggle={showToggle ? toggleParticipation : undefined}
+          onLeave={canLeave ? (myRole === 'organiser' ? openHandOver : confirmLeave) : undefined}
           busy={participationBusy}
         />
       )}
+
+      {/* L'organisateur quitte : choix du coorganisateur qui devient organisateur */}
+      <EditModal
+        visible={!!handOverChoices}
+        title='Quitter l’événement'
+        saveLabel='Transmettre et quitter'
+        saving={participationBusy}
+        onClose={() => setHandOverChoices(null)}
+        onSave={handOverAndLeave}
+      >
+        <AppText variant='small'>Choisis à qui transmettre ton rôle d’organisateur.</AppText>
+        {handOverChoices?.map((p, i) => (
+          <UserRow
+            key={p.user._id}
+            firstname={p.user.firstname}
+            lastname={p.user.lastname}
+            avatarUrl={p.user.avatar?.url}
+            index={i}
+          >
+            <Button
+              size='S'
+              variant={successorId === p.user._id ? 'principal' : 'verreRose'}
+              label={successorId === p.user._id ? 'Choisi' : 'Choisir'}
+              onPress={() => {
+                setSuccessorId(p.user._id);
+                setHandOverError(null);
+              }}
+            />
+          </UserRow>
+        ))}
+        {!!handOverError && (
+          <AppText variant='small' style={{ color: colors.rose }} accessibilityRole='alert'>
+            {handOverError}
+          </AppText>
+        )}
+      </EditModal>
 
       {/* Compte à rebours (le plus récent), entre la description et « Les invités » */}
       {countdown && <CountdownCard publication={countdown} />}
@@ -393,8 +508,8 @@ export default function EventPage() {
               visibility: event.visibility,
             })
           }
-          accessibilityRole="button"
-          accessibilityLabel="Voir la liste des invités"
+          accessibilityRole='button'
+          accessibilityLabel={isFinished ? 'Voir les participants' : 'Voir la liste des invités'}
           style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
         >
           <Glass
@@ -407,8 +522,8 @@ export default function EventPage() {
             }}
           >
             <View style={{ gap: 2 }}>
-              <AppText variant="label">Les invités</AppText>
-              <AppText variant="cardTitle" style={{ fontSize: 18, lineHeight: 22 }}>
+              <AppText variant='label'>{isFinished ? 'Ils ont participé' : 'Les invités'}</AppText>
+              <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
                 {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
               </AppText>
             </View>
@@ -426,7 +541,7 @@ export default function EventPage() {
           La page défile s'il y en a plusieurs. */}
       {feed.length === 0 ? (
         <Glass rounded={radius.l} style={{ padding: 16 }}>
-          <AppText variant="small" style={{ color: colors.textSecondary }}>
+          <AppText variant='small' style={{ color: colors.textSecondary }}>
             Aucune publication pour l’instant.
           </AppText>
         </Glass>
@@ -451,19 +566,31 @@ export default function EventPage() {
         ))
       )}
 
-      {/* Ajouter une publication : gestionnaires uniquement. Seul "Post" est branché.
+      {/* Ajouter une publication : gestionnaires uniquement.
           Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <AddButton
-            label="Post"
+            label='Post'
             onPress={() =>
               navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
             }
           />
-          <AddButton label="Sondage" onPress={soon} />
-          <AddButton label="Compte à rebours" onPress={soon} />
+          <AddButton label='Sondage' onPress={soon} />
+          <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
         </View>
+      )}
+
+      {isManager && showCountdownForm && (
+        <CreateCountdownModal
+          eventId={event._id}
+          token={token}
+          onClose={() => setShowCountdownForm(false)}
+          onPublished={(publication) => {
+            setPublications((list) => [publication, ...list]);
+            setShowCountdownForm(false);
+          }}
+        />
       )}
 
       {/* « Je participe » : le logo explose par-dessus l'écran, sans fond */}

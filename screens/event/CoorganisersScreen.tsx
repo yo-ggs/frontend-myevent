@@ -152,10 +152,13 @@ export default function CoorganisersScreen() {
     const row = transferTo ? rowOf(transferTo) : undefined;
     if (!row) return;
     const name = `${row.user.firstname} ${row.user.lastname}`;
-    Alert.alert('Transférer le rôle ?', `${name} deviendra organisateur, et toi coorganisateur.`, [
+    Alert.alert(
+      'Transférer le rôle ?',
+      `${name} recevra une demande pour devenir organisateur. S’il accepte, tu deviendras coorganisateur.`,
+      [
       { text: 'Annuler', style: 'cancel' },
       {
-        text: 'Transférer',
+        text: 'Envoyer la demande',
         style: 'destructive',
         onPress: async () => {
           try {
@@ -165,13 +168,42 @@ export default function CoorganisersScreen() {
               body: { role: 'organiser' },
             });
             setTransferOpen(false);
+            Alert.alert('Demande envoyée', `${name} doit maintenant accepter de devenir organisateur.`);
             await load();
           } catch (e) {
             Alert.alert('Transfert impossible', errorText(e));
           }
         },
       },
-    ]);
+      ],
+    );
+  };
+
+  // Annuler la demande « devenir organisateur » en attente (DELETE /events/:id/organiser-request)
+  const cancelOrganiserRequest = (row: GuestRow) => {
+    const name = `${row.user.firstname} ${row.user.lastname}`;
+    Alert.alert(
+      'Annuler la demande ?',
+      `${name} ne recevra plus la demande pour devenir organisateur.`,
+      [
+        { text: 'Non', style: 'cancel' },
+        {
+          text: 'Annuler la demande',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiRequest(`/events/${eventId}/organiser-request`, {
+                token,
+                method: 'DELETE',
+              });
+              await load();
+            } catch (e) {
+              Alert.alert('Action impossible', errorText(e));
+            }
+          },
+        },
+      ],
+    );
   };
 
   const add = (user: UserLite) => {
@@ -223,6 +255,18 @@ export default function CoorganisersScreen() {
           label='En attente'
           disabled={!isOrganiser}
           onPress={() => remove(row)}
+        />
+      );
+    }
+    // Demande « devenir organisateur » en attente : l'organisateur peut l'annuler
+    if (row.organiserRequest && isOrganiser) {
+      return (
+        <Button
+          size='S'
+          variant='verreRose'
+          icon='x'
+          label='Annuler la demande'
+          onPress={() => cancelOrganiserRequest(row)}
         />
       );
     }
@@ -278,12 +322,15 @@ export default function CoorganisersScreen() {
       ? 'Organisateur principal'
       : row.coorganiserRequest
         ? 'Coorganisateur · demande envoyée'
-        : 'Coorganisateur';
+        : row.organiserRequest
+          ? 'Coorganisateur · demande d’organisateur en attente'
+          : 'Coorganisateur';
 
   return (
     <Screen>
       <Header
         title='Coorganisateur'
+        marquee
         subtitle={subtitle}
         right={
           <Button size='S' variant='verre' label='Terminé' onPress={() => navigation.goBack()} />

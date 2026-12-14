@@ -22,6 +22,7 @@ export type EventItem = {
   date: string; // ISO
   format: 'inPerson' | 'virtual';
   location?: { address?: string; postalCode?: string; city?: string };
+  place?: string; // lieu en texte libre (« Chez moi ») quand aucune adresse proposée n'a été choisie
   onlineUrl?: string;
   visibility: 'public' | 'private';
   showGuestList: boolean;
@@ -38,6 +39,7 @@ export type Participant = { _id: string; user: UserLite; role: Role };
 export type GuestRow = Participant & {
   status: ParticipationStatus;
   coorganiserRequest?: boolean; // demande de coorganisation en attente de réponse
+  organiserRequest?: 'transfer' | 'leave' | null; // demande « devenir organisateur » en attente
 };
 
 export type Comment = { _id: string; author: UserLite; content: string; createdAt: string };
@@ -54,6 +56,7 @@ export type Publication = {
     multipleChoice: boolean;
     closesAt?: string;
   };
+  countdownText?: string;
   countdownTo?: string; // ISO, si kind = "countdown"
   pinned?: boolean; // post épinglé en haut du fil (un seul par event)
   createdAt: string;
@@ -63,6 +66,7 @@ export type Publication = {
 export type EventDetailResponse = {
   result: true;
   event: EventItem;
+  isFinished?: boolean;
   myRole: Role | null; // rempli seulement si l'invitation est acceptée
   myStatus: ParticipationStatus | null;
   participants: Participant[] | null; // null si la liste est masquée (showGuestList = false)

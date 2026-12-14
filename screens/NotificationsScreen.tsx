@@ -33,7 +33,19 @@ const icons = {
   reminder: 'clock',
   message: 'message',
   coorganiserRequest: 'shield',
+  organiserRequest: 'key',
+  organiserRequestAccepted: 'key',
+  organiserRequestDeclined: 'key',
 } as const;
+
+// « 10/12/2026 à 10:00 »
+export const formatDateTime = (iso: string) => {
+  const date = new Date(iso);
+  return `${date.toLocaleDateString('fr-FR')} à ${date.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+};
 
 function notificationTitle(item: Notification) {
   const name = [item.sender?.firstname, item.sender?.lastname].filter(Boolean).join(' ');
@@ -50,6 +62,14 @@ function notificationTitle(item: Notification) {
       return `Nouveau message · ${event}`;
     case 'coorganiserRequest':
       return `${name || 'Quelqu’un'} te propose d’être coorganisateur de ${event}`;
+    case 'organiserRequest':
+      return `${name || 'Quelqu’un'} te propose de devenir organisateur de ${event}${
+        item.requestKind === 'leave' ? ` (${name || 'l’organisateur'} quitte l’événement)` : ''
+      }`;
+    case 'organiserRequestAccepted':
+      return `${name || 'Le coorganisateur'} est maintenant organisateur de ${event}`;
+    case 'organiserRequestDeclined':
+      return `${name || 'Le coorganisateur'} a refusé de devenir organisateur de ${event}`;
   }
 }
 
@@ -120,16 +140,43 @@ export default function NotificationsScreen() {
   }
 
   // Demande de coorganisation : invité + coorganisateur, invité seulement, ou refuser les deux
+  // (déjà invité avant la demande : seulement coorganisateur ou refuser)
   function replyToCoorganiserRequest(eventId: string, choice: CoorganiserChoice) {
+    return runAction(async () => {
+      const data = await request<{
+        role: Notification['participantRole'];
+        status: Notification['participationStatus'];
+      }>(token, `/events/${encodeURIComponent(eventId)}/coorganiser-request`, {
+        method: 'PUT',
+        body: JSON.stringify({ choice }),
+      });
+      updateItems((current) =>
+        current.map((item) => {
+          if (item.event?._id !== eventId) return item;
+          if (item.type === 'coorganiserRequest') {
+            return { ...item, requestPending: false, participantRole: data.role ?? null };
+          }
+          // Accepter la demande accepte aussi l'invitation : sa notif n'a plus de boutons
+          if (item.type === 'invitation' && data.status) {
+            return { ...item, participationStatus: data.status };
+          }
+          return item;
+        }),
+      );
+    });
+  }
+
+  // Demande « devenir organisateur » : accepter ou refuser (PUT /events/:id/organiser-request)
+  function replyToOrganiserRequest(notificationId: string, eventId: string, accept: boolean) {
     return runAction(async () => {
       const data = await request<{ role: Notification['participantRole'] }>(
         token,
-        `/events/${encodeURIComponent(eventId)}/coorganiser-request`,
-        { method: 'PUT', body: JSON.stringify({ choice }) },
+        `/events/${encodeURIComponent(eventId)}/organiser-request`,
+        { method: 'PUT', body: JSON.stringify({ accept }) },
       );
       updateItems((current) =>
         current.map((item) =>
-          item.type === 'coorganiserRequest' && item.event?._id === eventId
+          item._id === notificationId
             ? { ...item, requestPending: false, participantRole: data.role ?? null }
             : item,
         ),
@@ -177,6 +224,7 @@ export default function NotificationsScreen() {
       {visibleItems.map((item) => {
         const title = notificationTitle(item);
         const eventId = item.event?._id;
+        const eventFinished = Date.parse(item.event?.date ?? '') <= Date.now();
         const reply = item.participationStatus;
         const card = (
           <>
@@ -205,12 +253,14 @@ export default function NotificationsScreen() {
               </Pressable>
               {item.type === 'invitation' && eventId && reply === 'invited' && (
                 <View style={styles.actions}>
-                  <Button
-                    size='S'
-                    variant='plein'
-                    label='Accepter'
-                    onPress={() => replyToInvitation(eventId, 'accepted')}
-                  />
+                  {!eventFinished && (
+                    <Button
+                      size='S'
+                      variant='plein'
+                      label='Accepter'
+                      onPress={() => replyToInvitation(eventId, 'accepted')}
+                    />
+                  )}
                   <Button
                     size='S'
                     variant='verre'
@@ -220,36 +270,123 @@ export default function NotificationsScreen() {
                 </View>
               )}
 
-              {item.type === 'coorganiserRequest' && eventId && item.requestPending && (
+              {item.type === 'coorganiserRequest' &&
+                eventId &&
+                item.requestPending &&
+                item.statusBeforeRequest === 'invited' && (
+                  // La demande remplace l'invitation sans réponse (sa notif a été supprimée)
+                  <AppText variant='micro'>
+                    Tu avais déjà reçu une invitation à cet événement
+                    {item.invitedAt ? ` le ${formatDateTime(item.invitedAt)}` : ''}.
+                  </AppText>
+                )}
+              {item.type === 'coorganiserRequest' && eventId && item.requestPending && eventFinished && (
+                <Button size='S' variant='verre' label='Refuser la demande'
+                  onPress={() => replyToCoorganiserRequest(eventId, 'decline')} />
+              )}
+              {item.type === 'coorganiserRequest' && eventId && item.requestPending && !eventFinished && (
                 <View style={styles.actions}>
-                  <Button
-                    size='S'
-                    variant='plein'
-                    label='Invité + coorganisateur'
-                    onPress={() => replyToCoorganiserRequest(eventId, 'both')}
-                  />
-                  <Button
-                    size='S'
-                    variant='verre'
-                    label='Invité seulement'
-                    onPress={() => replyToCoorganiserRequest(eventId, 'guest')}
-                  />
-                  <Button
-                    size='S'
-                    variant='verre'
-                    label='Refuser'
-                    onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
-                  />
+                  {item.statusBeforeRequest === 'accepted' ? (
+                    // Invitation déjà acceptée : la demande ne porte que sur le rôle de coorganisateur
+                    <>
+                      <Button
+                        size='S'
+                        variant='plein'
+                        label='Coorganisateur'
+                        onPress={() => replyToCoorganiserRequest(eventId, 'both')}
+                      />
+                      <Button
+                        size='S'
+                        variant='verre'
+                        label='Refuser d’être coorganisateur'
+                        onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        size='S'
+                        variant='plein'
+                        label='Invité + coorganisateur'
+                        onPress={() => replyToCoorganiserRequest(eventId, 'both')}
+                      />
+                      <Button
+                        size='S'
+                        variant='verre'
+                        label='Invité seulement'
+                        onPress={() => replyToCoorganiserRequest(eventId, 'guest')}
+                      />
+                      <Button
+                        size='S'
+                        variant='verre'
+                        label='Refuser'
+                        onPress={() => replyToCoorganiserRequest(eventId, 'decline')}
+                      />
+                    </>
+                  )}
                 </View>
               )}
               {item.type === 'coorganiserRequest' && item.requestPending === false && (
                 <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
                   {item.participantRole === 'coorganiser' || item.participantRole === 'organiser'
                     ? 'Tu es coorganisateur'
-                    : item.participantRole
-                      ? 'Tu participes en invité'
-                      : 'Demande refusée'}
+                    : item.participantRole && item.statusBeforeRequest === 'accepted'
+                      ? 'Tu restes invité'
+                      : item.participantRole
+                        ? 'Tu participes en invité'
+                        : 'Demande refusée'}
                 </AppText>
+              )}
+
+              {item.type === 'organiserRequest' && eventId && item.requestPending && (
+                <View style={styles.actions}>
+                  <Button
+                    size='S'
+                    variant='plein'
+                    label='Accepter'
+                    onPress={() => replyToOrganiserRequest(item._id, eventId, true)}
+                  />
+                  <Button
+                    size='S'
+                    variant='verre'
+                    label='Refuser'
+                    onPress={() => replyToOrganiserRequest(item._id, eventId, false)}
+                  />
+                </View>
+              )}
+              {item.type === 'organiserRequest' && item.requestPending === false && (
+                <AppText variant='small' style={styles.reply} accessibilityLiveRegion='polite'>
+                  {item.participantRole === 'organiser' ? 'Tu es organisateur' : 'Demande refusée'}
+                </AppText>
+              )}
+
+              {/* Refus : choisir un autre coorganisateur, ou en nommer un s'il n'en reste aucun */}
+              {item.type === 'organiserRequestDeclined' && eventId && (
+                <>
+                  <AppText variant='micro'>
+                    {item.otherCoorganisers
+                      ? 'Choisis un autre coorganisateur.'
+                      : 'Nomme un autre coorganisateur.'}
+                  </AppText>
+                  <View style={styles.actions}>
+                    <Button
+                      size='S'
+                      variant='verre'
+                      label={
+                        item.otherCoorganisers
+                          ? 'Choisir un coorganisateur'
+                          : 'Nommer un coorganisateur'
+                      }
+                      onPress={() =>
+                        navigation.navigate('Coorganisers', {
+                          eventId,
+                          title: item.event?.title ?? '',
+                          visibility: item.event?.visibility ?? 'private',
+                        })
+                      }
+                    />
+                  </View>
+                </>
               )}
 
               {item.type === 'message' && eventId && (
@@ -270,15 +407,12 @@ export default function NotificationsScreen() {
             </View>
 
             {!item.isRead ? (
-              <View style={styles.readAction}>
-                <View style={styles.dot} />
-                <IconButton
-                  icon='eye'
-                  size={34}
-                  label={`Marquer comme vue : ${title}`}
-                  onPress={() => setReadState(item._id)}
-                />
-              </View>
+              <IconButton
+                icon="eye"
+                size={34}
+                label={`Marquer comme vue : ${title}`}
+                onPress={() => setReadState(item._id)}
+              />
             ) : (
               <Pressable
                 style={styles.seen}
@@ -339,8 +473,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'BodyMedium' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   reply: { color: '#71214D' },
-  readAction: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
-  dot: { backgroundColor: colors.rose, width: 7, height: 7, borderRadius: 4, marginTop: space.xs },
   seen: {
     width: 34,
     height: 34,

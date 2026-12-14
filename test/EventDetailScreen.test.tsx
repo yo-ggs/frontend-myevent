@@ -35,14 +35,18 @@ const user1 = { _id: 'u-me', firstname: 'Sam', lastname: 'Laurent' };
 const LOU_PHOTO = 'https://res.cloudinary.com/demo/lou.jpg';
 const lou = { _id: 'u-lou', firstname: 'Lou', lastname: 'Martin', avatar: { url: LOU_PHOTO } };
 
+// Titre de l'event (un test le remplace par un titre long)
+let mockTitle = 'Rooftop d’hiver';
+let mockFinished = false;
+
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
   result: true,
   event: {
     _id: 'ev1',
-    title: 'Rooftop d’hiver',
+    title: mockTitle,
     type: 'autre',
-    date: '2026-12-12T21:00:00.000Z',
+    date: mockFinished ? '2000-12-12T21:00:00.000Z' : '2099-12-12T21:00:00.000Z',
     format: 'inPerson',
     location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
     visibility: 'private',
@@ -50,6 +54,7 @@ const detailResponse = (myRole: string | null) => ({
     description: 'Vin chaud, DJ set et vue sur la ville.',
     organiser: user1,
   },
+  isFinished: mockFinished,
   myRole,
   myStatus: myRole ? (mockStatus ?? 'accepted') : null,
   participants: [
@@ -94,14 +99,18 @@ const feedResponse = {
 // Simule le backend : répond selon l'URL appelée
 let mockRole: string | null = 'organiser';
 let mockStatus: string | null = null; // null → accepted par défaut
+// GET /events/:id/participants (l'organisateur quitte : à qui transmettre son rôle)
+let mockGuestRows: object[] = [];
 const fetchMock = () =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     const body = url.endsWith('/publications')
       ? feedResponse
-      : url.includes('/pin') || url.endsWith('/participation')
-        ? { result: true }
-        : detailResponse(mockRole);
+      : url.endsWith('/participants')
+        ? { result: true, participants: mockGuestRows }
+        : url.includes('/pin') || url.endsWith('/participation')
+          ? { result: true }
+          : detailResponse(mockRole);
     return { ok: true, status: 200, json: async () => body } as Response;
   });
 
@@ -125,7 +134,7 @@ const renderScreen = async () => {
       <EventDetailScreen />
     </Provider>,
   );
-  await screen.findByText('Rooftop d’hiver'); // attend la fin du chargement
+  await screen.findByText(mockTitle); // attend la fin du chargement
 };
 
 afterEach(() => {
@@ -134,6 +143,19 @@ afterEach(() => {
   mockReset.mockClear();
   (Explosion as jest.Mock).mockClear();
   mockStatus = null;
+  mockGuestRows = [];
+  mockTitle = 'Rooftop d’hiver';
+});
+
+test('titre long (32 caractères) → affiché en entier sur une ligne, sans « … »', async () => {
+  mockRole = 'guest';
+  mockTitle = 'Anniversaire surprise de Lou 30!'; // 32 caractères, le maximum
+  fetchMock();
+  await renderScreen();
+
+  const title = screen.getByText('Anniversaire surprise de Lou 30!');
+  expect(title.props.numberOfLines).toBe(1);
+  expect(screen.queryByText(/…/)).toBeNull();
 });
 
 test("charge l'event depuis le backend (GET /events/:id et /publications) avec le token", async () => {
@@ -271,12 +293,67 @@ const callsTo = (spy: jest.SpyInstance, url: string) =>
         : undefined,
     }));
 
-test("organisateur → pas d'interrupteur de participation ni de bouton Quitter", async () => {
+const PARTICIPATION_URL = 'http://backend.test/events/ev1/participation';
+
+test.each(['organiser', 'coorganiser'])(
+  '%s → pas de « Je participe », mais le bouton Quitter est là',
+  async (role) => {
+    mockRole = role;
+    fetchMock();
+    await renderScreen();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByLabelText('Quitter l’événement')).toBeOnTheScreen();
+  },
+);
+
+test('organisateur sans coorganisateur : Quitter → alerte, rien n’est supprimé', async () => {
   mockRole = 'organiser';
-  fetchMock();
+  mockGuestRows = [{ _id: 'p1', user: user1, role: 'organiser', status: 'accepted' }];
+  const spy = fetchMock();
+  const alert = jest.spyOn(Alert, 'alert');
   await renderScreen();
-  expect(screen.queryByRole('switch')).toBeNull();
-  expect(screen.queryByLabelText('Quitter l’événement')).toBeNull();
+
+  await fireEvent.press(screen.getByLabelText('Quitter l’événement'));
+
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith('Impossible de quitter', expect.stringContaining('coorganisateur')),
+  );
+  expect(callsTo(spy, PARTICIPATION_URL).some((c) => c.method === 'DELETE')).toBe(false);
+});
+
+test('organisateur : choisit un coorganisateur → DELETE { newOrganiserId }, demande envoyée, il reste sur la page', async () => {
+  mockRole = 'organiser';
+  mockGuestRows = [
+    { _id: 'p1', user: user1, role: 'organiser', status: 'accepted' },
+    { _id: 'p2', user: lou, role: 'coorganiser', status: 'accepted' },
+  ];
+  const spy = fetchMock();
+  const alert = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Quitter l’événement'));
+  expect(
+    await screen.findByText('Choisis à qui transmettre ton rôle d’organisateur.'),
+  ).toBeOnTheScreen();
+
+  // Sans choix : message d'erreur, pas d'appel
+  await fireEvent.press(screen.getByRole('button', { name: 'Transmettre et quitter' }));
+  expect(screen.getByText('Choisis un coorganisateur.')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Choisir' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Transmettre et quitter' }));
+
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      'Demande envoyée',
+      expect.stringContaining('Demande envoyée à Lou Martin'),
+    ),
+  );
+  expect(callsTo(spy, PARTICIPATION_URL)).toEqual([
+    { method: 'DELETE', body: { newOrganiserId: 'u-lou' } },
+  ]);
+  // Il quittera l'event seulement quand Lou aura accepté
+  expect(mockReset).not.toHaveBeenCalled();
 });
 
 test('participant confirmé → « Je participe » (activé) ; un appui passe à declined', async () => {
@@ -358,4 +435,40 @@ test('photo de profil : affichée dans « Les invités » et sur ses posts (sino
   expect(rendered.split(LOU_PHOTO).length - 1).toBe(2);
   // Sam n'a pas de photo : ses initiales restent affichées
   expect(screen.getAllByText('SL').length).toBeGreaterThan(0);
+});
+
+test('une fiche terminée affiche son historique et masque la participation', async () => {
+  mockFinished = true;
+  mockRole = 'guest';
+  fetchMock();
+  try {
+    await renderScreen();
+    expect(await screen.findByText('EVENT TERMINÉ')).toBeOnTheScreen();
+    expect(screen.getByText('Ils ont participé')).toBeOnTheScreen();
+    expect(screen.queryByRole('switch', { name: 'Je participe' })).toBeNull();
+  } finally {
+    mockFinished = false;
+  }
+});
+
+test('un coorganisateur peut publier un compte à rebours avec un texte', async () => {
+  mockRole = 'coorganiser';
+  const spy = fetchMock();
+  const responses = spy.getMockImplementation();
+  spy.mockImplementation(async (input, options) => {
+    if (options?.method !== 'POST') return responses!(input, options);
+    const body = JSON.parse(String(options.body));
+    expect(body.kind).toBe('countdown');
+    expect(body.countdownText).toBe('Ouverture des portes');
+    expect(Date.parse(body.countdownTo)).toBeGreaterThan(Date.now());
+    return {
+      ok: true,
+      json: async () => ({ result: true, publication: { _id: 'countdown-new', ...body } }),
+    } as Response;
+  });
+  await renderScreen();
+  await fireEvent.press(screen.getByLabelText('Ajouter : Compte à rebours'));
+  await fireEvent.changeText(screen.getByLabelText('Texte du compte à rebours'), 'Ouverture des portes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Publier' }));
+  expect(await screen.findByText('Ouverture des portes')).toBeOnTheScreen();
 });

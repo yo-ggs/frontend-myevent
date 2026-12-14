@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { Alert, Share } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -310,11 +310,60 @@ test("le backend refuse (guest) → message d'erreur, la liste est gardée", asy
 
 // ---------- Terminé ----------
 
-test('Terminé → retour à l’écran précédent', async () => {
+test('Terminé avec une liste vide → retour direct, sans alerte', async () => {
   mockBackend();
+  const alertSpy = jest.spyOn(Alert, 'alert');
   await renderScreen();
 
   await fireEvent.press(button(/Terminé/));
 
+  expect(alertSpy).not.toHaveBeenCalled();
   expect(mockNavigation.goBack).toHaveBeenCalled();
+});
+
+// Ajoute Bob et Béa à la liste, appuie sur Terminé et renvoie les boutons de l'alerte
+const pressDoneWithUnsentList = async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+  await search('ma');
+  const [bob, bea] = buttons(/Ajouter/);
+  await fireEvent.press(bob);
+  await fireEvent.press(bea);
+
+  await fireEvent.press(button(/Terminé/));
+
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  const [title, text, alertButtons] = alertSpy.mock.calls[0];
+  return { title, text, alertButtons: alertButtons ?? [] };
+};
+
+test('Terminé avec une liste non envoyée → alerte, pas de retour', async () => {
+  mockBackend();
+  const { title, text, alertButtons } = await pressDoneWithUnsentList();
+
+  expect(title).toBe('Invitations non envoyées');
+  expect(text).toContain('2'); // nombre de personnes dans la liste
+  expect(alertButtons.map((b) => b.text)).toEqual(['Revenir à la liste', 'Quitter sans envoyer']);
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+});
+
+test('alerte → « Revenir à la liste » : on reste, la liste est gardée', async () => {
+  mockBackend();
+  const { alertButtons } = await pressDoneWithUnsentList();
+
+  await act(() => alertButtons[0].onPress?.());
+
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  expect(buttons(/Retirer/)).toHaveLength(2);
+  expect(sendButton()).toBeEnabled();
+});
+
+test('alerte → « Quitter sans envoyer » : retour, aucune invitation envoyée', async () => {
+  mockBackend();
+  const { alertButtons } = await pressDoneWithUnsentList();
+
+  await act(() => alertButtons[1].onPress?.());
+
+  expect(mockNavigation.goBack).toHaveBeenCalled();
+  expect(inviteCall()).toBeUndefined();
 });

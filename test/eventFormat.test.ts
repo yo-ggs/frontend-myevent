@@ -1,4 +1,22 @@
-import { formatTitle, TITLE_MAX } from '../utils/eventFormat';
+import { formatTitle, momentOfDay, TITLE_MAX } from '../utils/eventFormat';
+
+// Moment de la journée selon l'heure de l'event (carte Explorer)
+describe('momentOfDay', () => {
+  const at = (hour: number, minute = 0) => new Date(2026, 11, 19, hour, minute).toISOString();
+
+  test.each([
+    [5, 0, 'Matinée'],
+    [11, 59, 'Matinée'],
+    [12, 0, 'Journée'],
+    [17, 59, 'Journée'],
+    [18, 0, 'Soirée'],
+    [23, 30, 'Soirée'],
+    [2, 0, 'Soirée'],
+    [4, 59, 'Soirée'],
+  ])('%sh%s → %s', (hour, minute, moment) => {
+    expect(momentOfDay(at(hour, minute))).toBe(moment);
+  });
+});
 
 // Titre d'un event : 16 caractères par ligne, 2 lignes maximum (32 au total)
 describe('formatTitle', () => {

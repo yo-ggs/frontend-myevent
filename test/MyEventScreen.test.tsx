@@ -50,7 +50,7 @@ const baseEvent = {
   _id: 'ev1',
   title: 'Rooftop d’hiver',
   type: 'autre',
-  date: '2026-12-12T21:00:00.000Z',
+  date: '2099-12-12T21:00:00.000Z',
   format: 'inPerson',
   location: { address: '14 rue d’Austerlitz', city: 'Lyon' },
   visibility: 'private',
@@ -284,7 +284,10 @@ test('modifier l’adresse → suggestions comme à la création, puis PUT { add
   const spy = fetchMock('organiser');
   await renderAs('u-createur');
   await fireEvent.press(await screen.findByLabelText('Modifier le lieu'));
-  await fireEvent.changeText(screen.getByPlaceholderText('Adresse du lieu'), '14 rue d austerlitz');
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    '14 rue d austerlitz',
+  );
 
   // la suggestion apparaît après 300 ms
   await fireEvent.press(
@@ -295,6 +298,25 @@ test('modifier l’adresse → suggestions comme à la création, puis PUT { add
   await waitFor(() =>
     expect(putCalls(spy)[0].body).toEqual({ address: "14 Rue d'Austerlitz 69004 Lyon" }),
   );
+});
+
+test('modifier le lieu en texte libre (« Chez moi ») → PUT { place } sans choisir de suggestion', async () => {
+  const spy = fetchMock('organiser');
+  await renderAs('u-createur');
+  await fireEvent.press(await screen.findByLabelText('Modifier le lieu'));
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'),
+    'Chez moi',
+  );
+  await fireEvent.press(screen.getByText('Enregistrer'));
+
+  await waitFor(() => expect(putCalls(spy)[0].body).toEqual({ place: 'Chez moi' }));
+});
+
+test('event avec un lieu en texte libre → affiché tel quel', async () => {
+  fetchMock('organiser', { location: undefined, place: 'Chez moi' });
+  await renderAs('u-createur');
+  expect(await screen.findByText('Chez moi')).toBeOnTheScreen();
 });
 
 test('la bulle Privé est juste à droite de la bulle du type, sur la photo', async () => {
@@ -409,4 +431,12 @@ test('« Afficher la liste des invités » → PUT /events/:id { showGuestList: 
     ]),
   );
   expect(screen.getByRole('switch')).not.toBeChecked();
+});
+
+test('une fiche de gestion terminée masque les nouvelles invitations', async () => {
+  fetchMock('organiser', { date: '2000-01-01T10:00:00Z' });
+  await renderAs('u-createur');
+  expect(await screen.findByText('Ils ont participé')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Inviter')).toBeNull();
+  expect(screen.queryByLabelText('Ajouter un coorganisateur')).toBeNull();
 });

@@ -100,6 +100,13 @@ test('partie 1 : organisateur, coorganisateurs et demandes en attente (pas les s
   expect(screen.getByRole('button', { name: /Transférer le rôle/ })).toBeOnTheScreen();
 });
 
+test('le titre « Coorganisateur » défile s’il est trop long (MarqueeText)', async () => {
+  mockBackend();
+  await renderAs('u-orga');
+
+  expect(screen.getByTestId('marquee-box')).toHaveTextContent('Coorganisateur');
+});
+
 test('organisateur : chercher, ajouter à la liste, puis envoyer les demandes', async () => {
   const spy = mockBackend();
   await renderAs('u-orga');
@@ -146,9 +153,9 @@ test('organisateur : annuler une demande en attente → DELETE', async () => {
   );
 });
 
-test('organisateur : transférer le rôle à un coorganisateur → PUT role organiser', async () => {
+test('organisateur : transférer le rôle → demande envoyée (PUT role organiser) + alerte', async () => {
   const spy = mockBackend();
-  confirmAlerts();
+  const alert = confirmAlerts();
   await renderAs('u-orga');
 
   await fireEvent.press(screen.getByRole('button', { name: /Transférer le rôle/ }));
@@ -163,6 +170,51 @@ test('organisateur : transférer le rôle à un coorganisateur → PUT role orga
       },
     ]),
   );
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      'Demande envoyée',
+      'Alex Martin doit maintenant accepter de devenir organisateur.',
+    ),
+  );
+});
+
+// Alex a une demande « devenir organisateur » en attente
+const mockPendingOrganiserRequest = () =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const body =
+      (init?.method ?? 'GET') === 'GET'
+        ? {
+            result: true,
+            participants: [participants[0], { ...participants[1], organiserRequest: 'transfer' }],
+          }
+        : { result: true };
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+
+test('organisateur : demande d’organisateur en attente → « Annuler la demande » → DELETE', async () => {
+  const spy = mockPendingOrganiserRequest();
+  confirmAlerts();
+  await renderAs('u-orga');
+
+  expect(
+    screen.getByText('Coorganisateur · demande d’organisateur en attente'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /Retirer/ })).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: /Annuler la demande/ }));
+
+  await waitFor(() =>
+    expect(calls(spy, 'DELETE')).toEqual([
+      { url: expect.stringContaining('/events/ev1/organiser-request'), body: undefined },
+    ]),
+  );
+});
+
+test('coorganisateur : pas de bouton « Annuler la demande »', async () => {
+  mockPendingOrganiserRequest();
+  await renderAs('u-admin');
+
+  expect(screen.queryByRole('button', { name: /Annuler la demande/ })).toBeNull();
 });
 
 test('coorganisateur : pas de recherche, ne peut retirer que lui-même', async () => {

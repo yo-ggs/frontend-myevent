@@ -238,13 +238,14 @@ export default function MyEventScreen() {
   }
 
   const { event } = detail;
+  const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   const isCreator = !!myId && event.organiser?._id === myId; // lui seul peut supprimer l'event
   const setEvent = (updated: EventItem) => setDetail({ ...detail, event: updated });
   const soon = () => Alert.alert('Bientôt disponible', 'Ce réglage arrive bientôt.');
   // 04c : on passe le token d'invitation (renvoyé aux gestionnaires) pour afficher le lien à partager.
   // Cet écran est réservé aux gestionnaires : le token est donc toujours là.
   const goToInvite = () => {
-    if (!event.inviteToken) return;
+    if (isFinished || !event.inviteToken) return;
     navigation.navigate('Invite', {
       eventId: event._id,
       title: event.title,
@@ -312,7 +313,9 @@ export default function MyEventScreen() {
     if (what === 'description') setDraftText(event.description ?? '');
     if (what === 'place')
       setDraftText(
-        event.format === 'virtual' ? (event.onlineUrl ?? '') : (event.location?.address ?? ''),
+        event.format === 'virtual'
+          ? (event.onlineUrl ?? '')
+          : (event.location?.address ?? event.place ?? ''),
       );
     if (what === 'type') {
       // Type créé (« Finance ») → sa chip remplace « Autre » et est sélectionnée
@@ -322,7 +325,8 @@ export default function MyEventScreen() {
       setTypePopupOpen(false);
     }
     if (what === 'date') setDraftDate(new Date(event.date));
-    setAddressChosen(what === 'place'); // l'adresse actuelle est déjà valide : pas de suggestions tant qu'on ne retape pas
+    // Adresse actuelle déjà valide : pas de suggestions tant qu'on ne retape pas (un lieu en texte libre reste libre)
+    setAddressChosen(what === 'place' && !!event.location?.address);
     setEditing(what);
   };
 
@@ -367,7 +371,13 @@ export default function MyEventScreen() {
     }
     if (editing === 'date') return save({ date: draftDate.toISOString() });
     if (editing === 'place')
-      return save(event.format === 'virtual' ? { onlineUrl: draftText } : { address: draftText });
+      return save(
+        event.format === 'virtual'
+          ? { onlineUrl: draftText }
+          : addressChosen
+            ? { address: draftText } // adresse proposée → géocodée (carte)
+            : { place: draftText }, // texte libre (« Chez moi »)
+      );
   };
 
   // Supprimer l'event (DELETE /events/:id), après confirmation, puis retour à l'Accueil
@@ -398,7 +408,9 @@ export default function MyEventScreen() {
   const place =
     event.format === 'virtual'
       ? (event.onlineUrl ?? 'Lien de la visio')
-      : [event.location?.address, event.location?.city].filter(Boolean).join(' · ');
+      : event.location?.address
+        ? [event.location.address, event.location.city].filter(Boolean).join(' · ')
+        : (event.place ?? '');
   const isPrivate = event.visibility === 'private';
 
   return (
@@ -592,7 +604,8 @@ export default function MyEventScreen() {
       <Pressable
         onPress={() => goToInvite()}
         accessibilityRole='button'
-        accessibilityLabel='Gérer les invitations'
+        disabled={isFinished}
+        accessibilityLabel={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
       >
         <Glass
           rounded={radius.pill}
@@ -606,25 +619,27 @@ export default function MyEventScreen() {
           }}
         >
           <Icon name='users' />
-          <AppText variant='button'>Gérer les invitations</AppText>
+          <AppText variant='button'>{isFinished ? 'Ils ont participé' : 'Gérer les invitations'}</AppText>
           <View style={{ flex: 1 }} />
           {/* « + » dans la bulle, tout à droite */}
-          <Pressable
-            onPress={() => goToInvite()}
-            accessibilityRole='button'
-            accessibilityLabel='Inviter'
-            hitSlop={8}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: colors.rose,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name='plus' size={16} color={colors.onRose} />
-          </Pressable>
+          {!isFinished && (
+            <Pressable
+              onPress={() => goToInvite()}
+              accessibilityRole='button'
+              accessibilityLabel='Inviter'
+              hitSlop={8}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: colors.rose,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name='plus' size={16} color={colors.onRose} />
+            </Pressable>
+          )}
         </Glass>
       </Pressable>
 
@@ -658,7 +673,7 @@ export default function MyEventScreen() {
       </View>
 
       {/* Coorganisateurs : page dédiée, pour l'organisateur et les coorganisateurs */}
-      {(detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
+      {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
         <Pressable
           onPress={() =>
             navigation.navigate('Coorganisers', {
@@ -833,7 +848,7 @@ export default function MyEventScreen() {
           <View style={{ gap: 8 }}>
             <Field
               icon='pin'
-              placeholder='Adresse du lieu'
+              placeholder='Adresse ou lieu (ex. Chez moi)'
               value={draftText}
               onChangeText={(text) => {
                 setDraftText(text);

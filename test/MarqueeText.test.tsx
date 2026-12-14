@@ -1,0 +1,92 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import MarqueeText from '../components/ui/MarqueeText';
+
+// Le titre qui défile (components/ui/MarqueeText.tsx). On simule les largeurs mesurées
+// (onLayout, onContentSizeChange) et on avance le temps avec de fausses horloges.
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+const wait = async (ms: number) => {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+};
+
+// Largeur disponible (boîte) et largeur réelle du texte
+const measure = async (boxWidth: number, textWidth: number) => {
+  await fireEvent(screen.getByTestId('marquee-box'), 'layout', {
+    nativeEvent: { layout: { width: boxWidth, height: 30, x: 0, y: 0 } },
+  });
+  await fireEvent(screen.getByTestId('marquee-scroll'), 'contentSizeChange', textWidth, 30);
+};
+
+// Décalage horizontal actuel du texte
+const translateX = () => {
+  const { style } = screen.getByTestId('marquee-text').props;
+  const transform = (Array.isArray(style) ? Object.assign({}, ...style) : style).transform;
+  return transform[0].translateX;
+};
+
+test('affiche le texte en entier, sur une ligne', async () => {
+  await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
+  expect(screen.getByText('Anniversaire surprise de Lou 30')).toBeOnTheScreen();
+});
+
+test('align : centré par défaut, à gauche avec align="left"', async () => {
+  const justify = () =>
+    screen.getByTestId('marquee-scroll').props.contentContainerStyle.justifyContent;
+
+  const { rerender } = await render(<MarqueeText>Apéro</MarqueeText>);
+  expect(justify()).toBe('center');
+
+  await rerender(<MarqueeText align='left'>Apéro</MarqueeText>);
+  expect(justify()).toBe('flex-start');
+});
+
+test('texte qui tient dans la largeur → il ne bouge pas', async () => {
+  const loop = jest.spyOn(require('react-native').Animated, 'loop');
+  await render(<MarqueeText>Apéro</MarqueeText>);
+  await measure(200, 80);
+
+  await wait(10000);
+  expect(loop).not.toHaveBeenCalled();
+  expect(translateX()).toBe(0);
+});
+
+// Avec useNativeDriver, la position n'est pas visible dans les tests :
+// on vérifie les étapes de l'animation demandée à Animated.
+test('texte trop long → pause, il glisse jusqu’à la fin, pause, puis revient (en boucle)', async () => {
+  const { Animated } = require('react-native');
+  const timing = jest.spyOn(Animated, 'timing');
+  const delay = jest.spyOn(Animated, 'delay');
+  const loop = jest.spyOn(Animated, 'loop');
+  await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
+  await measure(200, 300); // dépasse de 100 px → 3 s pour glisser
+
+  expect(loop).toHaveBeenCalledTimes(1);
+  expect(delay.mock.calls).toEqual([[1500], [1500]]);
+  const steps = timing.mock.calls.map(([, config]) => {
+    const { toValue, duration } = config as { toValue: number; duration: number };
+    return [toValue, duration];
+  });
+  expect(steps).toEqual([
+    [-100, 3000], // glisse jusqu'à la fin
+    [0, 3000], // revient au début
+  ]);
+});
+
+test('l’animation s’arrête quand le composant disparaît', async () => {
+  const stop = jest.spyOn(require('react-native').Animated, 'loop');
+  const { unmount } = await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
+  await measure(200, 300);
+
+  const loop = stop.mock.results.at(-1)?.value;
+  const stopSpy = jest.spyOn(loop, 'stop');
+  await act(async () => unmount());
+
+  expect(stopSpy).toHaveBeenCalled();
+});
