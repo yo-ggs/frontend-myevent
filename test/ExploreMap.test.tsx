@@ -72,9 +72,7 @@ const renderScreen = async () => {
 
 const allowLocation = (granted: boolean) => {
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue({ granted } as never);
-  jest
-    .mocked(Location.getCurrentPositionAsync)
-    .mockResolvedValue({ coords: ME } as never);
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ coords: ME } as never);
 };
 
 beforeEach(() => {
@@ -125,7 +123,7 @@ test('appui sur un marqueur → date, titre, moment, distance, participants et �
 
 test('les critères de la liste (ville, type, date) partent dans la recherche', async () => {
   const day = new Date(2026, 11, 19, 15, 0);
-  mockParams = { query: '', type: 'concert', city: LYON, date: day };
+  mockParams = { query: '', type: 'concert', city: LYON, dates: { from: day, to: day } };
   const spy = mockBackend();
   await renderScreen();
 
@@ -141,13 +139,29 @@ test('les critères de la liste (ville, type, date) partent dans la recherche', 
   const from = new Date(day);
   from.setHours(0, 0, 0, 0);
   expect(params.get('dateFrom')).toBe(from.toISOString());
-  expect(
-    screen.getByText(`Lyon · Concert · ${day.toLocaleDateString('fr-FR')}`),
-  ).toBeOnTheScreen();
+  expect(screen.getByText(`Lyon · Concert · ${day.toLocaleDateString('fr-FR')}`)).toBeOnTheScreen();
+});
+
+test('plage de dates → du premier jour à minuit au lendemain du dernier, « 19/12 → 23/12 »', async () => {
+  const from = new Date(2026, 11, 19, 15, 0);
+  const to = new Date(2026, 11, 23, 10, 0);
+  mockParams = { city: LYON, dates: { from, to } };
+  const spy = mockBackend();
+  await renderScreen();
+
+  await screen.findByTestId('marker-e1');
+  const params = sentParams(spy);
+  expect(params.get('dateFrom')).toBe(new Date(2026, 11, 19).toISOString());
+  expect(params.get('dateTo')).toBe(new Date(2026, 11, 24).toISOString());
+  expect(screen.getByText('Lyon · 19/12 → 23/12')).toBeOnTheScreen();
 });
 
 test('type et date sans ville → c’est la position de l’utilisateur qui compte', async () => {
-  mockParams = { type: 'apero', city: null, date: new Date(2026, 11, 19) };
+  mockParams = {
+    type: 'apero',
+    city: null,
+    dates: { from: new Date(2026, 11, 19), to: new Date(2026, 11, 19) },
+  };
   const spy = mockBackend();
   await renderScreen();
 
@@ -171,9 +185,7 @@ test('aucun event avec adresse → message', async () => {
   mockBackend([events[2]]);
   await renderScreen();
 
-  expect(
-    await screen.findByText('Aucun événement avec une adresse à afficher.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Aucun événement avec une adresse à afficher.')).toBeOnTheScreen();
 });
 
 test('chevron « Retour à la liste » → onBack', async () => {

@@ -64,24 +64,36 @@ export async function searchExploreCities(
   });
 }
 
+// Plage de jours choisie dans Explorer (n'importe quelle heure dans chaque jour)
+export type DateRange = { from: Date; to: Date };
+
+// « 19/12/2026 » pour un seul jour, « 19/12 → 23/12 » pour une plage
+export function formatDateRange({ from, to }: DateRange) {
+  if (from.toDateString() === to.toDateString()) return from.toLocaleDateString('fr-FR');
+  const short = (d: Date) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  return short(from) + ' → ' + short(to);
+}
+
 // Critères de recherche Explorer, partagés par la liste et la carte
 export type ExploreFilters = {
   query?: string;
   type?: string;
   city?: ExploreCity | null;
-  date?: Date | null; // le jour choisi (n'importe quelle heure)
+  dates?: DateRange | null; // plage de jours choisie (from = to : un seul jour)
   origin?: ExploreOrigin | null; // ville choisie, sinon position de l'utilisateur
 };
 
 // Paramètres de GET /events/explore : même recherche pour la liste et la carte
-export function exploreParams({ query = '', type, city, date, origin }: ExploreFilters) {
+export function exploreParams({ query = '', type, city, dates, origin }: ExploreFilters) {
   const params = new URLSearchParams({ q: query.trim() });
   if (type) params.set('type', type);
   if (city) params.set('city', city.name);
-  if (date) {
-    const start = new Date(date);
+  if (dates) {
+    // du premier jour à minuit jusqu'au lendemain du dernier jour à minuit
+    const start = new Date(dates.from);
     start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
+    const end = new Date(dates.to);
+    end.setHours(0, 0, 0, 0);
     end.setDate(end.getDate() + 1);
     params.set('dateFrom', start.toISOString());
     params.set('dateTo', end.toISOString());

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +24,13 @@ import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
-import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
+import {
+  exploreParams,
+  formatDateRange,
+  formatExploreDistance,
+  isPastExploreEvent,
+} from '../../utils/explore';
+import type { DateRange, ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 const EXPLORE_REFRESH_INTERVAL = 1_000;
 const exploreTypes = [...LISTED_TYPES, 'autre'];
@@ -38,10 +43,12 @@ export default function ExploreScreen() {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
-  const [date, setDate] = useState<Date | null>(null);
+  const [dates, setDates] = useState<DateRange | null>(null); // plage de jours (un seul jour : from = to)
   const [city, setCity] = useState<ExploreCity | null>(null);
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
-  const [picker, setPicker] = useState<'date' | 'type' | 'city' | null>(null);
+  // dateFrom puis dateTo : deux calendriers à la suite pour choisir la plage
+  const [picker, setPicker] = useState<'dateFrom' | 'dateTo' | 'type' | 'city' | null>(null);
+  const askEndDate = useRef(false); // début validé → ouvrir le calendrier de fin à la fermeture
   const [events, setEvents] = useState<ExploreEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -55,7 +62,7 @@ export default function ExploreScreen() {
       if (state && state.routes[state.index]?.name !== 'ExploreTab') {
         setQuery('');
         setType('');
-        setDate(null);
+        setDates(null);
         setCity(null);
         setPicker(null);
         setView('list');
@@ -92,7 +99,7 @@ export default function ExploreScreen() {
       pending = true;
       try {
         const data = await apiRequest<{ events: ExploreEvent[] }>(
-          '/events/explore?' + exploreParams({ query, type, city, date, origin }),
+          '/events/explore?' + exploreParams({ query, type, city, dates, origin }),
           { token },
         );
         if (!cancelled) {
@@ -117,7 +124,7 @@ export default function ExploreScreen() {
       clearTimeout(searchTimer);
       clearInterval(refreshTimer);
     };
-  }, [isFocused, view, query, token, type, city, date, origin]);
+  }, [isFocused, view, query, token, type, city, dates, origin]);
 
   const now = Date.now();
   const visibleEvents = events.filter((event) => !isPastExploreEvent(event, now));
@@ -129,7 +136,7 @@ export default function ExploreScreen() {
         query={query}
         type={type}
         city={city}
-        date={date}
+        dates={dates}
         withTabBar={isTab}
         onBack={() => setView('list')}
         onOpenEvent={(eventId) => navigation.navigate('EventDetail', { eventId })}
@@ -168,8 +175,8 @@ export default function ExploreScreen() {
         <IconButton
           icon='calendar'
           label='Filtrer par date'
-          variant={date ? 'rose' : 'verre'}
-          onPress={() => setPicker('date')}
+          variant={dates ? 'rose' : 'verre'}
+          onPress={() => setPicker('dateFrom')}
         />
       </View>
 
@@ -187,11 +194,11 @@ export default function ExploreScreen() {
           onPress={() => setPicker('city')}
         />
       </View>
-      {date && (
+      {dates && (
         <Chip
           active
-          label={date.toLocaleDateString('fr-FR') + ' ×'}
-          onPress={() => setDate(null)}
+          label={formatDateRange(dates) + ' ×'}
+          onPress={() => setDates(null)}
           style={styles.dateChip}
         />
       )}
@@ -251,24 +258,38 @@ export default function ExploreScreen() {
 
       {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
 
+      {/* Plage de dates : calendrier « début » puis, à sa fermeture, calendrier « fin ».
+          Annuler la fin → recherche sur le seul jour de début */}
       <DateTimePickerModal
-        isVisible={picker === 'date'}
+        isVisible={picker === 'dateFrom' || picker === 'dateTo'}
         mode='date'
-        date={date ?? new Date()}
+        date={(picker === 'dateTo' ? dates?.to : dates?.from) ?? new Date()}
         // Mêmes réglages que la date à la création d'un event (CreateEventScreen)
-        minimumDate={new Date()} // on cherche une sortie à venir
+        // on cherche une sortie à venir ; la fin ne peut pas être avant le début
+        minimumDate={picker === 'dateTo' && dates ? dates.from : new Date()}
         display={Platform.OS === 'ios' ? 'inline' : 'default'}
         locale='fr-FR'
         themeVariant='light'
         isDarkModeEnabled={false}
         accentColor={colors.rose}
-        confirmTextIOS='Valider'
+        confirmTextIOS={picker === 'dateTo' ? 'Valider la fin' : 'Valider le début'}
         cancelTextIOS='Annuler'
         onConfirm={(value) => {
+          if (picker === 'dateFrom') {
+            setDates({ from: value, to: value }); // un seul jour tant que la fin n'est pas choisie
+            askEndDate.current = true;
+          } else {
+            setDates((current) => current && { from: current.from, to: value });
+          }
           setPicker(null);
-          setDate(value);
         }}
         onCancel={() => setPicker(null)}
+        // la fenêtre est fermée : on peut ouvrir la suivante (setTimeout : Android ouvre un nouveau dialogue)
+        onHide={() => {
+          if (!askEndDate.current) return;
+          askEndDate.current = false;
+          setTimeout(() => setPicker('dateTo'), 0);
+        }}
       />
 
       {/* Fenêtre « Ville » : champ fixe, villes en lignes, au-dessus du clavier */}

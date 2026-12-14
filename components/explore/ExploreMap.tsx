@@ -10,7 +10,13 @@ import type { UserState } from '../../reducers/user';
 import { colors, gradients, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { momentOfDay, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
+import {
+  DateRange,
+  exploreParams,
+  formatDateRange,
+  formatExploreDistance,
+  isPastExploreEvent,
+} from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 // Sans ville ni position : toute la France
@@ -84,7 +90,7 @@ type Props = {
   query?: string;
   type?: string;
   city?: ExploreCity | null;
-  date?: Date | null;
+  dates?: DateRange | null;
   withTabBar?: boolean; // dans l'onglet Explorer : la fiche se pose au-dessus de la barre d'onglets
   onBack: () => void; // chevron « < » : retour à la liste
   onOpenEvent: (eventId: string) => void; // bouton « Voir »
@@ -96,7 +102,7 @@ export default function ExploreMap({
   query = '',
   type = '',
   city = null,
-  date = null,
+  dates = null,
   withTabBar,
   onBack,
   onOpenEvent,
@@ -113,7 +119,8 @@ export default function ExploreMap({
 
   // Ville choisie, sinon position de l'utilisateur (tri par distance et centre de la carte)
   const origin: ExploreOrigin | null = city ?? deviceLocation;
-  const dateKey = date ? date.toISOString() : null; // dépendance stable pour la recherche
+  // dépendance stable pour la recherche
+  const dateKey = dates ? dates.from.toISOString() + '|' + dates.to.toISOString() : null;
 
   // Pas de ville : on demande la position de l'utilisateur (refusée → toute la France, sans distances)
   useEffect(() => {
@@ -148,7 +155,7 @@ export default function ExploreMap({
     setError('');
     apiRequest<{ events: ExploreEvent[] }>(
       '/events/explore?' +
-        exploreParams({ query, type, city, date: dateKey ? new Date(dateKey) : null, origin }),
+        exploreParams({ query, type, city, dates, origin }),
       { token },
     )
       .then((data) => {
@@ -176,7 +183,7 @@ export default function ExploreMap({
     [
       city?.name,
       type ? typeLabel(type) : '',
-      date ? date.toLocaleDateString('fr-FR') : '',
+      dates ? formatDateRange(dates) : '',
       query.trim() ? `« ${query.trim()} »` : '',
     ]
       .filter(Boolean)
