@@ -368,6 +368,12 @@ export default function ProfileScreen() {
           onPress={openPassword}
         />
         <Button
+          label="Confidentialité"
+          variant="verre"
+          icon="lock"
+          onPress={() => navigation.navigate('Privacy')}
+        />
+        <Button
           label="Supprimer mon compte"
           variant="verreRose"
           icon="shield"

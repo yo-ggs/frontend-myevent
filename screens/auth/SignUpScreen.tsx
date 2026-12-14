@@ -183,6 +183,19 @@ export default function SignUpScreen() {
                   loading={loading}
                 />
 
+                <AppText variant="small" style={styles.secondary}>
+                  En créant un compte, tu acceptes notre{' '}
+                  <AppText
+                    variant="small"
+                    style={styles.loginLink}
+                    accessibilityRole="link"
+                    onPress={() => navigation.navigate('Privacy')}
+                  >
+                    politique de confidentialité
+                  </AppText>
+                  .
+                </AppText>
+
                 <View style={styles.loginRow}>
                   <AppText variant="small" style={styles.secondary}>
                     Vous avez déjà un compte ?
