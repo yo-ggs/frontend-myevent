@@ -1,9 +1,9 @@
-import { FontAwesome, FontAwesome5 } from '@expo/vector-icons';
+import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { colors } from '../../styles/theme';
 
-// Noms des icônes du UI kit Figma → glyphes FontAwesome (@expo/vector-icons, fourni avec Expo).
-// Icônes FontAwesome 4 (le jeu de l'app)
-type Fa4IconName =
+// Noms des icônes du UI kit Figma → glyphes Ionicons (@expo/vector-icons, fourni avec Expo).
+// Style « outline » : trait fin et arrondi, plus moderne que FontAwesome 4
+type IoniconName =
   | 'home'
   | 'compass'
   | 'create'
@@ -50,55 +50,55 @@ type Fa4IconName =
   | 'key'
   | 'myLocation';
 
-// + la couronne (« Gérer les coorganisateurs »), qui n'existe que dans FontAwesome 5
-export type IconName = Fa4IconName | 'crown';
+// + la couronne (« Gérer les coorganisateurs »), absente d'Ionicons → FontAwesome 5
+export type IconName = IoniconName | 'crown';
 
-const GLYPHS: Record<Fa4IconName, keyof typeof FontAwesome.glyphMap> = {
-  home: 'home',
-  compass: 'compass',
-  create: 'plus-square-o',
-  calendar: 'calendar',
-  bell: 'bell-o',
-  user: 'user-o',
+const GLYPHS: Record<IoniconName, keyof typeof Ionicons.glyphMap> = {
+  home: 'home-outline',
+  compass: 'compass-outline',
+  create: 'add-circle-outline',
+  calendar: 'calendar-clear-outline',
+  bell: 'notifications-outline',
+  user: 'person-outline',
   search: 'search',
-  plus: 'plus',
-  back: 'chevron-left',
-  pin: 'map-marker',
-  clock: 'clock-o',
-  heart: 'heart-o',
-  message: 'comment-o',
-  chat: 'comments-o',
-  image: 'image',
-  lock: 'lock',
-  unlock: 'unlock',
-  globe: 'globe',
-  edit: 'pencil',
-  check: 'check',
-  x: 'times',
-  send: 'send',
-  settings: 'cog',
-  eye: 'eye',
-  eyeOff: 'eye-slash',
-  link: 'link',
-  euro: 'euro',
-  ticket: 'ticket',
-  users: 'users',
-  logout: 'sign-out',
-  shield: 'shield',
-  filter: 'sliders',
-  map: 'map-o',
-  list: 'list',
-  music: 'music',
-  locate: 'crosshairs',
-  pushpin: 'thumb-tack',
-  archive: 'archive',
-  trash: 'trash-o',
-  more: 'ellipsis-h',
-  share: 'share-square-o',
-  copy: 'copy',
-  at: 'at',
-  key: 'key',
-  myLocation: 'location-arrow',
+  plus: 'add',
+  back: 'chevron-back',
+  pin: 'location-outline',
+  clock: 'time-outline',
+  heart: 'heart-outline',
+  message: 'chatbubble-outline',
+  chat: 'chatbubbles-outline',
+  image: 'image-outline',
+  lock: 'lock-closed-outline',
+  unlock: 'lock-open-outline',
+  globe: 'globe-outline',
+  edit: 'create-outline',
+  check: 'checkmark',
+  x: 'close',
+  send: 'paper-plane-outline',
+  settings: 'settings-outline',
+  eye: 'eye-outline',
+  eyeOff: 'eye-off-outline',
+  link: 'link-outline',
+  euro: 'logo-euro',
+  ticket: 'ticket-outline',
+  users: 'people-outline',
+  logout: 'log-out-outline',
+  shield: 'shield-checkmark-outline',
+  filter: 'options-outline',
+  map: 'map-outline',
+  list: 'list-outline',
+  music: 'musical-notes-outline',
+  locate: 'locate-outline',
+  pushpin: 'pin-outline',
+  archive: 'archive-outline',
+  trash: 'trash-outline',
+  more: 'ellipsis-horizontal',
+  share: 'share-outline',
+  copy: 'copy-outline',
+  at: 'at-outline',
+  key: 'key-outline',
+  myLocation: 'navigate-outline',
 };
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />
@@ -112,5 +112,5 @@ export default function Icon({
   color?: string;
 }) {
   if (name === 'crown') return <FontAwesome5 name='crown' solid size={size} color={color} />;
-  return <FontAwesome name={GLYPHS[name]} size={size} color={color} />;
+  return <Ionicons name={GLYPHS[name]} size={size} color={color} />;
 }

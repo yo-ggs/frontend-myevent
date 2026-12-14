@@ -683,6 +683,6 @@ export default function EventPage() {
 }
 
 // Lignes date / lieu / organisateur : icône dans une case de largeur fixe
-// (les icônes FontAwesome n'ont pas la même largeur) → icônes et textes alignés
+// (les icônes n'ont pas toutes la même largeur) → icônes et textes alignés
 const infoRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
 const infoIcon = { width: 22, alignItems: 'center' } as const;
