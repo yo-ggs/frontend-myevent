@@ -10,7 +10,7 @@ import type { UserState } from '../../reducers/user';
 import { colors, gradients, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { momentOfDay, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance } from '../../utils/explore';
+import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 // Sans ville ni position : toute la France
@@ -165,8 +165,10 @@ export default function ExploreMap({
     };
   }, [locationChecked, query, type, city, dateKey, origin, token]);
 
-  // Seuls les events avec une adresse géolocalisée ont un marqueur ([longitude, latitude])
-  const onMap = events.filter((event) => event.location?.coordinates?.length === 2);
+  const now = Date.now();
+  const onMap = events.filter(
+    (event) => !isPastExploreEvent(event, now) && event.location?.coordinates?.length === 2,
+  );
   const selected = onMap.find((event) => event._id === selectedId) ?? null;
 
   // « Lyon · Concert · 19/12/2026 », ou la consigne de la maquette sans critère

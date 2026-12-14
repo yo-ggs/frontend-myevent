@@ -28,7 +28,7 @@ const events = [
     _id: 'e1',
     title: 'Ciné plein air d’hiver',
     type: 'autre',
-    date: new Date(2026, 11, 19, 20, 30).toISOString(), // 20 h 30 → Soirée
+    date: new Date(2099, 11, 19, 20, 30).toISOString(), // 20 h 30 → Soirée
     location: { city: 'Lyon', coordinates: [4.83, 45.76] },
     distanceMeters: 1800,
     participantsCount: 130,
@@ -37,7 +37,7 @@ const events = [
     _id: 'e2',
     title: 'Open mic',
     type: 'concert',
-    date: new Date(2026, 11, 13, 9, 0).toISOString(),
+    date: new Date(2099, 11, 13, 9, 0).toISOString(),
     location: { city: 'Lyon', coordinates: [4.85, 45.75] },
     distanceMeters: 3100,
     participantsCount: 1,
@@ -197,4 +197,11 @@ test('position refusée → pas de point « Ma position »', async () => {
   await renderScreen();
   await screen.findByTestId('marker-e1');
   expect(screen.queryByTestId('my-position')).toBeNull();
+});
+
+test('un événement passé avec des coordonnées n’a pas de marqueur', async () => {
+  mockBackend([...events, { ...events[0], _id: 'past', date: '2000-01-01T10:00:00Z' }]);
+  await renderScreen();
+  expect(await screen.findByTestId('marker-e1')).toBeOnTheScreen();
+  expect(screen.queryByTestId('marker-past')).toBeNull();
 });

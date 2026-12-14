@@ -23,7 +23,7 @@ import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
-import { exploreParams, formatExploreDistance } from '../../utils/explore';
+import { exploreParams, formatExploreDistance, isPastExploreEvent } from '../../utils/explore';
 import type { ExploreCity, ExploreEvent, ExploreOrigin } from '../../utils/explore';
 
 const exploreTypes = [...LISTED_TYPES, 'autre'];
@@ -102,6 +102,9 @@ export default function ExploreScreen() {
     };
   }, [query, token, type, city, date, origin]);
 
+  const now = Date.now();
+  const visibleEvents = events.filter((event) => !isPastExploreEvent(event, now));
+
   // Vue « Carte » : plein écran, avec les critères de la liste (la barre d'onglets reste visible)
   if (view === 'map') {
     return (
@@ -178,10 +181,10 @@ export default function ExploreScreen() {
         {!loading && !error && (
           <>
             <AppText variant='number' style={styles.count}>
-              {events.length}
+              {visibleEvents.length}
             </AppText>
             <AppText variant='small' style={styles.resultsLabel}>
-              {(events.length === 1 ? 'événement' : 'événements') +
+              {(visibleEvents.length === 1 ? 'événement' : 'événements') +
                 (city ? ' près de ' + city.name : origin ? ' près de toi' : '')}
             </AppText>
           </>
@@ -190,10 +193,10 @@ export default function ExploreScreen() {
 
       {loading && <AppText>Recherche en cours…</AppText>}
       {!!error && <AppText accessibilityRole='alert'>{error}</AppText>}
-      {!loading && !error && events.length === 0 && <AppText>Aucun événement trouvé.</AppText>}
+      {!loading && !error && visibleEvents.length === 0 && <AppText>Aucun événement trouvé.</AppText>}
       {!loading &&
         !error &&
-        events.map((event) => (
+        visibleEvents.map((event) => (
           <Glass key={event._id} style={styles.card}>
             {event.date && <DateBadge date={event.date} variant='prune' />}
             <View style={styles.details}>
