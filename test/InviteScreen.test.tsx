@@ -17,11 +17,25 @@ const explosionShown = (withBackground: boolean) =>
 
 // Paramètres de l'écran (modifiables test par test)
 let mockParams: object = {};
-const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
+// Garde « liste non envoyée » (utils/useLeaveGuard) : le faux hook garde la fonction de confirmation
+// quand une liste est en attente. Un retour (goBack, ou glissement du doigt) l'appelle alors au lieu de
+// quitter ; « Quitter sans envoyer » reprend le retour avec navigation.dispatch.
+const mockGuard: { current: ((e: { data: { action: object } }) => void) | null } = {
+  current: null,
+};
+const mockSwipeBack = () => mockGuard.current?.({ data: { action: { type: 'GO_BACK' } } });
+const mockNavigation = {
+  navigate: jest.fn(),
+  goBack: jest.fn(() => mockSwipeBack()),
+  dispatch: jest.fn(),
+};
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: mockParams }),
+  UNSTABLE_usePreventRemove: (prevent: boolean, callback: (e: object) => void) => {
+    mockGuard.current = prevent ? callback : null;
+  },
 }));
 
 // Faux presse-papiers
@@ -357,7 +371,24 @@ test('Terminé avec une liste non envoyée → alerte, pas de retour', async () 
   expect(title).toBe('Invitations non envoyées');
   expect(text).toContain('2'); // nombre de personnes dans la liste
   expect(alertButtons.map((b) => b.text)).toEqual(['Revenir à la liste', 'Quitter sans envoyer']);
-  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled(); // on reste tant qu'on n'a pas choisi
+});
+
+test('glissement du doigt (retour) avec une liste non envoyée → même alerte', async () => {
+  mockBackend();
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+  await search('ma');
+  await fireEvent.press(buttons(/Ajouter/)[0]);
+
+  await act(async () => mockSwipeBack());
+
+  expect(alertSpy).toHaveBeenCalledWith(
+    'Invitations non envoyées',
+    expect.any(String),
+    expect.any(Array),
+  );
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled();
 });
 
 test('alerte → « Revenir à la liste » : on reste, la liste est gardée', async () => {
@@ -366,7 +397,7 @@ test('alerte → « Revenir à la liste » : on reste, la liste est gardée', as
 
   await act(() => alertButtons[0].onPress?.());
 
-  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled();
   expect(buttons(/Retirer/)).toHaveLength(2);
   expect(sendButton()).toBeEnabled();
 });
@@ -377,6 +408,6 @@ test('alerte → « Quitter sans envoyer » : retour, aucune invitation envoyée
 
   await act(() => alertButtons[1].onPress?.());
 
-  expect(mockNavigation.goBack).toHaveBeenCalled();
+  expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
   expect(inviteCall()).toBeUndefined();
 });

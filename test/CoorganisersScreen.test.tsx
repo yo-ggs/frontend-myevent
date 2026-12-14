@@ -1,12 +1,23 @@
 import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
 import CoorganisersScreen from '../screens/event/CoorganisersScreen';
 
 // Fausse navigation : l'écran reçoit eventId, title, visibility ; useFocusEffect charge au montage
-const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
+// Garde « liste non envoyée » (utils/useLeaveGuard) : le faux hook garde la fonction de confirmation
+// quand une liste est en attente. Un retour (goBack, ou glissement du doigt) l'appelle alors au lieu de
+// quitter ; « Quitter sans envoyer » reprend le retour avec navigation.dispatch.
+const mockGuard: { current: ((e: { data: { action: object } }) => void) | null } = {
+  current: null,
+};
+const mockSwipeBack = () => mockGuard.current?.({ data: { action: { type: 'GO_BACK' } } });
+const mockNavigation = {
+  navigate: jest.fn(),
+  goBack: jest.fn(() => mockSwipeBack()),
+  dispatch: jest.fn(),
+};
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
   return {
@@ -16,6 +27,9 @@ jest.mock('@react-navigation/native', () => {
       params: { eventId: 'ev1', title: 'Rooftop d’hiver', visibility: 'private' },
     }),
     useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]),
+    UNSTABLE_usePreventRemove: (prevent: boolean, callback: (e: object) => void) => {
+      mockGuard.current = prevent ? callback : null;
+    },
   };
 });
 
@@ -88,6 +102,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   mockNavigation.navigate.mockClear();
   mockNavigation.goBack.mockClear();
+  mockNavigation.dispatch.mockClear();
 });
 
 test('partie 1 : organisateur, coorganisateurs et demandes en attente (pas les simples invités)', async () => {
@@ -170,11 +185,29 @@ test('Terminé avec des demandes non envoyées → message, puis « Quitter sans
     expect.stringContaining('1 personne(s)'),
     expect.any(Array),
   );
-  expect(mockNavigation.goBack).not.toHaveBeenCalled(); // on reste tant qu'on n'a pas choisi
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled(); // on reste tant qu'on n'a pas choisi
 
   const buttons = alert.mock.calls[0][2]!;
   buttons.find((b) => b.text === 'Quitter sans envoyer')?.onPress?.();
-  expect(mockNavigation.goBack).toHaveBeenCalled();
+  expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+});
+
+test('glissement du doigt (retour) avec des demandes non envoyées → même message', async () => {
+  mockBackend();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderAs('u-orga');
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Chercher un nom…'), 'a');
+  await screen.findByText('Karim Benali');
+  await fireEvent.press(screen.getByRole('button', { name: /Ajouter/ }));
+  await act(async () => mockSwipeBack());
+
+  expect(alert).toHaveBeenCalledWith(
+    'Demandes non envoyées',
+    expect.any(String),
+    expect.any(Array),
+  );
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled();
 });
 
 test('organisateur : retirer un coorganisateur → DELETE /events/ev1/coorganisers/u-admin', async () => {
@@ -244,9 +277,7 @@ test('organisateur : demande d’organisateur en attente → « Annuler la deman
   confirmAlerts();
   await renderAs('u-orga');
 
-  expect(
-    screen.getByText('Coorganisateur · demande d’organisateur en attente'),
-  ).toBeOnTheScreen();
+  expect(screen.getByText('Coorganisateur · demande d’organisateur en attente')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /Retirer/ })).toBeNull();
 
   await fireEvent.press(screen.getByRole('button', { name: /Annuler la demande/ }));

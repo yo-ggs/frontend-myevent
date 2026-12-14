@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View, Alert } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import * as Clipboard from 'expo-clipboard';
@@ -19,6 +19,7 @@ import {
 import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
 import { UserState } from '../../reducers/user';
 import { RootStackParams } from '../../types/navigation';
+import { useLeaveGuard } from '../../utils/useLeaveGuard';
 import { colors, radius } from '../../styles/theme';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -179,19 +180,13 @@ export default function InviteScreen() {
     }
   };
 
-  // Terminé : prévient si des invitations n'ont pas été envoyées
-  const handleDone = () => {
-    if (toInvite.length === 0) return navigation.goBack();
-
-    Alert.alert(
-      'Invitations non envoyées',
-      `Tu as encore ${toInvite.length} personne(s) dans ta liste d’invitation. Elles ne recevront rien si tu quittes.`,
-      [
-        { text: 'Revenir à la liste', style: 'cancel' },
-        { text: 'Quitter sans envoyer', style: 'destructive', onPress: () => navigation.goBack() },
-      ],
-    );
-  };
+  // Quitter (Terminé, retour, glissement du doigt) avec des invitations non envoyées → confirmation
+  useLeaveGuard(
+    toInvite.length > 0,
+    'Invitations non envoyées',
+    `Tu as encore ${toInvite.length} personne(s) dans ta liste d’invitation. Elles ne recevront rien si tu quittes.`,
+  );
+  const handleDone = () => navigation.goBack();
 
   // Bouton à droite d'un résultat de recherche : Invité (déjà envoyé) / Ajouté (dans la liste) / Ajouter
   const resultAction = (user: FoundUser) => {
