@@ -122,8 +122,10 @@ export default function ExploreScreen() {
 
   return (
     <Screen withTabBar={isTab}>
-      <View style={styles.heading}>
-        <AppText variant='titleL' style={styles.headingTitle}>
+      {/* paddingTop : le titre arrive à la même hauteur que sur l'Accueil (30 px, moins 2 px car
+          le sélecteur Liste/Carte fait 40 px de haut et le titre 36 : il est centré dessus) */}
+      <View style={[styles.heading, { paddingTop: 28 }]}>
+        <AppText variant='titleXL' style={styles.headingTitle}>
           Explorer
         </AppText>
         <Segmented

@@ -33,7 +33,7 @@ import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
 import { canManage, formatLongDate, typeLabel } from '../../utils/eventFormat';
-import { colors, radius } from '../../styles/theme';
+import { colors, neon, radius } from '../../styles/theme';
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
 function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -416,8 +416,9 @@ export default function EventPage() {
       {/* En-tête : retour · titre · modifier (gestionnaires uniquement) → écran 04b */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconButton icon='back' label='Retour' onPress={goBack} />
-        {/* Titre : une ligne, il défile s'il est trop long */}
-        <MarqueeText variant='titleM' style={{ color: colors.rose }}>
+        {/* Titre : une ligne, il défile s'il est trop long.
+            Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
+        <MarqueeText variant='titleXL' style={[neon, { paddingTop: 14 }]}>
           {event.title}
         </MarqueeText>
         {isManager ? (

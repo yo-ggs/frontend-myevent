@@ -726,6 +726,18 @@ export default function MyEventScreen() {
           maxLength={TITLE_MAX}
           autoFocus
         />
+        {/* Compteur : passe en rose avec un message quand la limite est atteinte */}
+        <AppText
+          variant='small'
+          style={{
+            textAlign: 'right',
+            color: draftText.length >= TITLE_MAX ? colors.rose : colors.textMuted,
+          }}
+        >
+          {draftText.length >= TITLE_MAX
+            ? `Maximum atteint : ${TITLE_MAX} caractères`
+            : `${draftText.length}/${TITLE_MAX}`}
+        </AppText>
       </EditModal>
 
       <EditModal

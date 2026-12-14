@@ -106,10 +106,10 @@ Où il apparaît :
 
 ### Texte qui défile : `MarqueeText`
 
-Un texte sur **une seule ligne**, affiché en entier. S'il tient dans la largeur, il reste fixe et centré. S'il est trop long, il défile en boucle : pause de 1,5 s sur le début, il glisse jusqu'à la fin (environ 33 px/s), pause de 1,5 s, puis il revient.
+Un texte sur **une seule ligne**, affiché en entier. S'il tient dans la largeur, il reste fixe et centré. S'il est trop long, il défile en boucle : pause de 0,8 s sur le début, il glisse jusqu'à la fin (50 px/s), pause de 0,8 s, puis il revient.
 
 ```tsx
-<MarqueeText variant='titleM' style={{ color: colors.rose }}>
+<MarqueeText variant='titleXL' style={[neon, { paddingTop: 14 }]}>
   {event.title}
 </MarqueeText>
 ```
