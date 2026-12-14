@@ -88,8 +88,8 @@ function MyPosition() {
 
 type Props = {
   query?: string;
-  type?: string;
-  city?: ExploreCity | null;
+  types?: string[];
+  cities?: ExploreCity[];
   dates?: DateRange | null;
   withTabBar?: boolean; // dans l'onglet Explorer : la fiche se pose au-dessus de la barre d'onglets
   onBack: () => void; // chevron « < » : retour à la liste
@@ -100,8 +100,8 @@ type Props = {
 // de la liste (type, ville, date). Centrée sur la ville choisie, sinon sur la position de l'utilisateur.
 export default function ExploreMap({
   query = '',
-  type = '',
-  city = null,
+  types = [],
+  cities = [],
   dates = null,
   withTabBar,
   onBack,
@@ -111,6 +111,9 @@ export default function ExploreMap({
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
+  // Une seule ville : la carte est centrée sur elle. Plusieurs (ou aucune) : sur la position de l'utilisateur.
+  const city = cities.length === 1 ? cities[0] : null;
+  const cityCode = city?.code ?? null; // dépendance stable de la demande de position
   const [locationChecked, setLocationChecked] = useState(!!city); // ville choisie : pas besoin de la position
   const [events, setEvents] = useState<ExploreEvent[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -119,7 +122,10 @@ export default function ExploreMap({
 
   // Ville choisie, sinon position de l'utilisateur (tri par distance et centre de la carte)
   const origin: ExploreOrigin | null = city ?? deviceLocation;
-  // dépendance stable pour la recherche
+  // dépendances stables pour la recherche (un nouveau tableau ne relance pas la recherche
+  // si son contenu n'a pas changé)
+  const typesKey = types.join('|');
+  const citiesKey = cities.map((chosen) => chosen.code).join('|');
   const dateKey = dates ? dates.from.toISOString() + '|' + dates.to.toISOString() : null;
 
   // Pas de ville : on demande la position de l'utilisateur (refusée → toute la France, sans distances)
@@ -145,7 +151,7 @@ export default function ExploreMap({
     return () => {
       cancelled = true;
     };
-  }, [city]);
+  }, [cityCode]);
 
   // Même recherche que la liste (GET /events/explore), une fois la position connue
   useEffect(() => {
@@ -155,7 +161,7 @@ export default function ExploreMap({
     setError('');
     apiRequest<{ events: ExploreEvent[] }>(
       '/events/explore?' +
-        exploreParams({ query, type, city, dates, origin }),
+        exploreParams({ query, types, cities, dates, origin }),
       { token },
     )
       .then((data) => {
@@ -170,7 +176,7 @@ export default function ExploreMap({
     return () => {
       cancelled = true;
     };
-  }, [locationChecked, query, type, city, dateKey, origin, token]);
+  }, [locationChecked, query, typesKey, citiesKey, dateKey, origin, token]);
 
   const now = Date.now();
   const onMap = events.filter(
@@ -181,8 +187,8 @@ export default function ExploreMap({
   // « Lyon · Concert · 19/12/2026 », ou la consigne de la maquette sans critère
   const summary =
     [
-      city?.name,
-      type ? typeLabel(type) : '',
+      cities.map((chosen) => chosen.name).join(', '),
+      types.map(typeLabel).join(', '),
       dates ? formatDateRange(dates) : '',
       query.trim() ? `« ${query.trim()} »` : '',
     ]

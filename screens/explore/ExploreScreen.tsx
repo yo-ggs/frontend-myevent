@@ -25,6 +25,7 @@ import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
 import { LISTED_TYPES, typeLabel } from '../../utils/eventFormat';
 import {
+  MAX_EXPLORE_FILTERS,
   exploreParams,
   formatDateRange,
   formatExploreDistance,
@@ -42,9 +43,9 @@ export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('');
+  const [types, setTypes] = useState<string[]>([]); // types choisis (l'un ou l'autre)
   const [dates, setDates] = useState<DateRange | null>(null); // plage de jours (un seul jour : from = to)
-  const [city, setCity] = useState<ExploreCity | null>(null);
+  const [cities, setCities] = useState<ExploreCity[]>([]); // villes choisies (l'une ou l'autre)
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
   // dateFrom puis dateTo : deux calendriers à la suite pour choisir la plage
   const [picker, setPicker] = useState<'dateFrom' | 'dateTo' | 'type' | 'city' | null>(null);
@@ -53,7 +54,12 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState<'list' | 'map'>('list'); // « Liste / Carte » : même écran, mêmes filtres
+  // Une seule ville : distances depuis elle. Plusieurs (ou aucune) : depuis la position de l'utilisateur.
+  const city = cities.length === 1 ? cities[0] : null;
   const origin = city ?? deviceLocation;
+  // 6 filtres au plus (types + villes + plage de dates) : au-delà, il faut en retirer un
+  const filterCount = types.length + cities.length + (dates ? 1 : 0);
+  const filtersFull = filterCount >= MAX_EXPLORE_FILTERS;
 
   useEffect(() => {
     if (!isTab) return;
@@ -61,9 +67,9 @@ export default function ExploreScreen() {
       const state = navigation.getState();
       if (state && state.routes[state.index]?.name !== 'ExploreTab') {
         setQuery('');
-        setType('');
+        setTypes([]);
         setDates(null);
-        setCity(null);
+        setCities([]);
         setPicker(null);
         setView('list');
       }
@@ -99,7 +105,7 @@ export default function ExploreScreen() {
       pending = true;
       try {
         const data = await apiRequest<{ events: ExploreEvent[] }>(
-          '/events/explore?' + exploreParams({ query, type, city, dates, origin }),
+          '/events/explore?' + exploreParams({ query, types, cities, dates, origin }),
           { token },
         );
         if (!cancelled) {
@@ -124,7 +130,7 @@ export default function ExploreScreen() {
       clearTimeout(searchTimer);
       clearInterval(refreshTimer);
     };
-  }, [isFocused, view, query, token, type, city, dates, origin]);
+  }, [isFocused, view, query, token, types, cities, dates, origin]);
 
   const now = Date.now();
   const visibleEvents = events.filter((event) => !isPastExploreEvent(event, now));
@@ -134,8 +140,8 @@ export default function ExploreScreen() {
     return (
       <ExploreMap
         query={query}
-        type={type}
-        city={city}
+        types={types}
+        cities={cities}
         dates={dates}
         withTabBar={isTab}
         onBack={() => setView('list')}
@@ -175,35 +181,52 @@ export default function ExploreScreen() {
         <IconButton
           icon='calendar'
           label='Filtrer par date'
-          variant={dates ? 'rose' : 'verre'}
-          onPress={() => setPicker('dateFrom')}
+          // déjà une plage : on la remplace (pas un filtre de plus)
+          onPress={() => (dates || !filtersFull) && setPicker('dateFrom')}
         />
       </View>
 
-      {/* Boutons pour ajouter un filtre (le libellé ne change pas) */}
+      {/* Boutons pour ajouter un filtre : toujours neutres, les filtres choisis sont dans les pastilles */}
       <View style={styles.filters}>
         <Chip
           label='Type'
-          active={!!type}
           style={styles.filter}
-          onPress={() => setPicker('type')}
+          onPress={() => !filtersFull && setPicker('type')}
         />
         <Chip
           label='Ville'
-          active={!!city}
           style={styles.filter}
-          onPress={() => setPicker('city')}
+          onPress={() => !filtersFull && setPicker('city')}
         />
       </View>
       {/* Filtres actifs : une pastille chacun, un appui la retire */}
-      {(type || city || dates) && (
+      {filterCount > 0 && (
         <View style={styles.activeFilters}>
-          {type ? <Chip active label={typeLabel(type) + ' ×'} onPress={() => setType('')} /> : null}
-          {city && <Chip active label={city.name + ' ×'} onPress={() => setCity(null)} />}
+          {types.map((chosen) => (
+            <Chip
+              key={'type-' + chosen}
+              active
+              label={typeLabel(chosen) + ' ×'}
+              onPress={() => setTypes((list) => list.filter((value) => value !== chosen))}
+            />
+          ))}
+          {cities.map((chosen) => (
+            <Chip
+              key={'city-' + chosen.code}
+              active
+              label={chosen.name + ' ×'}
+              onPress={() => setCities((list) => list.filter((value) => value.code !== chosen.code))}
+            />
+          ))}
           {dates && (
             <Chip active label={formatDateRange(dates) + ' ×'} onPress={() => setDates(null)} />
           )}
         </View>
+      )}
+      {filtersFull && (
+        <AppText variant='micro' style={styles.filtersHint}>
+          {MAX_EXPLORE_FILTERS} filtres maximum : retire-en un pour en ajouter un autre.
+        </AppText>
       )}
 
       <View style={styles.results}>
@@ -214,7 +237,13 @@ export default function ExploreScreen() {
             </AppText>
             <AppText variant='small' style={styles.resultsLabel}>
               {(visibleEvents.length === 1 ? 'événement' : 'événements') +
-                (city ? ' près de ' + city.name : origin ? ' près de toi' : '')}
+                (city
+                  ? ' près de ' + city.name
+                  : cities.length > 1
+                    ? ' à ' + cities.map((chosen) => chosen.name).join(', ')
+                    : origin
+                      ? ' près de toi'
+                      : '')}
             </AppText>
           </>
         )}
@@ -298,8 +327,17 @@ export default function ExploreScreen() {
       {/* Fenêtre « Ville » : champ fixe, villes en lignes, au-dessus du clavier */}
       <CityPicker
         visible={picker === 'city'}
-        selected={city}
-        onSelect={setCity}
+        selected={cities}
+        // « Toutes les villes » : plus de filtre ville ; une ville : ajoutée si elle n'y est pas déjà
+        onSelect={(chosen) =>
+          setCities((list) =>
+            !chosen
+              ? []
+              : list.some((value) => value.code === chosen.code)
+                ? list
+                : [...list, chosen],
+          )
+        }
         onClose={() => setPicker(null)}
       />
 
@@ -326,19 +364,24 @@ export default function ExploreScreen() {
             <ScrollView contentContainerStyle={styles.options}>
               <Chip
                 label='Tous les types'
-                active={!type}
+                active={types.length === 0}
                 onPress={() => {
-                  setType('');
+                  setTypes([]);
                   setPicker(null);
                 }}
               />
+              {/* Type déjà choisi (rose) : un appui le retire ; sinon il est ajouté */}
               {exploreTypes.map((option) => (
                 <Chip
                   key={option}
                   label={typeLabel(option)}
-                  active={option === type}
+                  active={types.includes(option)}
                   onPress={() => {
-                    setType(option);
+                    setTypes((list) =>
+                      list.includes(option)
+                        ? list.filter((value) => value !== option)
+                        : [...list, option],
+                    );
                     setPicker(null);
                   }}
                 />
@@ -364,6 +407,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: space.s },
   filter: { flex: 1, minWidth: 0 },
   activeFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  filtersHint: { color: colors.textSecondary, textAlign: 'center' },
   // « 12 événements près de toi » : centré dans l'écran
   results: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.xs },
   resultsLabel: { flexShrink: 1 }, // un nom de ville long passe à la ligne au lieu de déborder

@@ -77,17 +77,27 @@ export function formatDateRange({ from, to }: DateRange) {
 // Critères de recherche Explorer, partagés par la liste et la carte
 export type ExploreFilters = {
   query?: string;
-  type?: string;
-  city?: ExploreCity | null;
+  types?: string[]; // l'un de ces types
+  cities?: ExploreCity[]; // l'une de ces villes
   dates?: DateRange | null; // plage de jours choisie (from = to : un seul jour)
   origin?: ExploreOrigin | null; // ville choisie, sinon position de l'utilisateur
 };
 
+// Filtres actifs d'Explorer (types + villes + plage de dates) : 6 au plus
+export const MAX_EXPLORE_FILTERS = 6;
+
 // Paramètres de GET /events/explore : même recherche pour la liste et la carte
-export function exploreParams({ query = '', type, city, dates, origin }: ExploreFilters) {
+export function exploreParams({
+  query = '',
+  types = [],
+  cities = [],
+  dates,
+  origin,
+}: ExploreFilters) {
   const params = new URLSearchParams({ q: query.trim() });
-  if (type) params.set('type', type);
-  if (city) params.set('city', city.name);
+  // paramètres répétés : type=concert&type=apero, city=Lyon&city=Paris
+  types.forEach((type) => params.append('type', type));
+  cities.forEach((city) => params.append('city', city.name));
   if (dates) {
     // du premier jour à minuit jusqu'au lendemain du dernier jour à minuit
     const start = new Date(dates.from);

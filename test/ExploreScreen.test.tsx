@@ -134,9 +134,49 @@ test('filtre choisi → pastille « Concert × » ajoutée ; un appui la retire'
   await fireEvent.press(await screen.findByRole('button', { name: 'Concert' }));
 
   const chip = await screen.findByRole('button', { name: 'Concert ×' });
-  expect(screen.getByRole('button', { name: 'Type', selected: true })).toBeOnTheScreen();
+  // le bouton « Type » reste neutre : le filtre choisi est dans la pastille
+  expect(screen.getByRole('button', { name: 'Type', selected: false })).toBeOnTheScreen();
 
   await fireEvent.press(chip);
   expect(screen.queryByRole('button', { name: 'Concert ×' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Type', selected: false })).toBeOnTheScreen();
+});
+
+// Ajoute un type par la fenêtre « Type d'événement »
+const addType = async (label: string) => {
+  await fireEvent.press(screen.getByRole('button', { name: 'Type' }));
+  await fireEvent.press(await screen.findByRole('button', { name: label }));
+};
+
+test('plusieurs types : chacun a sa pastille ; dans la fenêtre, un type déjà choisi se retire', async () => {
+  await renderScreen();
+
+  await addType('Concert');
+  await addType('Apéro');
+  expect(screen.getByRole('button', { name: 'Concert ×' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Apéro ×' })).toBeOnTheScreen();
+
+  await addType('Concert'); // déjà choisi → retiré
+  expect(screen.queryByRole('button', { name: 'Concert ×' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Apéro ×' })).toBeOnTheScreen();
+});
+
+test('6 filtres au plus : message, et « Type » n’ouvre plus la fenêtre', async () => {
+  await renderScreen();
+  const picker = () => mockPicker.mock.lastCall[0];
+
+  for (const label of ['Anniv', 'Mariage', 'Apéro', 'Concert', 'Autre']) await addType(label);
+  expect(screen.queryByText(/6 filtres maximum/)).toBeNull();
+
+  // 6e filtre : une date
+  await fireEvent.press(screen.getByRole('button', { name: 'Filtrer par date' }));
+  await act(async () => picker().onConfirm(new Date(2030, 11, 19)));
+
+  expect(screen.getByText(/6 filtres maximum/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Type' }));
+  expect(screen.queryByText('Type d’événement')).toBeNull(); // fenêtre pas ouverte
+
+  // on retire un filtre → le message disparaît
+  await fireEvent.press(screen.getByRole('button', { name: 'Anniv ×' }));
+  expect(screen.queryByText(/6 filtres maximum/)).toBeNull();
 });
