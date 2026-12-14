@@ -35,6 +35,7 @@ import MyEventScreen from './screens/event/MyEventScreen';
 import GuestListScreen from './screens/event/GuestListScreen';
 import InviteScreen from './screens/event/InviteScreen';
 import CoorganisersScreen from './screens/event/CoorganisersScreen';
+import PrivacyScreen from './screens/legal/PrivacyScreen';
 
 // redux
 
@@ -114,6 +115,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Login' component={LoginScreen} options={{ animation: 'fade' }} />
           <Stack.Screen name='SignUp' component={SignUpScreen} />
           <Stack.Screen name='VerifyEmail' component={VerifyEmailScreen} />
+          <Stack.Screen name='Privacy' component={PrivacyScreen} />
           {/* Connecté */}
           <Stack.Screen name='TabNavigator' component={TabNavigator} />
           <Stack.Screen name='EventDetail' component={EventDetailScreen} />

@@ -118,6 +118,14 @@ test('le back ne renvoie pas encore de stats → les compteurs restent à 00', a
   expect(await screen.findAllByText('00')).toHaveLength(2);
 });
 
+test('Confidentialité → ouvre la page Confidentialité', async () => {
+  await renderProfile();
+
+  await fireEvent.press(screen.getByRole('button', { name: /Confidentialité/ }));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('Privacy');
+});
+
 // Se déconnecter ouvre une alerte de confirmation : on récupère ses boutons pour appuyer dessus
 async function pressLogoutAndGetAlertButtons() {
   const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

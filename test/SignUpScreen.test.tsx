@@ -90,3 +90,11 @@ test('le backend refuse → pas d’explosion, on reste sur l’inscription', as
   expect(explosionShown(true)).toBe(false);
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
 });
+
+test('le lien « politique de confidentialité » ouvre la page Confidentialité', async () => {
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('link', { name: 'politique de confidentialité' }));
+
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('Privacy');
+});
