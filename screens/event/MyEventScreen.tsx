@@ -553,7 +553,7 @@ export default function MyEventScreen() {
           </View>
           {/* Privé / Public, en haut à droite de la photo (comme sur la maquette) */}
           <View testID='visibility-badge' style={{ position: 'absolute', top: 12, right: 12 }}>
-            <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'globe'} />
+            <Pill label={isPrivate ? 'Privé' : 'Public'} icon={isPrivate ? 'lock' : 'unlock'} />
           </View>
           {saving && !editing && (
             <View
@@ -702,7 +702,7 @@ export default function MyEventScreen() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <VisibilityOption
           active={!isPrivate}
-          icon='globe'
+          icon='unlock'
           title='Public'
           hint='Visible dans Explorer'
           onPress={() => isPrivate && save({ visibility: 'public' })}
@@ -905,7 +905,7 @@ export default function MyEventScreen() {
                       paddingHorizontal: 14,
                       paddingVertical: 10,
                       ...(index > 0
-                        ? { borderTopWidth: 1, borderTopColor: colors.glassBorder }
+                        ? { borderTopWidth: 1, borderTopColor: colors.divider }
                         : {}),
                     }}
                   >

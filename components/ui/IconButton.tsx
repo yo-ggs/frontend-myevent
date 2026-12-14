@@ -9,6 +9,7 @@ export default function IconButton({
   onPress,
   variant = 'verre',
   size = 44,
+  iconSize = 20,
   label,
   style,
 }: {
@@ -16,6 +17,7 @@ export default function IconButton({
   onPress?: () => void;
   variant?: 'verre' | 'rose' | 'plein';
   size?: number;
+  iconSize?: number;
   label?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -23,7 +25,7 @@ export default function IconButton({
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Icon
         name={icon}
-        size={20}
+        size={iconSize}
         color={
           variant === 'plein' ? colors.onSolid : variant === 'rose' ? colors.onRose : colors.text
         }

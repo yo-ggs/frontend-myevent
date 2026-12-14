@@ -10,42 +10,44 @@ type Props = {
   align?: 'center' | 'left'; // position du texte quand il tient dans la largeur (centré par défaut)
 };
 
-const PAUSE = 800; // pause au début et à la fin du texte (ms)
+const GAP = 48; // espace entre la fin du texte et son retour (px)
 const MS_PER_PX = 20; // vitesse constante : 50 px par seconde
 
-// Texte sur une ligne : fixe s'il tient dans la largeur, sinon il défile en boucle
-// (pause au début, glisse jusqu'à la fin, pause, revient). Animated de React Native, useNativeDriver.
+// Texte sur une ligne : fixe s'il tient dans la largeur, sinon il défile en continu vers la gauche
+// (bandeau). Au départ, le texte commence au centre puis glisse vers la gauche. Il est affiché
+// deux fois : quand la 1re copie est sortie, la 2e est à sa place et la boucle repart de 0
+// sans à-coup. Animated de React Native, useNativeDriver.
 export default function MarqueeText({ children, variant, style, align = 'center' }: Props) {
   const [boxWidth, setBoxWidth] = useState(0); // largeur disponible (onLayout)
-  const [textWidth, setTextWidth] = useState(0); // largeur réelle du texte (onContentSizeChange)
+  const [textWidth, setTextWidth] = useState(0); // largeur réelle du texte (onLayout de la 1re copie)
   const offset = useRef(new Animated.Value(0)).current;
-  const overflow = boxWidth > 0 ? textWidth - boxWidth : 0; // > 0 : le texte dépasse
+  const scrolling = boxWidth > 0 && textWidth > boxWidth; // le texte dépasse → il défile
 
   useEffect(() => {
-    offset.setValue(0);
-    if (overflow <= 0) return;
-    const duration = overflow * MS_PER_PX;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(PAUSE),
-        Animated.timing(offset, {
-          toValue: -overflow,
-          duration,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.delay(PAUSE),
-        Animated.timing(offset, {
-          toValue: 0,
-          duration,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop(); // arrêt quand l'écran disparaît
-  }, [overflow, offset]);
+    if (!scrolling) {
+      offset.setValue(0);
+      return;
+    }
+    const start = boxWidth / 2; // 1re lettre au centre de la boîte
+    const distance = textWidth + GAP; // une copie + l'espace
+    const slide = (from: number) =>
+      Animated.timing(offset, {
+        toValue: -distance,
+        duration: (from + distance) * MS_PER_PX, // même vitesse pour l'entrée et la boucle
+        easing: Easing.linear,
+        useNativeDriver: true,
+      });
+    offset.setValue(start);
+    // entrée : du centre jusqu'au point de boucle, puis boucle continue de 0 à -distance.
+    // On remet 0 à la main : avec useNativeDriver, Animated.loop ne revient pas au départ
+    // et repartirait de -distance (le texte resterait figé).
+    slide(start).start(({ finished }) => {
+      if (!finished) return;
+      offset.setValue(0);
+      Animated.loop(slide(0)).start();
+    });
+    return () => offset.stopAnimation(); // arrêt (entrée ou boucle) quand l'écran disparaît
+  }, [scrolling, boxWidth, textWidth, offset]);
 
   return (
     <View
@@ -62,14 +64,26 @@ export default function MarqueeText({ children, variant, style, align = 'center'
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           flexGrow: 1,
-          justifyContent: align === 'left' ? 'flex-start' : 'center',
+          justifyContent: align === 'left' || scrolling ? 'flex-start' : 'center',
         }}
-        onContentSizeChange={(w) => setTextWidth(w)}
       >
-        <Animated.View testID='marquee-text' style={{ transform: [{ translateX: offset }] }}>
-          <AppText variant={variant} numberOfLines={1} style={style}>
-            {children}
-          </AppText>
+        <Animated.View
+          testID='marquee-text'
+          style={{ flexDirection: 'row', gap: GAP, transform: [{ translateX: offset }] }}
+        >
+          <View testID='marquee-copy' onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}>
+            <AppText variant={variant} numberOfLines={1} style={style}>
+              {children}
+            </AppText>
+          </View>
+          {/* 2e copie, seulement pendant le défilement (cachée aux lecteurs d'écran) */}
+          {scrolling && (
+            <View accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
+              <AppText variant={variant} numberOfLines={1} style={style}>
+                {children}
+              </AppText>
+            </View>
+          )}
         </Animated.View>
       </ScrollView>
     </View>

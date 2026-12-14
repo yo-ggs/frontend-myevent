@@ -22,6 +22,7 @@
     "expo-linking": "~58.0.17",
     "expo-location": "~58.0.24",
     "expo-status-bar": "~58.0.6",
+    "phosphor-react-native": "^3.0.6",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-maps": "1.29.11",
@@ -45,7 +46,7 @@
       "<rootDir>/jest.setup.js"
     ],
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|immer|@reduxjs/toolkit|redux|react-redux|redux-persist)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|immer|phosphor-react-native|@reduxjs/toolkit|redux|react-redux|redux-persist)"
     ]
   },
   "private": true,

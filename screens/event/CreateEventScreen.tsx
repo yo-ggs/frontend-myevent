@@ -27,9 +27,9 @@ import {
   Glass,
   Header,
   Icon,
+  MarqueeText,
   Screen,
   Segmented,
-  Toggle,
 } from '../../components/ui';
 import { UserState } from '../../reducers/user';
 import { TITLE_MAX } from '../../utils/eventFormat';
@@ -84,8 +84,9 @@ export default function CreateEventScreen() {
   const [format, setFormat] = useState<Format>('inPerson');
   const [place, setPlace] = useState(''); // adresse OU lien selon le format
   const [visibility, setVisibility] = useState<Visibility>('private');
-  const [showGuestList, setShowGuestList] = useState(true);
   const [error, setError] = useState('');
+  // true après un premier appui sur « Créer » (bordures prune sur les champs vides)
+  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
@@ -167,6 +168,7 @@ export default function CreateEventScreen() {
 
   const handleCreate = async () => {
     setError('');
+    setSubmitted(true); // à partir de là, les champs obligatoires vides ont une bordure prune
 
     // 1. Vérifier les champs (dans l'ordre de l'écran)
     if (!title.trim()) return setError('Donne un nom à ton event.');
@@ -198,7 +200,8 @@ export default function CreateEventScreen() {
       formData.append('date', date.toISOString());
       formData.append('format', format);
       formData.append('visibility', visibility);
-      formData.append('showGuestList', String(showGuestList));
+      // liste des invités visible par défaut (réglable ensuite dans « Modifier l'event »)
+      formData.append('showGuestList', 'true');
       // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
       const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
       formData.append(placeField, place.trim());
@@ -253,6 +256,7 @@ export default function CreateEventScreen() {
 
   // Remet le formulaire à zéro (après une création réussie)
   function resetForm() {
+    setSubmitted(false);
     setPhoto(null);
     setTitle('');
     setDay(null);
@@ -263,11 +267,20 @@ export default function CreateEventScreen() {
     setFormat('inPerson');
     setPlace('');
     setVisibility('private');
-    setShowGuestList(true);
     setError('');
     setSuggestions([]);
     setAddressChosen(false);
   }
+
+  // Champs obligatoires encore vides après un appui sur « Créer » : bordure prune
+  // (elle disparaît dès que le champ est rempli)
+  const missing = {
+    title: submitted && !title.trim(),
+    day: submitted && !day,
+    time: submitted && !time,
+    type: submitted && (!type || (type === 'autre' && !customType.trim())),
+    place: submitted && !place.trim(),
+  };
 
   return (
     <Screen withTabBar>
@@ -298,12 +311,13 @@ export default function CreateEventScreen() {
         onChangeText={setTitle}
         maxLength={TITLE_MAX} // 32 caractères : le titre tient sur 2 lignes de 16
         actionIcon='edit'
+        containerStyle={missing.title && styles.missing}
       />
 
       {/* Date + heure */}
       <View style={styles.row}>
         <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole='button'>
-          <Glass rounded={radius.l} style={styles.pickerField}>
+          <Glass rounded={radius.l} style={[styles.pickerField, missing.day && styles.missing]}>
             <Icon name='calendar' size={18} color={colors.textSecondary} />
             <AppText style={{ color: day ? colors.text : colors.textMuted }}>
               {day ? day.toLocaleDateString('fr-FR') : 'Date…'}
@@ -311,7 +325,7 @@ export default function CreateEventScreen() {
           </Glass>
         </Pressable>
         <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
-          <Glass rounded={radius.l} style={styles.pickerField}>
+          <Glass rounded={radius.l} style={[styles.pickerField, missing.time && styles.missing]}>
             <Icon name='clock' size={18} color={colors.textSecondary} />
             <AppText style={{ color: time ? colors.text : colors.textMuted }}>
               {time
@@ -345,7 +359,7 @@ export default function CreateEventScreen() {
 
       {/* Type : une ligne qu'on fait glisser */}
       <AppText variant='label'>Type d’event</AppText>
-      <Glass rounded={radius.l} style={styles.chipsBox}>
+      <Glass rounded={radius.l} style={[styles.chipsBox, missing.type && styles.missing]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -416,7 +430,7 @@ export default function CreateEventScreen() {
           }}
           autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
           keyboardType={format === 'virtual' ? 'url' : 'default'}
-          containerStyle={showList && styles.fieldWithSuggestions}
+          containerStyle={[showList && styles.fieldWithSuggestions, missing.place && styles.missing]}
         />
         {showList && (
           <Glass rounded={radius.l} style={styles.suggestions}>
@@ -523,23 +537,18 @@ export default function CreateEventScreen() {
                   <AppText variant='cardTitle' style={styles.visibilityTitle}>
                     {v.label}
                   </AppText>
-                  <AppText variant='small' style={styles.visibilityHint} numberOfLines={1}>
-                    {v.hint}
-                  </AppText>
+                  {/* Texte trop long pour la case : il défile */}
+                  <View style={{ flexDirection: 'row' }}>
+                    <MarqueeText variant='small' align='left' style={styles.visibilityHint}>
+                      {v.hint}
+                    </MarqueeText>
+                  </View>
                 </View>
               </Glass>
             </Pressable>
           );
         })}
       </View>
-
-      {/* Liste des invités */}
-      <Glass rounded={radius.l} style={styles.optionRow}>
-        <AppText variant='small' style={{ flex: 1 }}>
-          Afficher la liste des invités
-        </AppText>
-        <Toggle value={showGuestList} onChange={setShowGuestList} />
-      </Glass>
 
       {error !== '' && (
         <AppText variant='small' style={styles.error}>
@@ -601,13 +610,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   disabledRow: { opacity: 0.55 },
-  optionRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-  },
   error: { color: colors.rose, textAlign: 'center' },
   customTypeBox: {
     height: 38,
@@ -633,7 +635,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.glassBorder },
+  suggestionBorder: { borderTopWidth: 1, borderTopColor: colors.divider },
   suggestionSectionBlock: { paddingTop: 6 },
   suggestionSection: {
     paddingHorizontal: 14,
@@ -647,6 +649,7 @@ const styles = StyleSheet.create({
   suggestionName: { fontFamily: fonts.bodyMedium },
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },
+  missing: { borderColor: colors.prune, borderWidth: 1.5 }, // champ obligatoire resté vide
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   modalBackdrop: {
     flex: 1,

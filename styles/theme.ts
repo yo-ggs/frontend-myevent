@@ -9,9 +9,11 @@ export const colors = {
   roseSoft: 'rgba(255,61,139,0.16)',
   solid: '#1C1022',
   onSolid: '#FFFFFF',
-  glassBorder: 'rgba(28,16,34,0.12)',
+  // bord du verre : liseré blanc translucide qui se fond dans le fond (plutôt qu'un trait sombre)
+  glassBorder: 'rgba(255,255,255,0.7)',
   subtle: 'rgba(28,16,34,0.04)',
   divider: 'rgba(28,16,34,0.08)',
+  prune: '#5A1F4E', // bordure des champs obligatoires restés vides (teinte du dégradé prune)
   onPrune: '#FFFFFF',
   onPruneSecondary: 'rgba(255,255,255,0.78)',
   pruneCell: 'rgba(255,255,255,0.12)',

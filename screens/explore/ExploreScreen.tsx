@@ -340,8 +340,9 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: space.s },
   filter: { flex: 1, minWidth: 0 },
   dateChip: { alignSelf: 'flex-start' },
-  results: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
-  resultsLabel: { flex: 1 },
+  // « 12 événements près de toi » : centré dans l'écran
+  results: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.xs },
+  resultsLabel: { flexShrink: 1 }, // un nom de ville long passe à la ligne au lieu de déborder
   count: { color: colors.rose },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m },
   details: { flex: 1, minWidth: 0, gap: space.xs },
