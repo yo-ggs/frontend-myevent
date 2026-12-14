@@ -138,6 +138,18 @@ export default function LoginScreen() {
                   onSubmitEditing={() => canSubmit && handleLogin()}
                 />
 
+                {/* pré-remplit l'email s'il est déjà tapé */}
+                <Pressable
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  style={styles.forgot}
+                  onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() })}
+                >
+                  <AppText variant="small" style={styles.link}>
+                    Mot de passe oublié ?
+                  </AppText>
+                </Pressable>
+
                 {error !== '' && (
                   <AppText variant="small" style={styles.error}>
                     {error}
@@ -218,4 +230,5 @@ const styles = StyleSheet.create({
     gap: space.xs,
   },
   link: { color: '#FF91BA', textDecorationLine: 'underline' },
+  forgot: { alignSelf: 'flex-end' },
 });

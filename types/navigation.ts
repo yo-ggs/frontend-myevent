@@ -17,6 +17,7 @@ export type RootStackParams = {
   Login: undefined;
   SignUp: undefined;
   VerifyEmail: { email: string };
+  ForgotPassword: { email?: string }; // email déjà tapé sur « Se connecter »
   Privacy: undefined; // politique de confidentialité (depuis l'inscription et le Profil)
   // Première connexion
   Onboarding: undefined; // les 3 pages défilent dans un seul écran

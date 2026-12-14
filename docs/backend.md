@@ -97,6 +97,12 @@ const data = await response.json(); // { result: true, media: { url, publicId, .
 
 Uniquement par **email + mot de passe**. Pas de connexion Google (voir [decisions.md](decisions.md)).
 
+### Mot de passe oublié
+
+Le lien « Mot de passe oublié ? » de `LoginScreen` ouvre `screens/auth/ForgotPasswordScreen.tsx`, avec l'email déjà tapé. L'écran appelle `POST /users/forgot-password`, puis affiche toujours « Si un compte existe pour … » : le backend ne dit pas si l'adresse a un compte.
+
+**Le nouveau mot de passe se choisit dans le navigateur, pas dans l'app** : le lien reçu par e-mail (valable 1 h) ouvre un formulaire servi par le backend. Après validation, les sessions ouvertes sont déconnectées et l'utilisateur revient dans l'app pour se connecter. Détails des routes : `docs/api.md` du backend.
+
 ## Validation de l'adresse e-mail
 
 Après l'inscription, l'écran `screens/auth/VerifyEmailScreen.tsx` attend que l'utilisateur clique sur le lien reçu par e-mail.
