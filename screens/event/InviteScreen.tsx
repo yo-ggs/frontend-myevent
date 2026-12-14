@@ -159,6 +159,7 @@ export default function InviteScreen() {
 
       setSentIds((ids) => [...ids, ...data.invited, ...data.alreadyParticipants]);
       setToInvite([]);
+      setQuery(''); // vide le champ de recherche (les résultats disparaissent avec)
 
       const count = data.invited.length;
       let text =
