@@ -3,36 +3,15 @@ import { Alert, Image, Pressable, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { File } from 'expo-file-system';
-import { fetch as expoFetch } from 'expo/fetch';
 import { AppText, Button, Field, Glass, Header, Icon, Screen } from '../../components/ui';
 import { Media } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
-import { apiRequest, BACKEND_URL } from '../../utils/api';
+import { apiRequest } from '../../utils/api';
+import { uploadPhoto } from '../../utils/uploadPhoto';
 import { colors, fonts, radius } from '../../styles/theme';
 
 const MAX_PHOTOS = 4; // même limite que le backend
-
-// Envoie une photo à POST /api/upload (rangée dans le dossier Cloudinary "publications")
-// et renvoie { url, publicId, ... }. expo/fetch est nécessaire pour envoyer un fichier du téléphone.
-async function uploadPhoto(
-  photo: ImagePicker.ImagePickerAsset,
-  token: string | null,
-): Promise<Media> {
-  const formData = new FormData();
-  formData.append('file', new File(photo.uri));
-  formData.append('folder', 'publications');
-  const response = await expoFetch(`${BACKEND_URL}/api/upload`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    body: formData,
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.result)
-    throw new Error(data?.error ?? `Envoi de la photo impossible (HTTP ${response.status}).`);
-  return data.media;
-}
 
 // Formulaire de post : texte, photos (galerie du téléphone) et lien.
 // Avec params.publication : mode modification (champs pré-remplis, PUT /publications/:id).
@@ -74,7 +53,7 @@ export default function CreatePostScreen() {
       // 1. Les photos partent d'abord sur Cloudinary (une par une), on récupère leurs { url, publicId }
       const media: Media[] = [];
       for (const photo of photos) {
-        media.push(await uploadPhoto(photo, token));
+        media.push(await uploadPhoto(photo.uri, 'publications', token));
       }
       // 2. Puis le post lui-même, avec le tableau media
       if (editing) {
