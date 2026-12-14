@@ -1,105 +1,63 @@
-import { FontAwesome5, Ionicons } from '@expo/vector-icons';
+import type { Icon as PhosphorIcon } from 'phosphor-react-native';
 import { colors } from '../../styles/theme';
 
-// Noms des icônes du UI kit Figma → glyphes Ionicons (@expo/vector-icons, fourni avec Expo).
-// Style « outline » : trait fin et arrondi, plus moderne que FontAwesome 4
-type IoniconName =
-  | 'home'
-  | 'compass'
-  | 'create'
-  | 'calendar'
-  | 'bell'
-  | 'user'
-  | 'search'
-  | 'plus'
-  | 'back'
-  | 'pin'
-  | 'clock'
-  | 'heart'
-  | 'message'
-  | 'chat'
-  | 'image'
-  | 'lock'
-  | 'unlock'
-  | 'globe'
-  | 'edit'
-  | 'check'
-  | 'x'
-  | 'send'
-  | 'settings'
-  | 'eye'
-  | 'eyeOff'
-  | 'link'
-  | 'euro'
-  | 'ticket'
-  | 'users'
-  | 'logout'
-  | 'shield'
-  | 'filter'
-  | 'map'
-  | 'list'
-  | 'music'
-  | 'locate'
-  | 'pushpin'
-  | 'archive'
-  | 'trash'
-  | 'more'
-  | 'share'
-  | 'copy'
-  | 'at'
-  | 'key'
-  | 'myLocation';
-
-// + la couronne (« Gérer les coorganisateurs »), absente d'Ionicons → FontAwesome 5
-export type IconName = IoniconName | 'crown';
-
-const GLYPHS: Record<IoniconName, keyof typeof Ionicons.glyphMap> = {
-  home: 'home-outline',
-  compass: 'compass-outline',
-  create: 'add-circle-outline',
-  calendar: 'calendar-clear-outline',
-  bell: 'notifications-outline',
-  user: 'person-outline',
-  search: 'search',
-  plus: 'add',
-  back: 'chevron-back',
-  pin: 'location-outline',
-  clock: 'time-outline',
-  heart: 'heart-outline',
-  message: 'chatbubble-outline',
-  chat: 'chatbubbles-outline',
-  image: 'image-outline',
-  lock: 'lock-closed-outline',
-  unlock: 'lock-open-outline',
-  globe: 'globe-outline',
-  edit: 'create-outline',
-  check: 'checkmark',
-  x: 'close',
-  send: 'paper-plane-outline',
-  settings: 'settings-outline',
-  eye: 'eye-outline',
-  eyeOff: 'eye-off-outline',
-  link: 'link-outline',
-  euro: 'logo-euro',
-  ticket: 'ticket-outline',
-  users: 'people-outline',
-  logout: 'log-out-outline',
-  shield: 'shield-checkmark-outline',
-  filter: 'options-outline',
-  map: 'map-outline',
-  list: 'list-outline',
-  music: 'musical-notes-outline',
-  locate: 'locate-outline',
-  pushpin: 'pin-outline',
-  archive: 'archive-outline',
-  trash: 'trash-outline',
-  more: 'ellipsis-horizontal',
-  share: 'share-outline',
-  copy: 'copy-outline',
-  at: 'at-outline',
-  key: 'key-outline',
-  myLocation: 'navigate-outline',
+// Noms des icônes du UI kit Figma → icônes Phosphor (phosphor-react-native), style « duotone » :
+// un trait + une partie remplie en couleur légère (rose sur les icônes de couleur texte).
+// Une icône = un fichier : l'app n'embarque que ces 46 icônes, pas les 1 500 de la librairie
+// (13 Mo). require plutôt qu'import : TypeScript ne revérifie pas le code source de la librairie,
+// qui ne passe pas notre vérification stricte.
+/* eslint-disable @typescript-eslint/no-require-imports */
+const ICONS = {
+  home: require('phosphor-react-native/src/icons/House').HouseIcon,
+  compass: require('phosphor-react-native/src/icons/Compass').CompassIcon,
+  create: require('phosphor-react-native/src/icons/PlusSquare').PlusSquareIcon,
+  calendar: require('phosphor-react-native/src/icons/CalendarBlank').CalendarBlankIcon,
+  bell: require('phosphor-react-native/src/icons/Bell').BellIcon,
+  user: require('phosphor-react-native/src/icons/User').UserIcon,
+  search: require('phosphor-react-native/src/icons/MagnifyingGlass').MagnifyingGlassIcon,
+  plus: require('phosphor-react-native/src/icons/Plus').PlusIcon,
+  back: require('phosphor-react-native/src/icons/CaretLeft').CaretLeftIcon,
+  pin: require('phosphor-react-native/src/icons/MapPin').MapPinIcon,
+  clock: require('phosphor-react-native/src/icons/Clock').ClockIcon,
+  heart: require('phosphor-react-native/src/icons/Heart').HeartIcon,
+  message: require('phosphor-react-native/src/icons/ChatCircle').ChatCircleIcon,
+  chat: require('phosphor-react-native/src/icons/ChatsCircle').ChatsCircleIcon,
+  image: require('phosphor-react-native/src/icons/Image').ImageIcon,
+  lock: require('phosphor-react-native/src/icons/Lock').LockIcon,
+  unlock: require('phosphor-react-native/src/icons/LockOpen').LockOpenIcon,
+  globe: require('phosphor-react-native/src/icons/Globe').GlobeIcon,
+  edit: require('phosphor-react-native/src/icons/PencilSimple').PencilSimpleIcon,
+  check: require('phosphor-react-native/src/icons/Check').CheckIcon,
+  x: require('phosphor-react-native/src/icons/X').XIcon,
+  send: require('phosphor-react-native/src/icons/PaperPlaneTilt').PaperPlaneTiltIcon,
+  settings: require('phosphor-react-native/src/icons/GearSix').GearSixIcon,
+  eye: require('phosphor-react-native/src/icons/Eye').EyeIcon,
+  eyeOff: require('phosphor-react-native/src/icons/EyeSlash').EyeSlashIcon,
+  link: require('phosphor-react-native/src/icons/Link').LinkIcon,
+  euro: require('phosphor-react-native/src/icons/CurrencyEur').CurrencyEurIcon,
+  ticket: require('phosphor-react-native/src/icons/Ticket').TicketIcon,
+  users: require('phosphor-react-native/src/icons/Users').UsersIcon,
+  logout: require('phosphor-react-native/src/icons/SignOut').SignOutIcon,
+  shield: require('phosphor-react-native/src/icons/ShieldCheck').ShieldCheckIcon,
+  filter: require('phosphor-react-native/src/icons/SlidersHorizontal').SlidersHorizontalIcon,
+  map: require('phosphor-react-native/src/icons/MapTrifold').MapTrifoldIcon,
+  list: require('phosphor-react-native/src/icons/List').ListIcon,
+  music: require('phosphor-react-native/src/icons/MusicNotes').MusicNotesIcon,
+  locate: require('phosphor-react-native/src/icons/Crosshair').CrosshairIcon,
+  pushpin: require('phosphor-react-native/src/icons/PushPin').PushPinIcon,
+  archive: require('phosphor-react-native/src/icons/Archive').ArchiveIcon,
+  trash: require('phosphor-react-native/src/icons/Trash').TrashIcon,
+  more: require('phosphor-react-native/src/icons/DotsThree').DotsThreeIcon,
+  share: require('phosphor-react-native/src/icons/Export').ExportIcon,
+  copy: require('phosphor-react-native/src/icons/Copy').CopyIcon,
+  at: require('phosphor-react-native/src/icons/At').AtIcon,
+  key: require('phosphor-react-native/src/icons/Key').KeyIcon,
+  myLocation: require('phosphor-react-native/src/icons/NavigationArrow').NavigationArrowIcon,
+  crown: require('phosphor-react-native/src/icons/Crown').CrownIcon,
 };
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+export type IconName = keyof typeof ICONS;
 
 // Usage : <Icon name="search" size={20} color={colors.rose} />
 export default function Icon({
@@ -111,6 +69,15 @@ export default function Icon({
   size?: number;
   color?: string;
 }) {
-  if (name === 'crown') return <FontAwesome5 name='crown' solid size={size} color={color} />;
-  return <Ionicons name={GLYPHS[name]} size={size} color={color} />;
+  const Glyph: PhosphorIcon = ICONS[name];
+  return (
+    <Glyph
+      size={size}
+      color={color}
+      weight="duotone"
+      // partie remplie : rose sur les icônes sombres, sinon la couleur du trait (ex. blanc sur rose)
+      duotoneColor={color === colors.text ? colors.rose : color}
+      duotoneOpacity={0.25}
+    />
+  );
 }
