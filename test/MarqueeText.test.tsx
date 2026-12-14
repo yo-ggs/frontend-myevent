@@ -61,19 +61,23 @@ test('texte qui tient dans la largeur → il ne bouge pas', async () => {
 
 // Avec useNativeDriver, la position n'est pas visible dans les tests :
 // on vérifie les étapes de l'animation demandée à Animated.
-test('texte trop long → il défile en continu vers la gauche, sans revenir en arrière (en boucle)', async () => {
+test('texte trop long → il part du centre, puis défile en continu vers la gauche (en boucle)', async () => {
   const { Animated } = require('react-native');
   const timing = jest.spyOn(Animated, 'timing');
   const loop = jest.spyOn(Animated, 'loop');
   await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
-  await measure(200, 300); // texte de 300 px + espace de 48 px → 348 px en 6,96 s
+  // boîte de 200 px : départ au centre (100 px) ; texte de 300 px + espace de 48 px = 348 px
+  await measure(200, 300);
 
   expect(loop).toHaveBeenCalledTimes(1);
   const steps = timing.mock.calls.map(([, config]) => {
     const { toValue, duration } = config as { toValue: number; duration: number };
     return [toValue, duration];
   });
-  expect(steps).toEqual([[-348, 6960]]); // une seule étape : pas de retour en arrière
+  expect(steps).toEqual([
+    [-348, 8960], // entrée : du centre (100) jusqu'à -348 → 448 px en 8,96 s
+    [-348, 6960], // boucle : de 0 à -348 → 348 px en 6,96 s, jamais de retour en arrière
+  ]);
 });
 
 test('texte trop long → une 2e copie suit la 1re (cachée aux lecteurs d’écran)', async () => {
@@ -90,12 +94,12 @@ test('texte trop long → une 2e copie suit la 1re (cachée aux lecteurs d’éc
 });
 
 test('l’animation s’arrête quand le composant disparaît', async () => {
-  const stop = jest.spyOn(require('react-native').Animated, 'loop');
+  const sequence = jest.spyOn(require('react-native').Animated, 'sequence');
   const { unmount } = await render(<MarqueeText>Anniversaire surprise de Lou 30</MarqueeText>);
   await measure(200, 300);
 
-  const loop = stop.mock.results.at(-1)?.value;
-  const stopSpy = jest.spyOn(loop, 'stop');
+  const animation = sequence.mock.results.at(-1)?.value; // entrée puis boucle
+  const stopSpy = jest.spyOn(animation, 'stop');
   await act(async () => unmount());
 
   expect(stopSpy).toHaveBeenCalled();

@@ -14,8 +14,9 @@ const GAP = 48; // espace entre la fin du texte et son retour (px)
 const MS_PER_PX = 20; // vitesse constante : 50 px par seconde
 
 // Texte sur une ligne : fixe s'il tient dans la largeur, sinon il défile en continu vers la gauche
-// (bandeau) : le texte est affiché deux fois, quand la 1re copie est sortie la 2e est à sa place,
-// et la boucle repart de 0 sans à-coup. Animated de React Native, useNativeDriver.
+// (bandeau). Au départ, le texte commence au centre puis glisse vers la gauche. Il est affiché
+// deux fois : quand la 1re copie est sortie, la 2e est à sa place et la boucle repart de 0
+// sans à-coup. Animated de React Native, useNativeDriver.
 export default function MarqueeText({ children, variant, style, align = 'center' }: Props) {
   const [boxWidth, setBoxWidth] = useState(0); // largeur disponible (onLayout)
   const [textWidth, setTextWidth] = useState(0); // largeur réelle du texte (onLayout de la 1re copie)
@@ -23,20 +24,27 @@ export default function MarqueeText({ children, variant, style, align = 'center'
   const scrolling = boxWidth > 0 && textWidth > boxWidth; // le texte dépasse → il défile
 
   useEffect(() => {
-    offset.setValue(0);
-    if (!scrolling) return;
+    if (!scrolling) {
+      offset.setValue(0);
+      return;
+    }
+    const start = boxWidth / 2; // 1re lettre au centre de la boîte
     const distance = textWidth + GAP; // une copie + l'espace
-    const loop = Animated.loop(
+    const slide = (from: number) =>
       Animated.timing(offset, {
         toValue: -distance,
-        duration: distance * MS_PER_PX,
+        duration: (from + distance) * MS_PER_PX, // même vitesse pour l'entrée et la boucle
         easing: Easing.linear,
         useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop(); // arrêt quand l'écran disparaît
-  }, [scrolling, textWidth, offset]);
+      });
+    offset.setValue(start);
+    const animation = Animated.sequence([
+      slide(start), // entrée : du centre jusqu'au point de boucle
+      Animated.loop(slide(0)), // puis boucle continue
+    ]);
+    animation.start();
+    return () => animation.stop(); // arrêt quand l'écran disparaît
+  }, [scrolling, boxWidth, textWidth, offset]);
 
   return (
     <View
