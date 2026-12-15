@@ -218,6 +218,24 @@ test('plus rien ne manque → carillon, et le micro ne se relance pas', async ()
   expect(mockRecorder.record).toHaveBeenCalledTimes(1);
 });
 
+test('tout est rempli mais l’IA pose une question (vraie adresse ?) → pas de carillon, le micro réécoute', async () => {
+  (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
+  const ASK_ADDRESS = 'Tu veux mettre une vraie adresse pour qu’il apparaisse sur la carte ?';
+  mockAssistant(200, {
+    result: true,
+    reply: ASK_ADDRESS,
+    draft: { ...DRAFT, address: undefined, place: 'Chez moi' },
+    missing: [],
+  });
+  await renderPanel();
+
+  await sayThenStop();
+
+  expect(await screen.findByText(ASK_ADDRESS)).toBeOnTheScreen();
+  await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
+  expect(mockPlayer.play).toHaveBeenCalledTimes(2); // deux dings, pas de carillon
+});
+
 test('voix coupée → la question s’affiche sans être lue, et le micro réécoute', async () => {
   mockAssistant(200, { result: true, reply: QUESTION, draft: null, missing: null });
   await renderPanel();

@@ -260,8 +260,10 @@ export default function EventAssistantPanel({
       if (data.draft) latest.current.onDraft(data.draft);
       setStatus('idle');
 
-      // Plus rien ne manque : carillon, et on n'écoute plus. Sinon on réécoute après la question.
-      const finished = data.missing?.length === 0;
+      // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
+      // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
+      const asking = data.reply.trim().endsWith('?') || (data.missing?.length ?? 0) > 0;
+      const finished = !asking;
       if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
       const next = () => {
         if (!finished) listen();

@@ -208,7 +208,7 @@ Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en bouc
    - `address` est une adresse vérifiée (l'event sera sur la carte), `place` un lieu libre.
 
    Les champs qui changent reçoivent une bordure rose et une vague ([AiHighlight](../components/ui/AiHighlight.tsx), [Wave](../components/ui/Wave.tsx)). La bordure disparaît dès qu'on modifie le champ à la main.
-6. **Voix** (`expo-speech`, `fr-FR`) : `reply` (la question sur ce qui manque) est lue, puis le micro **se relance tout seul**. Quand `missing` est vide, un carillon joue ([assets/sounds/done.wav](../assets/sounds/done.wav)) et le micro ne se relance plus. Le bouton haut-parleur coupe la voix ; la voix s'arrête aussi quand on parle ou qu'on ferme le panneau.
+6. **Voix** (`expo-speech`, `fr-FR`) : `reply` (la question sur ce qui manque) est lue, puis le micro **se relance tout seul** tant que l'IA pose une question (réponse terminée par « ? ») ou qu'il manque un champ (`missing`). Par exemple, après un lieu libre (« chez moi »), l'IA demande s'il faut mettre une vraie adresse pour la carte. Quand c'est fini (« C'est prêt ! … »), un carillon joue ([assets/sounds/done.wav](../assets/sounds/done.wav)) et le micro ne se relance plus. Le bouton haut-parleur coupe la voix ; la voix s'arrête aussi quand on parle ou qu'on ferme le panneau.
 
 Les consignes de l'IA (pas de reformulation, titre inventé s'il manque, une courte question sur ce qui manque) sont dans `modules/eventAssistant.js` du backend.
 
