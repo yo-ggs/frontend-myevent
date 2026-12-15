@@ -31,7 +31,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "myEvent utilise le micro pour que tu dictes ton event à l’assistant IA."
+          "microphonePermission": "myEvent utilise le micro pour que tu dictes ton event à l’organisateur IA."
         }
       ]
     ]
