@@ -500,7 +500,7 @@ export default function CreateEventScreen() {
           disabled={drawingCover}
           accessibilityRole='button'
           accessibilityLabel='Photo de couverture'
-          style={[styles.cover, photo && styles.coverWithPhoto]}
+          style={[styles.cover, photo ? styles.coverWithPhoto : styles.coverEmpty]}
         >
           {photo ? (
             <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
@@ -534,26 +534,6 @@ export default function CreateEventScreen() {
             actionIcon='edit'
             containerStyle={missing.title && styles.missing}
           />
-        </AiHighlight>
-      </View>
-
-      {/* Description (facultative) : tapée, dictée à l'IA, ou écrite par l'IA */}
-      <View onLayout={remember('description')}>
-        <AiHighlight on={!!aiFilled.description} waveKey={aiFilled.description}>
-          <Glass rounded={radius.l} style={styles.descriptionBox}>
-            <TextInput
-              placeholder='Description (facultatif)…'
-              placeholderTextColor={colors.textMuted}
-              value={description}
-              onChangeText={(text) => {
-                setDescription(text);
-                unmarkAi('description');
-              }}
-              maxLength={DESCRIPTION_MAX}
-              multiline
-              style={styles.descriptionInput}
-            />
-          </Glass>
         </AiHighlight>
       </View>
 
@@ -713,6 +693,27 @@ export default function CreateEventScreen() {
         )}
       </View>
 
+      {/* Description (facultative), après le lieu comme sur la page de l'event :
+          tapée, dictée à l'IA, ou écrite par l'IA */}
+      <View onLayout={remember('description')}>
+        <AiHighlight on={!!aiFilled.description} waveKey={aiFilled.description}>
+          <Glass rounded={radius.l} style={styles.descriptionBox}>
+            <TextInput
+              placeholder='Description (facultatif)…'
+              placeholderTextColor={colors.textMuted}
+              value={description}
+              onChangeText={(text) => {
+                setDescription(text);
+                unmarkAi('description');
+              }}
+              maxLength={DESCRIPTION_MAX}
+              multiline
+              style={styles.descriptionInput}
+            />
+          </Glass>
+        </AiHighlight>
+      </View>
+
       {/* Type : une ligne qu'on fait glisser */}
       <View onLayout={remember('type')} style={styles.section}>
         <AppText variant='label'>Type d’event</AppText>
@@ -858,7 +859,13 @@ const styles = StyleSheet.create({
   },
   half: { flex: 1 },
   section: { gap: 14 }, // un bloc de plusieurs éléments, espacés comme le reste de l'écran
-  descriptionBox: { minHeight: 88, paddingHorizontal: 14, paddingVertical: 12 },
+  // Vide : même hauteur que le champ du nom (48 px) ; elle grandit avec le texte
+  descriptionBox: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   descriptionInput: {
     fontFamily: fonts.body,
     fontSize: 15,
@@ -879,6 +886,7 @@ const styles = StyleSheet.create({
   },
   coverImage: { width: '100%', height: '100%' },
   coverWithPhoto: { borderWidth: 0 }, // plus de pointillés une fois la photo choisie
+  coverEmpty: { aspectRatio: COVER_RATIO * 2 }, // sans photo : moitié moins haute
   pickerField: {
     height: 48,
     flexDirection: 'row',
