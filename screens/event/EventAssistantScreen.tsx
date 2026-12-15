@@ -47,6 +47,15 @@ const GREETING =
   'Salut ! Décris-moi ton event (quoi, quand, où…) et je le prépare avec toi. ' +
   'À la fin, tu vérifies la carte récapitulative et tu appuies sur « Créer ».';
 
+// Message d'erreur affiché. Le backend dit d'où vient la panne (Mistral, serveur MCP…).
+// Si la requête n'arrive même pas au backend, fetch lance une TypeError (« Network request failed »).
+function errorMessage(e: unknown, fallback: string) {
+  if (e instanceof TypeError) {
+    return 'Backend injoignable. Vérifie ta connexion, ou réessaie dans une minute (serveur en veille).';
+  }
+  return e instanceof Error ? e.message : fallback;
+}
+
 // Écran « Assistant IA » : on discute avec l'IA, qui remplit un brouillon d'event.
 // L'IA ne crée rien : c'est le bouton « Créer l'événement » de la carte qui appelle POST /events.
 export default function EventAssistantScreen() {
@@ -94,7 +103,7 @@ export default function EventAssistantScreen() {
       // et on le remet dans le champ pour pouvoir le renvoyer
       setMessages(messages);
       setInput(text);
-      setError(e instanceof Error ? e.message : 'L’assistant ne répond pas.');
+      setError(errorMessage(e, 'L’assistant ne répond pas.'));
     } finally {
       setSending(false);
     }
@@ -115,7 +124,7 @@ export default function EventAssistantScreen() {
       setCreatedTitle(data.event.title);
       setCreatedId(data.event._id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Création impossible.');
+      setError(errorMessage(e, 'Création impossible.'));
     } finally {
       setCreating(false);
     }

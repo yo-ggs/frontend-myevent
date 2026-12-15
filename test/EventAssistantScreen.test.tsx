@@ -120,6 +120,31 @@ test('erreur de l’assistant : message affiché, texte remis dans le champ, lie
   expect(mockNavigation.navigate).toHaveBeenCalledWith('CreateEvent');
 });
 
+test('backend injoignable (pas de réponse du tout) : message clair', async () => {
+  jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Network request failed'));
+  await renderScreen();
+
+  await say('Un apéro samedi');
+
+  expect(await screen.findByText(/Backend injoignable/)).toBeTruthy();
+});
+
+test('serveur MCP injoignable : le message du backend est affiché tel quel', async () => {
+  mockBackend({
+    status: 502,
+    body: {
+      result: false,
+      reason: 'mcp',
+      error: 'Serveur MCP injoignable. S’il est en veille (Render), réessaie dans une minute.',
+    },
+  });
+  await renderScreen();
+
+  await say('Un apéro samedi');
+
+  expect(await screen.findByText(/Serveur MCP injoignable/)).toBeTruthy();
+});
+
 // ---------- Carte récapitulative ----------
 
 test('affiche le brouillon avec l’avertissement carte, puis crée l’event avec POST /events', async () => {
