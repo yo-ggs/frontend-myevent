@@ -85,6 +85,14 @@ function EditableRow({
   );
 }
 
+// La description sous les infos : un trait fin au-dessus, et un peu d'air autour
+const descriptionBlock = {
+  marginTop: 4,
+  paddingTop: 12,
+  borderTopWidth: 1,
+  borderTopColor: colors.divider,
+} as const;
+
 // Bulle « Gérer … » : icône, texte, et « + » rose tout à droite (invitations, coorganisateurs)
 function ManageRow({
   icon,
@@ -596,18 +604,21 @@ export default function MyEventScreen() {
           >
             <AppText variant='body'>{place}</AppText>
           </EditableRow>
-          <EditableRow label='Modifier la description' onPress={() => open('description')}>
-            {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
-            {event.description ? (
-              <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
-                {event.description}
-              </ExpandableText>
-            ) : (
-              <AppText variant='cardTitle' style={{ lineHeight: 22, color: colors.textMuted }}>
-                Ajoute une description pour tes invités
-              </AppText>
-            )}
-          </EditableRow>
+          {/* Description : un paragraphe, séparé des infos par un trait fin (comme sur la page de l'event).
+              Longue : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+          <View style={descriptionBlock}>
+            <EditableRow label='Modifier la description' onPress={() => open('description')}>
+              {event.description ? (
+                <ExpandableText variant='body' style={{ lineHeight: 22 }}>
+                  {event.description}
+                </ExpandableText>
+              ) : (
+                <AppText variant='body' style={{ lineHeight: 22, color: colors.textMuted }}>
+                  Ajoute une description pour tes invités
+                </AppText>
+              )}
+            </EditableRow>
+          </View>
         </View>
       </Glass>
 

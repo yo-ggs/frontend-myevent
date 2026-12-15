@@ -508,11 +508,14 @@ export default function EventPage() {
               </AppText>
             </View>
           )}
-          {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+          {/* Description : un paragraphe, séparé des infos par un trait fin.
+              Longue : repliée sur 4 lignes, « Voir plus » pour tout lire */}
           {!!event.description && (
-            <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
-              {event.description}
-            </ExpandableText>
+            <View style={descriptionBlock}>
+              <ExpandableText variant='body' style={{ lineHeight: 22 }}>
+                {event.description}
+              </ExpandableText>
+            </View>
           )}
         </View>
       </Glass>
@@ -662,5 +665,12 @@ export default function EventPage() {
 // (les icônes n'ont pas toutes la même largeur) → icônes et textes alignés
 const infoRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
 const infoIcon = { width: 22, alignItems: 'center' } as const;
+// La description sous les infos : un trait fin au-dessus, et un peu d'air autour
+const descriptionBlock = {
+  marginTop: 4,
+  paddingTop: 12,
+  borderTopWidth: 1,
+  borderTopColor: colors.divider,
+} as const;
 // Boutons de l'en-tête : au-dessus du titre qui défile, fond opaque sous le verre
 const headerButton = { zIndex: 1, backgroundColor: colors.page, borderRadius: radius.m } as const;
