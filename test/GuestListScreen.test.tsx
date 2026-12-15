@@ -82,11 +82,11 @@ test('les filtres « Participe pas » et « En attente » montrent les bons invi
   await renderScreen();
   await screen.findByText('Lou Test');
 
-  await fireEvent.press(screen.getByText('Participe pas (1)'));
+  await fireEvent.press(screen.getByText('Participe pas'));
   expect(screen.getByText('Hugo Test')).toBeOnTheScreen();
   expect(screen.queryByText('Lou Test')).toBeNull();
 
-  await fireEvent.press(screen.getByText('En attente (1)'));
+  await fireEvent.press(screen.getByText('En attente'));
   expect(screen.getByText('Inès Test')).toBeOnTheScreen();
   expect(screen.queryByText('Hugo Test')).toBeNull();
 });
@@ -99,9 +99,10 @@ test('chaque filtre montre son nombre de personnes, 0 compris', async () => {
   } as Response);
   await renderScreen();
 
-  expect(await screen.findByText('Participe (2)')).toBeOnTheScreen();
-  expect(screen.getByText('Participe pas (1)')).toBeOnTheScreen();
-  expect(screen.getByText('En attente (0)')).toBeOnTheScreen();
+  await screen.findByText('Lou Test');
+  // Un rond par filtre, dans l'ordre : Participe, Participe pas, En attente
+  const counts = screen.getAllByTestId('chip-count').map((badge) => badge.props.children);
+  expect(counts).toEqual([2, 1, 0]);
 });
 
 test('liste masquée par l’organisateur (403) → message et bouton Réessayer', async () => {

@@ -74,15 +74,16 @@ export default function GuestListScreen() {
     <Screen gap={16}>
       <Header title="Les invités" subtitle={subtitle || undefined} />
 
-      {/* Filtres par statut, avec le nombre de personnes dans chacun (0 compris) : on voit
-          les 3 d'un coup d'œil. Pendant le chargement, le nom seul. */}
+      {/* Filtres par statut, avec le nombre de personnes dans chacun (0 compris) dans un petit
+          rond, comme les notifs : on voit les 3 d'un coup d'œil. Pendant le chargement, pas de rond. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {FILTERS.map((f) => {
           const count = guests.filter((g) => g.status === f.status).length;
           return (
             <Chip
               key={f.status}
-              label={loading || error ? f.label : `${f.label} (${count})`}
+              label={f.label}
+              count={loading || error ? undefined : count}
               active={filter === f.status}
               onPress={() => setFilter(f.status)}
             />

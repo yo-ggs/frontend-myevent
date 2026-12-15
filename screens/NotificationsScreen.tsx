@@ -90,6 +90,7 @@ export default function NotificationsScreen() {
     }, [refresh]),
   );
 
+  const unreadCount = items.filter((item) => !item.isRead).length;
   const visibleItems = items.filter(
     (item) => filter === 'all' || (filter === 'seen' ? item.isRead : !item.isRead),
   );
@@ -209,6 +210,8 @@ export default function NotificationsScreen() {
             label={label}
             active={filter === value}
             onPress={() => setFilter(value)}
+            // Le nombre de nouvelles notifs seulement (rond comme dans la barre d'onglets)
+            count={value === 'new' && unreadCount > 0 ? unreadCount : undefined}
           />
         ))}
       </View>
