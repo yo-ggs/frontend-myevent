@@ -21,6 +21,7 @@ import {
   Button,
   Chip,
   DateBadge,
+  Explosion,
   Glass,
   IconButton,
   LogoMark,
@@ -178,6 +179,7 @@ export default function HomeScreen() {
   const [archivesOpen, setArchivesOpen] = useState(false);
   const [archiveFilter, setArchiveFilter] = useState<'organised' | 'participated'>('organised');
   const [loading, setLoading] = useState(true);
+  const [celebrate, setCelebrate] = useState(false); // confettis quand on appuie sur le logo
   const [error, setError] = useState('');
 
   useFocusEffect(
@@ -261,7 +263,13 @@ export default function HomeScreen() {
           </AppText>
           <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={LOGO_SIZE} square={false} />
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel='Confettis'
+          onPress={() => setCelebrate(true)}
+        >
+          <LogoMark size={LOGO_SIZE} square={false} />
+        </Pressable>
       </View>
 
       <Button
@@ -405,6 +413,9 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Appui sur le logo : il explose par-dessus l'écran, sans fond */}
+      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }

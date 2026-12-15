@@ -138,6 +138,7 @@ const [celebrate, setCelebrate] = useState(false);
 | Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | On reste sur l'écran |
 | « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
+| Appui sur le logo | [HomeScreen](../screens/HomeScreen.tsx) | Aucun | On reste sur l'écran |
 
 - **Transition** (compte, event) : on garde le résultat du backend dans un état (`newEmail`, `createdId`), qui sert aussi à rendre l'explosion visible (`visible={!!createdId}`). La navigation se fait dans `onFinish`, et l'état est remis à vide. Sinon, l'explosion resterait par-dessus l'écran suivant, car l'écran d'avant reste monté dans la pile.
 - L'explosion part **après** la réponse du backend, jamais avant : on ne fête pas une erreur. Elle ne part pas quand on passe à « Je ne participe pas », ni quand toutes les personnes étaient déjà invitées.

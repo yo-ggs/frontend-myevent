@@ -2,6 +2,7 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import Explosion from '../components/ui/Explosion';
 import app from '../reducers/app';
 import { StackNavigator } from '../App';
 
@@ -163,6 +164,27 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
         ['PUT', 'PATCH'].includes(options?.method ?? ''),
       ),
     ).toHaveLength(3);
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('Accueil : un appui sur le logo lance les confettis, par-dessus l’écran', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, notifications: [], events: [] }),
+  } as Response);
+  // L'explosion est un faux (jest.setup.js) : on regarde si elle a été affichée, sans fond
+  const shown = () =>
+    (Explosion as jest.Mock).mock.calls.some(([props]) => props.visible && !props.withBackground);
+  try {
+    (Explosion as jest.Mock).mockClear();
+    await renderWithState('abc123', true);
+    await screen.findByText('Salut !');
+    expect(shown()).toBe(false);
+
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Confettis' }));
+    expect(shown()).toBe(true);
   } finally {
     fetchMock.mockRestore();
   }
