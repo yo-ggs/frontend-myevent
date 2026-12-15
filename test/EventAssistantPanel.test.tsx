@@ -206,11 +206,13 @@ test('askedField : le champ dont parle la question de l’IA', () => {
   expect(askedField('Quel jour et à quelle heure ?')).toBe('date');
   expect(askedField('Où ça se passe ?')).toBe('place');
   expect(askedField('Choisis ton adresse dans la liste ?')).toBe('place');
-  expect(askedField('Public ou privé ?')).toBe('visibility');
+  expect(askedField('Événement public ou privé ?')).toBe('visibility');
   expect(askedField('Quel type d’event ?')).toBe('type');
   expect(askedField('Quel est le nom de ta soirée ?')).toBe('title');
   expect(askedField('Tu veux une photo de couverture ? Décris-moi l’image.')).toBe('photo');
-  expect(askedField('C’est prêt ! Appuie sur Créer un événement.')).toBe('create');
+  expect(
+    askedField('C’est prêt ! Appuie sur Créer un événement pour inviter des participants.'),
+  ).toBe('create');
   expect(askedField('Je me suis un peu perdu.')).toBeNull();
 });
 
