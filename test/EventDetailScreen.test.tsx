@@ -471,6 +471,7 @@ test('une fiche terminée affiche son historique et masque la participation', as
     expect(await screen.findByText('EVENT TERMINÉ')).toBeOnTheScreen();
     expect(screen.getByText('Ils ont participé')).toBeOnTheScreen();
     expect(screen.queryByRole('switch', { name: 'Je participe' })).toBeNull();
+    expect(screen.queryByText('Compte à rebours')).toBeNull();
   } finally {
     mockFinished = false;
   }
