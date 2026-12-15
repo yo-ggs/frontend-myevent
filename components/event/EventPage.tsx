@@ -472,16 +472,16 @@ export default function EventPage() {
       </View>
 
       {isFinished && (
-        // Fond rouge plein (même rouge que les champs manquants) + texte blanc : bien lisible
+        // Fond prune plein (prune du thème) + texte blanc : bien lisible
         <View
           style={{
-            backgroundColor: colors.danger,
+            backgroundColor: colors.prune,
             borderRadius: radius.l,
             padding: 14,
             alignItems: 'center',
           }}
         >
-          <AppText variant="label" accessibilityRole="header" style={{ color: colors.onSolid }}>
+          <AppText variant="label" accessibilityRole="header" style={{ color: colors.onPrune }}>
             EVENT TERMINÉ
           </AppText>
         </View>
@@ -628,8 +628,8 @@ export default function EventPage() {
         )}
       </EditModal>
 
-      {/* Compte à rebours (le plus récent), entre la description et « Les invités » */}
-      {countdown && (
+      {/* Compte à rebours (le plus récent), entre la description et « Les invités ». Masqué une fois l’event terminé */}
+      {countdown && !isFinished && (
         <CountdownCard
           publication={countdown}
           onDelete={canDelete(countdown) ? () => confirmDelete(countdown) : undefined}
