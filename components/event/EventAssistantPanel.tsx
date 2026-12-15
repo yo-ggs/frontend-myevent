@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
@@ -15,6 +15,7 @@ import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
 import { AppText, Icon, IconButton, Wave } from '../ui';
+import MicButton from './MicButton';
 import { UserState } from '../../reducers/user';
 import { BACKEND_URL } from '../../utils/api';
 import { colors, radius } from '../../styles/theme';
@@ -402,19 +403,11 @@ export default function EventAssistantPanel({
           )}
         </View>
         {/* Micro : un appui lance l'écoute, ou envoie tout de suite si on écoute déjà */}
-        <Pressable
-          onPress={() => (recording ? stopListening(true) : listen())}
+        <MicButton
+          on={recording}
           disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={recording ? 'Envoyer l’enregistrement' : 'Parler'}
-          style={({ pressed }) => [
-            styles.mic,
-            recording && styles.micRecording,
-            (pressed || busy) && { opacity: 0.6 },
-          ]}
-        >
-          <Icon name={recording ? 'stop' : 'mic'} size={28} color={colors.onRose} />
-        </Pressable>
+          onPress={() => (recording ? stopListening(true) : listen())}
+        />
       </View>
     </View>
   );
@@ -443,13 +436,4 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusText: { color: colors.textSecondary },
   error: { color: colors.danger },
-  mic: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.rose,
-  },
-  micRecording: { backgroundColor: colors.prune },
 });

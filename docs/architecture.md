@@ -193,7 +193,7 @@ L'onglet « Créer » n'affiche rien lui-même : son `tabPress` (dans [App.tsx](
 
 Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en boucle) ouvre le panneau [EventAssistantPanel](../components/event/EventAssistantPanel.tsx), posé sous le formulaire, au-dessus de la barre d'onglets. On parle, et **les champs se remplissent**.
 
-1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro.
+1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro. Le bouton micro ([MicButton](../components/event/MicButton.tsx)) montre d'un coup d'œil si l'app écoute : ouvert, un micro rose qui rebondit, entouré de deux halos roses qui grandissent et s'effacent en vague (`Animated`, en boucle) ; éteint, un micro barré, prune.
 2. **Fin de la phrase** : l'enregistreur mesure le volume (`isMeteringEnabled`, `useAudioRecorderState`). Les réglages sont en haut du fichier :
    - après avoir parlé (au-dessus de -33 dB), 1,1 s de silence envoie l'enregistrement ;
    - rien dit pendant 8 s arrête sans rien envoyer ;

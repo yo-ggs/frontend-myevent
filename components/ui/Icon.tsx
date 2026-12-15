@@ -56,8 +56,8 @@ const ICONS = {
   myLocation: require('phosphor-react-native/src/icons/NavigationArrow').NavigationArrowIcon,
   crown: require('phosphor-react-native/src/icons/Crown').CrownIcon,
   sparkle: require('phosphor-react-native/src/icons/Sparkle').SparkleIcon, // assistant IA
-  mic: require('phosphor-react-native/src/icons/Microphone').MicrophoneIcon,
-  stop: require('phosphor-react-native/src/icons/Stop').StopIcon,
+  mic: require('phosphor-react-native/src/icons/Microphone').MicrophoneIcon, // micro ouvert
+  micOff: require('phosphor-react-native/src/icons/MicrophoneSlash').MicrophoneSlashIcon, // éteint
   soundOn: require('phosphor-react-native/src/icons/SpeakerHigh').SpeakerHighIcon,
   soundOff: require('phosphor-react-native/src/icons/SpeakerSlash').SpeakerSlashIcon,
 };

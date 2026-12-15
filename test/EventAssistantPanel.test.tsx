@@ -173,6 +173,19 @@ test('rien dit pendant 8 s → arrêt sans rien envoyer', async () => {
   expect(mockUploadFetch).not.toHaveBeenCalled();
 });
 
+test('micro ouvert : rose avec des halos ; éteint (rien entendu) : sans halo', async () => {
+  await renderPanel();
+
+  await screen.findByText('Je t’écoute…');
+  expect(screen.getByRole('button', { name: 'Envoyer l’enregistrement' })).toBeSelected();
+  expect(screen.getAllByTestId('mic-halo')).toHaveLength(2);
+
+  await micLevel(-60, 9000); // rien dit : le micro s'éteint
+  const mic = await screen.findByRole('button', { name: 'Parler' });
+  expect(mic).not.toBeSelected();
+  expect(screen.queryByTestId('mic-halo')).toBeNull();
+});
+
 test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
   mockReply(QUESTION, DRAFT, ['visibility']);
   await renderPanel();
