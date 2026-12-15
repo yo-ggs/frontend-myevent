@@ -165,6 +165,8 @@ export default function EventPage() {
 
   const { event, myRole, participants, participantsCount } = detail;
   const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
+  // Event terminé : icônes de la description en gris (sinon couleur par défaut, avec le rose)
+  const infoColor = isFinished ? colors.textMuted : undefined;
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
@@ -447,7 +449,11 @@ export default function EventPage() {
         {/* Titre : une ligne, il défile s'il est trop long.
             Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
         <View style={{ flex: 1, marginHorizontal: -18 }}>
-          <MarqueeText variant='titleXL' style={[neon, { paddingTop: 5 }]}>
+          <MarqueeText variant='titleXL' style={[
+              // Event terminé : titre gris, sans halo néon
+              isFinished ? { color: colors.textMuted } : neon,
+              { paddingTop: 5 },
+            ]}>
             {event.title}
           </MarqueeText>
         </View>
@@ -466,11 +472,19 @@ export default function EventPage() {
       </View>
 
       {isFinished && (
-        <Glass rounded={radius.l} style={{ padding: 14, alignItems: 'center' }}>
-          <AppText variant="label" accessibilityRole="header" style={{ color: colors.text }}>
+        // Fond rouge plein (même rouge que les champs manquants) + texte blanc : bien lisible
+        <View
+          style={{
+            backgroundColor: colors.danger,
+            borderRadius: radius.l,
+            padding: 14,
+            alignItems: 'center',
+          }}
+        >
+          <AppText variant="label" accessibilityRole="header" style={{ color: colors.onSolid }}>
             EVENT TERMINÉ
           </AppText>
-        </Glass>
+        </View>
       )}
 
       {/* Carte principale : couverture + infos */}
@@ -503,18 +517,39 @@ export default function EventPage() {
               icon={event.visibility === 'private' ? 'lock' : 'unlock'}
             />
           </View>
+          {/* Event terminé : photo et pastilles en noir et blanc. Un calque gris en mode
+              « saturation » posé par-dessus retire les couleurs
+              (le filtre grayscale ne marche pas sur iOS) */}
+          {isFinished && (
+            <View
+              testID='cover-grayscale'
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: '#808080',
+                mixBlendMode: 'saturation',
+              }}
+            />
+          )}
         </View>
 
         <View style={{ padding: 16, gap: 10 }}>
           <View style={infoRow}>
             <View style={infoIcon}>
-              <Icon name='clock' size={18} />
+              <Icon name='clock' size={18} color={infoColor} />
             </View>
             <AppText variant='body'>{formatLongDate(event.date)}</AppText>
           </View>
           <View style={infoRow}>
             <View style={infoIcon}>
-              <Icon name={event.format === 'virtual' ? 'link' : 'pin'} size={18} />
+              <Icon
+                name={event.format === 'virtual' ? 'link' : 'pin'}
+                size={18}
+                color={infoColor}
+              />
             </View>
             <AppText variant='body' style={{ flex: 1 }}>
               {place}
@@ -524,7 +559,7 @@ export default function EventPage() {
           {!!event.organiser && (
             <View style={infoRow}>
               <View style={infoIcon}>
-                <Icon name='user' size={18} />
+                <Icon name='user' size={18} color={infoColor} />
               </View>
               <AppText variant='body' style={{ flex: 1 }}>
                 {/* Si c'est moi l'organisateur : « Organisé par moi » au lieu de mon nom */}
