@@ -38,7 +38,7 @@ export type EventDraft = {
 };
 
 // Le champ du formulaire sur lequel porte la question de l'IA : l'écran défile jusqu'à lui.
-// create : « C'est prêt ! Appuie sur Créer un événement pour inviter des participants. » → le bouton.
+// create : « C'est prêt ! Appuie sur Créer un événement pour envoyer tes invitations. » → le bouton.
 export type AskedField =
   'photo' | 'title' | 'description' | 'date' | 'place' | 'type' | 'visibility' | 'create';
 

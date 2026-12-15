@@ -211,7 +211,7 @@ test('askedField : le champ dont parle la question de l’IA', () => {
   expect(askedField('Quel est le nom de ta soirée ?')).toBe('title');
   expect(askedField('Tu veux une photo de couverture ? Décris-moi l’image.')).toBe('photo');
   expect(
-    askedField('C’est prêt ! Appuie sur Créer un événement pour inviter des participants.'),
+    askedField('C’est prêt ! Appuie sur Créer un événement pour envoyer tes invitations.'),
   ).toBe('create');
   expect(askedField('Je me suis un peu perdu.')).toBeNull();
 });
