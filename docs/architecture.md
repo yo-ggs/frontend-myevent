@@ -135,7 +135,7 @@ const [celebrate, setCelebrate] = useState(false);
 |---|---|---|---|
 | Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
 | Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
-| Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | On reste sur l'écran |
+| Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | Retour sur `MyEvent` (page de modif) |
 | « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
 
