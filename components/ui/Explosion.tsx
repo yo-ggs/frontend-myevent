@@ -22,7 +22,7 @@ export default function Explosion({ visible, withBackground, title, message, onF
   // Le logo n'existe que pendant que la fenêtre est ouverte : l'animation repart de zéro à chaque fois
   const logo = (
     <>
-      <LogoMark size={160} square={false} animation="explosion" onEnd={handleEnd} />
+      <LogoMark size={160} square={false} animation="explosion" onEnd={handleEnd} sound />
       {!!title && (
         <AppText variant="titleL" style={styles.text}>
           {title}

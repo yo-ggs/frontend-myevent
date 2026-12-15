@@ -163,11 +163,11 @@ export const StackNavigator = () => {
 
 export default function App() {
   const fontsLoaded = useAppFonts();
-  // Ouverture de l'app : le logo reste affiché au moins 4 secondes
+  // Ouverture de l'app : le logo reste affiché au moins 3 secondes
   const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIntroDone(true), 4000);
+    const timer = setTimeout(() => setIntroDone(true), 3000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -179,7 +179,7 @@ export default function App() {
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}
       >
         <StatusBar style='light' />
-        <LogoMark size={160} square={false} />
+        <LogoMark size={160} square={false} sound />
         {/* Le titre attend les polices, sinon il change de police en cours de route */}
         {fontsLoaded && (
           <AppText variant='titleXL' style={{ color: colors.white }}>

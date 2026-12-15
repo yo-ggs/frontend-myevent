@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import AppText from './AppText';
 import { colors, gradients } from '../../styles/theme';
@@ -21,7 +22,10 @@ type Props = {
   animation?: Animation;
   // popFloat : appelé à la fin du pop (le flottement continue) ; explosion : à la fin de l'animation
   onEnd?: () => void;
+  sound?: boolean; // « pop » de confettis au moment où ils sortent du cornet
 };
+
+const CONFETTI_SOUND = require('../../assets/sounds/confetti.wav');
 
 // Point autour duquel un morceau grossit et tourne, en % du logo (ex. '53% 30%')
 const origin = ([x, y]: number[]) => `${(x / 48) * 100}% ${(y / 48) * 100}%`;
@@ -30,8 +34,15 @@ const origin = ([x, y]: number[]) => `${(x / 48) * 100}% ${(y / 48) * 100}%`;
 // Chaque morceau est un calque à part (Animated.View) pour pouvoir l'animer seul.
 // - popFloat (par défaut) : le cornet rebondit, les confettis sortent un par un, puis flottent en boucle
 // - explosion : des billes jaillissent et retombent, puis les confettis se posent (sans flottement)
-export function LogoMark({ size = 36, square = true, animation = 'popFloat', onEnd }: Props) {
+export function LogoMark({
+  size = 36,
+  square = true,
+  animation = 'popFloat',
+  onEnd,
+  sound,
+}: Props) {
   const k = size / 48; // 1 unité du dessin = k pixels
+  const pop = useAudioPlayer(sound && animation !== 'none' ? CONFETTI_SOUND : null);
   const start = animation === 'none' ? 1 : 0; // sans animation, tout est déjà en place
 
   const cone = useRef(new Animated.Value(start)).current;
@@ -42,6 +53,10 @@ export function LogoMark({ size = 36, square = true, animation = 'popFloat', onE
   useEffect(() => {
     if (animation === 'none') return;
     const extraDelay = animation === 'explosion' ? BURST_EXTRA_DELAY : 0;
+
+    // Le son part quand les premiers confettis (ou les billes de l'explosion) jaillissent
+    const soundDelay = animation === 'explosion' ? BURST[0].delay : CONFETTI[0].delay;
+    const soundTimer = sound ? setTimeout(() => pop.play(), soundDelay) : undefined;
 
     const steps = [
       Animated.timing(cone, {
@@ -102,6 +117,7 @@ export function LogoMark({ size = 36, square = true, animation = 'popFloat', onE
 
     // L'écran se ferme : on arrête tout
     return () => {
+      clearTimeout(soundTimer);
       intro.stop();
       loops.forEach((loop) => loop.stop());
     };

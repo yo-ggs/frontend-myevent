@@ -51,3 +51,24 @@ test('sans animation → tout est en place, onEnd jamais appelé', async () => {
   await wait(3000);
   expect(onEnd).not.toHaveBeenCalled();
 });
+
+// Le « pop » de confettis (expo-audio est simulé dans jest.setup.js : mockPlayer)
+const { mockPlayer } = jest.requireMock('expo-audio');
+
+test('sound → le pop part quand les billes jaillissent (300 ms), pas avant', async () => {
+  mockPlayer.play.mockClear();
+  await render(<LogoMark size={48} animation="explosion" sound />);
+
+  await wait(250);
+  expect(mockPlayer.play).not.toHaveBeenCalled();
+
+  await wait(100);
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+});
+
+test('sans sound → aucun son', async () => {
+  mockPlayer.play.mockClear();
+  await render(<LogoMark size={48} animation="explosion" />);
+  await wait(2000);
+  expect(mockPlayer.play).not.toHaveBeenCalled();
+});
