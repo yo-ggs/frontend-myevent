@@ -10,6 +10,7 @@ import {
   useAudioPlayer,
   useAudioRecorder,
   useAudioRecorderState,
+  type AudioSource,
 } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { File, Paths } from 'expo-file-system';
@@ -58,7 +59,10 @@ const SPEECH_LEVEL = -33; // au-dessus : on parle (mesuré sur iPhone : voix -13
 const SILENCE_MS = 1100; // silence après avoir parlé → on envoie
 const NOTHING_SAID_MS = 8000; // rien dit du tout → on arrête sans rien envoyer
 const MAX_RECORDING_MS = 30000; // au plus 30 s par message
-const DING_MS = 350; // le ding joue avant d'ouvrir le micro (sinon il serait enregistré)
+const DING_MS = 400; // le ding (0,36 s) joue avant d'ouvrir le micro (sinon il serait enregistré)
+// Filet de sécurité de la voix : si la fin de la phrase n'est jamais signalée, on continue quand même
+// après ce délai (une phrase se lit à environ 15 caractères par seconde)
+const voiceTimeout = (text: string) => 3000 + text.length * 90;
 
 // Ce que fait l'assistant en ce moment (affiché sous la question)
 type Status = 'idle' | 'recording' | 'thinking' | 'choosing' | 'drawing';
@@ -70,7 +74,9 @@ const STATUS_TEXT: Record<Status, string> = {
   drawing: 'Ça prend une dizaine de secondes.',
 };
 
-const GREETING = 'Décris-nous ton event !';
+const GREETING = 'Donne-moi le nom, la date, l’heure et le lieu de ton event !';
+// L'accueil lu par la voix de l'IA, enregistré une fois pour toutes (rien à demander au backend)
+const GREETING_VOICE = require('../../assets/sounds/greeting.mp3');
 const DRAWING_TEXT = 'Je dessine ta photo…';
 const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessayer.';
 const LOST_REPLY = 'Je me suis un peu perdu. Peux-tu me redire ce que tu veux ?';
@@ -80,8 +86,8 @@ const COVER_FAILED = 'La photo n’a pas pu être dessinée. Tu veux que je rée
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Réglages audio de l'iPhone : lecture même en mode silencieux, et toujours par le haut-parleur
-// (pas l'écouteur). Panneau ouvert : micro autorisé tout le temps, sans basculer entre lecture
-// et enregistrement (un basculement pendant un son peut le couper sur iPhone).
+// (pas l'écouteur). recording : true seulement pendant l'écoute. Sur iPhone, un son joué en mode
+// « micro » peut rester muet : on repasse en mode lecture dès que le micro est fermé.
 const audioMode = (recording: boolean) =>
   setAudioModeAsync({
     allowsRecording: recording,
@@ -119,6 +125,16 @@ async function postAi(path: string, token: string, body: FormData | string) {
     throw new Error(data?.error ?? `L’organisateur IA ne répond pas (HTTP ${response.status}).`);
   }
   return data;
+}
+
+// La phrase lue par la voix de l'IA (POST /ai/speech, ~1 s), enregistrée dans un fichier du
+// téléphone. Renvoie l'adresse du fichier MP3.
+async function fetchVoice(token: string, text: string) {
+  const data = await postAi('speech', token, JSON.stringify({ text }));
+  const file = new File(Paths.cache, `voice-${Date.now()}.mp3`);
+  file.create({ overwrite: true });
+  await file.write(data.audio.base64, { encoding: 'base64' });
+  return file.uri;
 }
 
 const askAssistant = (token: string, body: FormData | string): Promise<AssistantResponse> =>
@@ -179,6 +195,7 @@ export default function EventAssistantPanel({
   const recorderState = useAudioRecorderState(recorder, 150); // volume et durée, toutes les 150 ms
   const micSound = useAudioPlayer(require('../../assets/sounds/mic-on.wav'));
   const doneSound = useAudioPlayer(require('../../assets/sounds/done.wav'));
+  const voice = useAudioPlayer(null); // la voix de l'IA : un fichier MP3 par phrase
 
   const [status, setStatus] = useState<Status>('idle');
   const [question, setQuestion] = useState(GREETING); // dernière réponse de l'IA
@@ -196,16 +213,24 @@ export default function EventAssistantPanel({
   const heard = useRef({ spoke: false, lastLoudMs: 0 }); // a-t-on parlé, et quand pour la dernière fois
   const waitingChoice = useRef(false); // l'IA attend un choix dans la liste des adresses
   const turn = useRef(0); // numéro de la réponse : une ancienne réponse ne relance plus le micro
+  const phrase = useRef(0); // numéro de la phrase lue : une phrase coupée ne lance plus la suite
+  const endPhrase = useRef<(() => void) | null>(null); // la suite de la phrase en cours
+  const voiceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Ouverture : on écoute tout de suite. Fermeture : micro et voix coupés.
+  // Ouverture : l'accueil est lu, puis on écoute. Fermeture : micro et voix coupés.
   useEffect(() => {
-    audioMode(true)
+    audioMode(false)
       .then(() => debug('réglage audio OK'))
       .catch((e) => debug('réglage audio', e))
-      .finally(listen);
+      .finally(() => sayAudio(GREETING_VOICE, GREETING, listen));
+    // Fin d'une phrase de la voix de l'IA : on passe à la suite (réécouter…)
+    const subscription = voice.addListener('playbackStatusUpdate', (playback) => {
+      if (playback.didJustFinish) endPhrase.current?.();
+    });
     return () => {
       closed.current = true;
-      Speech.stop();
+      subscription.remove();
+      stopVoice();
       try {
         if (recorder.isRecording) recorder.stop().catch(() => {});
       } catch {
@@ -251,18 +276,72 @@ export default function EventAssistantPanel({
     setTimeout(() => debug(`son ${name} joue ?`, player.playing, `${player.currentTime} s`), 200);
   };
 
+  // Coupe la voix de l'IA : la suite de la phrase coupée (réécouter…) ne sera pas lancée
+  const stopVoice = () => {
+    phrase.current++;
+    endPhrase.current = null;
+    clearTimeout(voiceTimer.current);
+    Speech.stop();
+    try {
+      voice.pause();
+    } catch {
+      // lecteur déjà libéré (panneau fermé)
+    }
+  };
+
+  // Lit une phrase avec la voix de l'IA (sauf voix coupée), puis then(), une seule fois.
+  // source : le fichier à lire, ou la phrase à demander au backend (POST /ai/speech).
+  // Si la voix de l'IA est en panne : la voix du téléphone. Si la fin n'est jamais signalée
+  // (ça arrive sur certains téléphones), le filet de sécurité lance quand même la suite.
+  const sayAudio = async (source: AudioSource | null, text: string, then: () => void) => {
+    stopVoice();
+    const id = phrase.current;
+    const finish = () => {
+      if (id !== phrase.current) return;
+      endPhrase.current = null;
+      clearTimeout(voiceTimer.current);
+      then();
+    };
+    if (closed.current) return;
+    if (latest.current.muted) return then();
+    endPhrase.current = finish;
+    try {
+      const file = source ?? (await fetchVoice(token ?? '', text));
+      if (id !== phrase.current) return;
+      await audioMode(false); // iPhone : un son joué en mode micro peut rester muet
+      voice.replace(file);
+      voice.volume = 1;
+      voice.play();
+      debug('voix : lancée');
+    } catch (e) {
+      debug('voix de l’IA en panne → voix du téléphone', e);
+      if (id !== phrase.current) return;
+      // useApplicationAudioSession false : sur iPhone, la voix du téléphone joue même en mode micro
+      Speech.speak(text, {
+        language: 'fr-FR',
+        volume: 1,
+        useApplicationAudioSession: false,
+        onDone: finish,
+        onError: finish,
+      });
+    }
+    voiceTimer.current = setTimeout(finish, voiceTimeout(text));
+  };
+  const say = (text: string, then: () => void) => sayAudio(null, text, then);
+
   // Ding, puis le micro s'ouvre
   const listen = async () => {
     if (closed.current) return;
     waitingChoice.current = false; // on répond à la voix plutôt que dans la liste
     setError('');
-    Speech.stop(); // on coupe l'IA quand on parle
+    stopVoice(); // on coupe l'IA quand on parle
     const { granted } = await requestRecordingPermissionsAsync();
     if (!granted) return setError('Autorise le micro dans les réglages, ou remplis le formulaire.');
     try {
       await playSound(micSound, 'ding');
       await wait(DING_MS);
       if (closed.current) return;
+      await audioMode(true);
       await recorder.prepareToRecordAsync();
       recorder.record();
       heard.current = { spoke: false, lastLoudMs: 0 };
@@ -281,6 +360,7 @@ export default function EventAssistantPanel({
     setStatus(send ? 'thinking' : 'idle');
     try {
       await recorder.stop();
+      await audioMode(false).catch((e) => debug('réglage audio', e)); // retour en mode lecture
       debug(send ? 'envoi' : 'rien entendu');
       if (!send) return setError(NOTHING_HEARD);
       if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
@@ -307,7 +387,7 @@ export default function EventAssistantPanel({
   const sendChoice = async (choice: PlaceChoice) => {
     waitingChoice.current = false;
     turn.current++; // la question « Choisis… » en cours de lecture ne relancera pas le micro
-    Speech.stop();
+    stopVoice();
     setError('');
     setStatus('thinking');
     const said = choice.free
@@ -352,27 +432,9 @@ export default function EventAssistantPanel({
     const next = () => {
       if (current === turn.current && !choosing && !finished) listen();
     };
-    if (latest.current.muted) return next();
-    const speak = () => {
-      if (closed.current) return;
-      debug('voix : lancée');
-      Speech.speak(reply, {
-        language: 'fr-FR',
-        volume: 1,
-        onStart: () => debug('voix : début'),
-        onError: (e) => debug('voix : erreur', e),
-        onDone: next,
-      });
-    };
     if (finished)
-      setTimeout(speak, 900); // la voix après le carillon
-    else speak();
-  };
-
-  // Lit une phrase (sauf voix coupée), puis then()
-  const say = (text: string, then: () => void) => {
-    if (latest.current.muted) return then();
-    Speech.speak(text, { language: 'fr-FR', volume: 1, onDone: then });
+      setTimeout(() => say(reply, next), 900); // la voix après le carillon
+    else say(reply, next);
   };
 
   // Dessine la photo décrite, la met en couverture, puis « Tu en veux une autre ? » et on réécoute.
@@ -402,8 +464,12 @@ export default function EventAssistantPanel({
     });
   };
 
+  // Voix coupée pendant une phrase : elle se tait, et la suite (réécouter…) part tout de suite
   const toggleMute = () => {
-    if (!muted) Speech.stop();
+    if (!muted) {
+      endPhrase.current?.(); // la suite d'abord (stopVoice l'annulerait)
+      stopVoice();
+    }
     setMuted(!muted);
   };
 

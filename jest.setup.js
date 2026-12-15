@@ -68,12 +68,30 @@ jest.mock('expo-audio', () => {
     play: jest.fn(),
     seekTo: jest.fn(async () => {}),
   };
+  // La voix de l'IA (useAudioPlayer(null) : un fichier MP3 par phrase). Par défaut, chaque phrase
+  // « finit » tout de suite (événement didJustFinish) : le micro se relance sans attendre.
+  // Un test peut lire mockVoice.replace (ce qui a été lu) ou changer mockVoice.play.
+  const voiceListeners = new Set();
+  const mockVoiceFinished = () =>
+    voiceListeners.forEach((listener) => listener({ didJustFinish: true }));
+  const mockVoice = {
+    volume: 1,
+    replace: jest.fn(),
+    play: jest.fn(mockVoiceFinished),
+    pause: jest.fn(),
+    addListener: jest.fn((_event, listener) => {
+      voiceListeners.add(listener);
+      return { remove: () => voiceListeners.delete(listener) };
+    }),
+  };
   // État de l'enregistreur partagé avec les écrans affichés (le hook se met à jour quand on le change)
   let state = { metering: -160, durationMillis: 0 };
   const listeners = new Set();
   return {
     mockRecorder,
     mockPlayer,
+    mockVoice,
+    mockVoiceFinished,
     mockRecorderState: (next) => {
       state = next;
       listeners.forEach((listener) => listener(next));
@@ -88,7 +106,8 @@ jest.mock('expo-audio', () => {
       }, []);
       return current;
     },
-    useAudioPlayer: () => mockPlayer,
+    // Un son (ding, carillon) : mockPlayer ; sans fichier au départ, la voix de l'IA : mockVoice
+    useAudioPlayer: (source) => (source ? mockPlayer : mockVoice),
     requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
     setAudioModeAsync: jest.fn(async () => {}),
   };
