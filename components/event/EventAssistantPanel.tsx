@@ -25,6 +25,7 @@ import { colors, radius } from '../../styles/theme';
 // Les champs du formulaire, tels que l'assistant les lit et les renvoie (même forme que POST /events)
 export type EventDraft = {
   title?: string;
+  description?: string; // facultative : dictée telle quelle, ou écrite par l'IA
   type?: string; // anniv, mariage, apero, concert, ou un type libre (« Baptême »)
   date?: string; // ISO
   format?: 'inPerson' | 'virtual';
@@ -35,6 +36,28 @@ export type EventDraft = {
   showGuestList?: boolean;
   hasPhoto?: boolean; // formulaire seulement : une photo de couverture est déjà là
 };
+
+// Le champ du formulaire sur lequel porte la question de l'IA : l'écran défile jusqu'à lui.
+// create : « C'est prêt ! Appuie sur Créer un événement. » → le bouton, en bas.
+export type AskedField =
+  'photo' | 'title' | 'description' | 'date' | 'place' | 'type' | 'visibility' | 'create';
+
+// Les mots de la question → le champ (le premier mot trouvé gagne : « Public ou privé ? » parle
+// de visibilité, pas de lieu). null : la question ne parle d'aucun champ connu.
+const ASKED_WORDS: [RegExp, AskedField][] = [
+  [/c[’']est prêt|appuie sur créer/, 'create'],
+  [/description/, 'description'],
+  [/photo|image/, 'photo'],
+  [/public|privé/, 'visibility'],
+  [/adresse|lieu|où|lien/, 'place'],
+  [/type/, 'type'],
+  [/jour|date|heure|quand/, 'date'],
+  [/nom|titre|appelle/, 'title'],
+];
+export function askedField(question: string): AskedField | null {
+  const text = question.toLowerCase();
+  return ASKED_WORDS.find(([words]) => words.test(text))?.[1] ?? null;
+}
 
 // Un lieu choisi dans la liste du formulaire : une adresse, ou le texte gardé tel quel (free)
 export type PlaceChoice = { text: string; free: boolean; at: number };
@@ -180,6 +203,7 @@ export default function EventAssistantPanel({
   placeChoice,
   onDrawing,
   onCover,
+  onAsk,
   onClose,
 }: {
   form: EventDraft; // ce qui est déjà rempli dans le formulaire
@@ -187,6 +211,7 @@ export default function EventAssistantPanel({
   placeChoice?: PlaceChoice | null; // dernier lieu choisi dans la liste
   onDrawing?: (drawing: boolean) => void; // l'IA dessine la photo de couverture (ou a fini)
   onCover?: (uri: string) => void; // la photo dessinée, dans un fichier du téléphone
+  onAsk?: (field: AskedField) => void; // l'IA pose une question sur ce champ : l'écran y défile
   onClose: () => void;
 }) {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -206,8 +231,8 @@ export default function EventAssistantPanel({
   // Valeurs lues par les fonctions qui s'enchaînent (écoute → envoi → voix → écoute…) :
   // un ref donne toujours la valeur actuelle, même dans une fonction créée plus tôt.
   const messages = useRef<Message[]>([]); // la conversation (pas affichée)
-  const latest = useRef({ form, onDraft, onDrawing, onCover, muted });
-  latest.current = { form, onDraft, onDrawing, onCover, muted };
+  const latest = useRef({ form, onDraft, onDrawing, onCover, onAsk, muted });
+  latest.current = { form, onDraft, onDrawing, onCover, onAsk, muted };
   const closed = useRef(false); // panneau fermé : on ne relance plus rien
   const stopping = useRef(false); // arrêt de l'enregistrement en cours
   const heard = useRef({ spoke: false, lastLoudMs: 0 }); // a-t-on parlé, et quand pour la dernière fois
@@ -416,6 +441,7 @@ export default function EventAssistantPanel({
     ];
     setQuestion(reply);
     const choosing = data.draft ? latest.current.onDraft(data.draft) === true : false;
+    showAsked(choosing ? 'place' : reply);
     waitingChoice.current = choosing;
     const current = ++turn.current;
     setStatus(choosing ? 'choosing' : 'idle');
@@ -458,10 +484,19 @@ export default function EventAssistantPanel({
     if (closed.current || current !== turn.current) return;
     messages.current = [...messages.current.slice(0, -1), { role: 'assistant', content: next }];
     setQuestion(next);
+    showAsked('photo');
     setStatus('idle');
     say(next, () => {
       if (current === turn.current) listen();
     });
+  };
+
+  // L'écran défile jusqu'au champ de la question (un champ, ou la question elle-même)
+  const showAsked = (fieldOrQuestion: AskedField | string) => {
+    const field = ASKED_WORDS.some(([, f]) => f === fieldOrQuestion)
+      ? (fieldOrQuestion as AskedField)
+      : askedField(fieldOrQuestion);
+    if (field) latest.current.onAsk?.(field);
   };
 
   // Voix coupée pendant une phrase : elle se tait, et la suite (réécouter…) part tout de suite
@@ -480,8 +515,8 @@ export default function EventAssistantPanel({
     <View
       style={[
         styles.frame,
-        // Au-dessus de la barre d'onglets (64 px, posée à max(inset, 12) du bas)
-        { marginBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) + 64 + 10 },
+        // En bas de l'écran (pas de barre d'onglets sur la création), au-dessus du clavier s'il est ouvert
+        { marginBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) },
       ]}
     >
       {/* Bordure dont les couleurs tournent en boucle : l'organisateur IA est actif */}

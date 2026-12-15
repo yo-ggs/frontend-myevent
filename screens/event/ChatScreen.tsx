@@ -7,7 +7,7 @@ import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
 
 import { AppText, Avatar, Button, Field, Glass, Icon, IconButton, Screen } from '../../components/ui';
-import { StaticTabBar } from '../../components/TabBar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoViewer from '../../components/publications/PhotoViewer';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
@@ -108,6 +108,7 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
   const [viewedPhoto, setViewedPhoto] = useState<Media | null>(null);
   const [sending, setSending] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -289,10 +290,10 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
     <Screen
       scroll={false}
       avoidAndroidKeyboard
-      withTabBar={!keyboardVisible}
-      style={keyboardVisible ? styles.typingContent : undefined}
+      // Pas de barre d'onglets dans une conversation (flèche retour). Clavier fermé : la zone de
+      // saisie reste au-dessus de la barre d'accueil de l'iPhone.
+      style={{ paddingBottom: keyboardVisible ? space.s : Math.max(insets.bottom, space.s) }}
       gap={space.s}
-      footer={keyboardVisible ? undefined : <StaticTabBar />}
     >
       <View style={styles.header}>
         <IconButton icon="back" label="Retour" onPress={() => navigation.goBack()} />
@@ -404,7 +405,6 @@ const styles = StyleSheet.create({
   ownBubble: { backgroundColor: colors.rose, borderColor: colors.rose },
   ownText: { color: colors.onRose },
   photo: { width: 184, maxWidth: '100%', aspectRatio: 1.4, borderRadius: radius.s },
-  typingContent: { paddingBottom: space.s },
   composer: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   input: { flex: 1, minWidth: 0 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.solid },

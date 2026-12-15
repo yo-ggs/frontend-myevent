@@ -20,6 +20,7 @@ import {
   AppText,
   Button,
   Chip,
+  ExpandableText,
   Field,
   Glass,
   Icon,
@@ -638,12 +639,16 @@ export default function MyEventScreen() {
             <AppText variant='body'>{place}</AppText>
           </EditableRow>
           <EditableRow label='Modifier la description' onPress={() => open('description')}>
-            <AppText
-              variant='cardTitle'
-              style={{ lineHeight: 22, color: event.description ? colors.text : colors.textMuted }}
-            >
-              {event.description || 'Ajoute une description pour tes invités'}
-            </AppText>
+            {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+            {event.description ? (
+              <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
+                {event.description}
+              </ExpandableText>
+            ) : (
+              <AppText variant='cardTitle' style={{ lineHeight: 22, color: colors.textMuted }}>
+                Ajoute une description pour tes invités
+              </AppText>
+            )}
           </EditableRow>
         </View>
       </Glass>

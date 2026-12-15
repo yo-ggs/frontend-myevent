@@ -124,6 +124,10 @@ const renderScreen = async () => {
 const typeTitle = (title: string) =>
   fireEvent.changeText(screen.getByPlaceholderText('Nom de l’event…'), title);
 
+// Le lieu en texte libre, tapé dans le champ (la liste des adresses s'ouvre ensuite)
+const typePlace = (text: string) =>
+  fireEvent.changeText(screen.getByPlaceholderText('Adresse ou lieu (ex. Chez moi)'), text);
+
 const chooseDateAndTime = async () => {
   await fireEvent.press(screen.getByText('Date…'));
   await fireEvent.press(screen.getByText('Valider date'));
@@ -231,6 +235,7 @@ test('type manquant → erreur', async () => {
 
   await typeTitle('Soirée');
   await chooseDateAndTime();
+  await typePlace('Chez moi'); // le lieu est au-dessus du type : vérifié avant lui
   await submit();
 
   expect(await screen.findByText('Choisis un type d’event.')).toBeOnTheScreen();
@@ -565,6 +570,7 @@ test('« Annuler » → aucun type choisi', async () => {
 
   await typeTitle('Soirée');
   await chooseDateAndTime();
+  await typePlace('Chez moi');
   await chooseType('Personnaliser');
   await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
   await submit();
@@ -652,6 +658,7 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
     format: 'inPerson',
     address: '10 Rue de Rivoli 75004 Paris',
     visibility: 'private',
+    description: 'Vin chaud et chocolat chaud.',
   });
   await renderScreen();
 
@@ -669,16 +676,17 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
   });
 
   // Les champs sont remplis, et ceux qui ont changé sont entourés de rose :
-  // nom, date, heure, type, adresse (la visibilité « privé » n'a pas changé)
+  // nom, description, date, heure, type, adresse (la visibilité « privé » n'a pas changé)
   expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('Apéro de Noël');
+  expect(screen.getByDisplayValue('Vin chaud et chocolat chaud.')).toBeOnTheScreen();
   expect(screen.getByText('20/12/2030')).toBeOnTheScreen();
   expect(screen.getByText('19:00')).toBeOnTheScreen();
   expect(screen.getByDisplayValue('10 Rue de Rivoli 75004 Paris')).toBeOnTheScreen();
-  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(5);
+  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(6);
 
   // Modifier un champ à la main enlève sa bordure rose
   await typeTitle('Apéro de Noël 2030');
-  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(4);
+  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(5);
 
   // L'IA ne crée rien : c'est l'utilisateur qui appuie sur « Créer »
   expect(mockFetch.mock.calls.some(([url]) => url.endsWith('/events'))).toBe(false);
@@ -686,6 +694,7 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
   await screen.findByPlaceholderText('Nom de l’event…');
   expect(sentFields().fields).toMatchObject({
     title: 'Apéro de Noël 2030',
+    description: 'Vin chaud et chocolat chaud.',
     type: 'apero',
     format: 'inPerson',
     address: '10 Rue de Rivoli 75004 Paris', // adresse vérifiée par l'IA → sur la carte

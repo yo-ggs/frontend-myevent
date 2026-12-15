@@ -7,6 +7,7 @@ import {
   AppText,
   AvatarStack,
   Button,
+  ExpandableText,
   Explosion,
   Glass,
   Icon,
@@ -507,10 +508,11 @@ export default function EventPage() {
               </AppText>
             </View>
           )}
+          {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
           {!!event.description && (
-            <AppText variant='cardTitle' style={{ lineHeight: 22 }}>
+            <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
               {event.description}
-            </AppText>
+            </ExpandableText>
           )}
         </View>
       </Glass>

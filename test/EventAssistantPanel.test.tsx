@@ -3,7 +3,10 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import * as Speech from 'expo-speech';
 import user from '../reducers/user';
-import EventAssistantPanel, { PlaceChoice } from '../components/event/EventAssistantPanel';
+import EventAssistantPanel, {
+  PlaceChoice,
+  askedField,
+} from '../components/event/EventAssistantPanel';
 
 // expo-audio et expo-speech sont remplacés par des faux dans jest.setup.js
 const ExpoAudio = require('expo-audio');
@@ -82,6 +85,7 @@ const onDraft = jest.fn();
 const onClose = jest.fn();
 const onDrawing = jest.fn();
 const onCover = jest.fn();
+const onAsk = jest.fn();
 
 // Le panneau s'ouvre : il écoute tout de suite.
 // choose(…) : l'utilisateur touche un lieu dans la liste du formulaire.
@@ -100,6 +104,7 @@ const renderPanel = async (form: object = {}) => {
         placeChoice={placeChoice}
         onDrawing={onDrawing}
         onCover={onCover}
+        onAsk={onAsk}
         onClose={onClose}
       />
     </Provider>
@@ -193,6 +198,20 @@ test('on parle puis on se tait → un seul envoi (voix + formulaire), champs rem
     expect.stringMatching(/^file:\/\/\/cache\/voice-\d+\.mp3$/),
   );
   expect(Speech.speak).not.toHaveBeenCalled(); // pas la voix du téléphone
+  expect(onAsk).toHaveBeenCalledWith('visibility'); // l'écran défile jusqu'à Public / Privé
+});
+
+test('askedField : le champ dont parle la question de l’IA', () => {
+  expect(askedField('Tu veux ajouter une description ?')).toBe('description');
+  expect(askedField('Quel jour et à quelle heure ?')).toBe('date');
+  expect(askedField('Où ça se passe ?')).toBe('place');
+  expect(askedField('Choisis ton adresse dans la liste ?')).toBe('place');
+  expect(askedField('Public ou privé ?')).toBe('visibility');
+  expect(askedField('Quel type d’event ?')).toBe('type');
+  expect(askedField('Quel est le nom de ta soirée ?')).toBe('title');
+  expect(askedField('Tu veux une photo de couverture ? Décris-moi l’image.')).toBe('photo');
+  expect(askedField('C’est prêt ! Appuie sur Créer un événement.')).toBe('create');
+  expect(askedField('Je me suis un peu perdu.')).toBeNull();
 });
 
 test('silence au début → on attend (on peut réfléchir avant de parler)', async () => {
@@ -299,6 +318,7 @@ test('lieu à choisir → le micro attend le choix ; l’adresse choisie part en
 
   expect(await screen.findByText(CHOOSE)).toBeOnTheScreen();
   expect(screen.getByText(CHOOSING)).toBeOnTheScreen();
+  expect(onAsk).toHaveBeenCalledWith('place'); // l'écran défile jusqu'à la liste des adresses
   await waitFor(() => expect(spoken()).toEqual([CHOOSE])); // la question est lue…
   expect(mockRecorder.record).toHaveBeenCalledTimes(1); // … mais le micro ne se relance pas
   expect(mockPlayer.play).toHaveBeenCalledTimes(1); // le ding, pas de carillon

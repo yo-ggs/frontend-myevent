@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ComponentRef, ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +19,7 @@ export default function Screen({
   gap = 14,
   style,
   footer,
+  scrollRef,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -27,6 +28,7 @@ export default function Screen({
   gap?: number;
   style?: StyleProp<ViewStyle>;
   footer?: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>; // pour faire défiler l'écran depuis le code (scrollTo)
 }) {
   const keyboardBehavior = Platform.OS === 'ios'
     ? 'padding'
@@ -43,6 +45,7 @@ export default function Screen({
       >
         {scroll ? (
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
