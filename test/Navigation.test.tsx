@@ -2,7 +2,7 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
-import Explosion from '../components/ui/Explosion';
+import { BURST, CONFETTI } from '../components/ui/logoShapes';
 import app from '../reducers/app';
 import { StackNavigator } from '../App';
 
@@ -169,22 +169,25 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
   }
 });
 
-test('Accueil : un appui sur le logo lance les confettis, par-dessus l’écran', async () => {
+test('Accueil : un appui sur le petit logo lui fait jeter ses confettis, sans bloquer la page', async () => {
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({ result: true, notifications: [], events: [] }),
   } as Response);
-  // L'explosion est un faux (jest.setup.js) : on regarde si elle a été affichée, sans fond
-  const shown = () =>
-    (Explosion as jest.Mock).mock.calls.some(([props]) => props.visible && !props.withBackground);
+  // Nombre de morceaux du logo : cornet + confettis, et les billes en plus pendant l'explosion
+  const logoPieces = () => screen.getByRole('image', { name: 'myEvent' }).children.length;
   try {
-    (Explosion as jest.Mock).mockClear();
     await renderWithState('abc123', true);
     await screen.findByText('Salut !');
-    expect(shown()).toBe(false);
+    expect(logoPieces()).toBe(1 + CONFETTI.length);
 
-    await userEvent.setup().press(screen.getByRole('button', { name: 'Confettis' }));
-    expect(shown()).toBe(true);
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Confettis' }));
+    expect(logoPieces()).toBe(1 + CONFETTI.length + BURST.length); // les billes jaillissent
+
+    // Pas de fenêtre par-dessus : les autres boutons de la page marchent toujours
+    await user.press(screen.getByText('Rechercher un event'));
+    expect(await screen.findByPlaceholderText(/Rechercher/)).toBeOnTheScreen();
   } finally {
     fetchMock.mockRestore();
   }

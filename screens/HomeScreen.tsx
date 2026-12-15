@@ -21,7 +21,6 @@ import {
   Button,
   Chip,
   DateBadge,
-  Explosion,
   Glass,
   IconButton,
   LogoMark,
@@ -179,7 +178,7 @@ export default function HomeScreen() {
   const [archivesOpen, setArchivesOpen] = useState(false);
   const [archiveFilter, setArchiveFilter] = useState<'organised' | 'participated'>('organised');
   const [loading, setLoading] = useState(true);
-  const [celebrate, setCelebrate] = useState(false); // confettis quand on appuie sur le logo
+  const [bursts, setBursts] = useState(0); // nombre d'appuis sur le logo (0 : pas encore touché)
   const [error, setError] = useState('');
 
   useFocusEffect(
@@ -266,9 +265,16 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole='button'
           accessibilityLabel='Confettis'
-          onPress={() => setCelebrate(true)}
+          onPress={() => setBursts((n) => n + 1)}
         >
-          <LogoMark size={LOGO_SIZE} square={false} />
+          {/* Chaque appui change la key : le logo repart de zéro et lance ses confettis sur place,
+              sans fenêtre par-dessus l'écran (le reste de la page reste utilisable) */}
+          <LogoMark
+            key={bursts}
+            size={LOGO_SIZE}
+            square={false}
+            animation={bursts > 0 ? 'explosion' : 'popFloat'}
+          />
         </Pressable>
       </View>
 
@@ -413,9 +419,6 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
-
-      {/* Appui sur le logo : il explose par-dessus l'écran, sans fond */}
-      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
     </Screen>
   );
 }
