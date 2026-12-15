@@ -11,7 +11,7 @@ const { mockRecorder, mockPlayer } = ExpoAudio;
 
 // ---------- Faux modules ----------
 
-// La transcription utilise le fetch d'expo/fetch (envoi d'un fichier) : on le remplace par un faux
+// Le panneau envoie l'enregistrement avec le fetch d'expo/fetch (envoi d'un fichier) : on le remplace
 const mockUploadFetch = jest.fn();
 jest.mock('expo/fetch', () => ({
   fetch: (...args: unknown[]) => mockUploadFetch(...args),
@@ -27,21 +27,22 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
-// Fausse réponse du backend (fetch global, utilisé par apiRequest pour POST /ai/event-assistant)
+const HEARD = 'Un apéro de Noël le 20 décembre';
+
+// Fausse réponse de POST /ai/event-assistant (le backend transcrit, puis l'IA répond)
 const mockAssistant = (status: number, body: object) =>
-  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+  mockUploadFetch.mockResolvedValue({
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
-  } as Response);
-
-// Fausse réponse de POST /ai/transcribe
-const mockTranscription = (text: string) =>
-  mockUploadFetch.mockResolvedValue({
-    ok: true,
-    status: 200,
-    json: async () => ({ result: true, text }),
   });
+// Réponse réussie : ce qui a été entendu, la réponse de l'IA, le brouillon, ce qui manque
+const mockReply = (
+  reply: string | null,
+  draft: object | null,
+  missing: string[] | null,
+  heard = HEARD,
+) => mockAssistant(200, { result: true, heard, reply, draft, missing });
 
 const DRAFT = {
   title: 'Apéro de Noël',
@@ -84,20 +85,27 @@ const sayThenStop = async () => {
   await micLevel(-60, 3000);
 };
 
-// Body envoyé à POST /ai/event-assistant (n-ième appel)
-const sentBody = (spy: jest.SpyInstance, n = 0) => {
-  const [url, options] = spy.mock.calls[n];
+// Ce qui part dans le n-ième envoi à POST /ai/event-assistant (formulaire multipart)
+const sent = (n = 0) => {
+  const [url, options] = mockUploadFetch.mock.calls[n];
   expect(url).toBe('http://backend.test/ai/event-assistant');
-  return JSON.parse((options as RequestInit).body as string);
+  const body = options.body;
+  // FormData de React Native (getParts) ou celui de Node (entries), selon l'environnement de test
+  const fields: Record<string, any> = Object.fromEntries(
+    typeof body.getParts === 'function'
+      ? body.getParts().map((part: any) => [part.fieldName, part.string ?? part])
+      : Array.from(body.entries()),
+  );
+  return {
+    headers: options.headers,
+    audio: fields.audio,
+    messages: JSON.parse(fields.messages),
+    form: JSON.parse(fields.form),
+  };
 };
-
-beforeEach(() => {
-  mockTranscription('Un apéro de Noël le 20 décembre');
-});
 
 afterEach(async () => {
   await act(() => ExpoAudio.mockRecorderState({ metering: -160, durationMillis: 0 }));
-  jest.restoreAllMocks();
   jest.clearAllMocks();
   mockUploadFetch.mockReset();
   (Speech.speak as jest.Mock).mockReset(); // enlève un éventuel « onDone » simulé
@@ -114,25 +122,18 @@ test('ouverture → « Décris-nous ton event », ding, et le micro écoute tout
   expect(mockRecorder.record).toHaveBeenCalled();
 });
 
-test('on parle puis on se tait → transcription, envoi avec le formulaire, champs remplis, question lue', async () => {
-  const spy = mockAssistant(200, {
-    result: true,
-    reply: QUESTION,
-    draft: DRAFT,
-    missing: ['visibility'],
-  });
+test('on parle puis on se tait → un seul envoi (voix + formulaire), champs remplis, question lue', async () => {
+  mockReply(QUESTION, DRAFT, ['visibility']);
   await renderPanel({ format: 'inPerson' });
 
   await sayThenStop();
 
   expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
-  const [url, options] = mockUploadFetch.mock.calls[0];
-  expect(url).toBe('http://backend.test/ai/transcribe');
-  expect(options.headers).toEqual({ Authorization: 'Bearer token-alice' });
-  expect(sentBody(spy)).toEqual({
-    messages: [{ role: 'user', content: 'Un apéro de Noël le 20 décembre' }],
-    form: { format: 'inPerson' },
-  });
+  const request = sent();
+  expect(request.headers).toEqual({ Authorization: 'Bearer token-alice' });
+  expect(request.audio).toBeDefined(); // l'enregistrement (file:///voix.m4a)
+  expect(request.messages).toEqual([]); // premier message : pas de conversation avant
+  expect(request.form).toEqual({ format: 'inPerson' });
   expect(onDraft).toHaveBeenCalledWith(DRAFT);
   expect(Speech.speak).toHaveBeenCalledWith(
     QUESTION,
@@ -141,7 +142,6 @@ test('on parle puis on se tait → transcription, envoi avec le formulaire, cham
 });
 
 test('silence au début → on attend (on peut réfléchir avant de parler)', async () => {
-  const spy = mockAssistant(200, {});
   await renderPanel();
 
   await screen.findByText('Je t’écoute…');
@@ -149,11 +149,10 @@ test('silence au début → on attend (on peut réfléchir avant de parler)', as
 
   expect(screen.getByText('Je t’écoute…')).toBeOnTheScreen();
   expect(mockRecorder.stop).not.toHaveBeenCalled();
-  expect(spy).not.toHaveBeenCalled();
+  expect(mockUploadFetch).not.toHaveBeenCalled();
 });
 
 test('rien dit pendant 8 s → arrêt sans rien envoyer', async () => {
-  const spy = mockAssistant(200, {});
   await renderPanel();
 
   await screen.findByText('Je t’écoute…');
@@ -164,11 +163,10 @@ test('rien dit pendant 8 s → arrêt sans rien envoyer', async () => {
   ).toBeOnTheScreen();
   expect(mockRecorder.stop).toHaveBeenCalled();
   expect(mockUploadFetch).not.toHaveBeenCalled();
-  expect(spy).not.toHaveBeenCalled();
 });
 
 test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
-  mockAssistant(200, { result: true, reply: QUESTION, draft: DRAFT, missing: ['visibility'] });
+  mockReply(QUESTION, DRAFT, ['visibility']);
   await renderPanel();
 
   await screen.findByText('Je t’écoute…');
@@ -181,33 +179,28 @@ test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
 test('la question lue → le micro réécoute, et toute la conversation est renvoyée', async () => {
   // La voix « finit » tout de suite : le micro se relance
   (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
-  const spy = mockAssistant(200, {
-    result: true,
-    reply: QUESTION,
-    draft: DRAFT,
-    missing: ['visibility'],
-  });
+  mockReply(QUESTION, DRAFT, ['visibility']);
   await renderPanel();
 
   await sayThenStop();
   await screen.findByText(QUESTION);
   await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
 
-  mockTranscription('Privé');
+  mockReply(READY, DRAFT, [], 'Privé');
   await micLevel(-20, 1000);
   await micLevel(-60, 3000);
 
-  await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
-  expect(sentBody(spy, 1).messages).toEqual([
-    { role: 'user', content: 'Un apéro de Noël le 20 décembre' },
+  await waitFor(() => expect(mockUploadFetch).toHaveBeenCalledTimes(2));
+  // La conversation d'avant ; « Privé » est dans l'enregistrement
+  expect(sent(1).messages).toEqual([
+    { role: 'user', content: HEARD },
     { role: 'assistant', content: QUESTION },
-    { role: 'user', content: 'Privé' },
   ]);
 });
 
 test('plus rien ne manque → carillon, et le micro ne se relance pas', async () => {
   (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
-  mockAssistant(200, { result: true, reply: READY, draft: DRAFT, missing: [] });
+  mockReply(READY, DRAFT, []);
   await renderPanel();
 
   await sayThenStop();
@@ -221,12 +214,7 @@ test('plus rien ne manque → carillon, et le micro ne se relance pas', async ()
 test('tout est rempli mais l’IA pose une question (vraie adresse ?) → pas de carillon, le micro réécoute', async () => {
   (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
   const ASK_ADDRESS = 'Tu veux mettre une vraie adresse pour qu’il apparaisse sur la carte ?';
-  mockAssistant(200, {
-    result: true,
-    reply: ASK_ADDRESS,
-    draft: { ...DRAFT, address: undefined, place: 'Chez moi' },
-    missing: [],
-  });
+  mockReply(ASK_ADDRESS, { ...DRAFT, address: undefined, place: 'Chez moi' }, []);
   await renderPanel();
 
   await sayThenStop();
@@ -237,7 +225,7 @@ test('tout est rempli mais l’IA pose une question (vraie adresse ?) → pas de
 });
 
 test('voix coupée → la question s’affiche sans être lue, et le micro réécoute', async () => {
-  mockAssistant(200, { result: true, reply: QUESTION, draft: null, missing: null });
+  mockReply(QUESTION, null, null);
   await renderPanel();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Couper la voix' }));
@@ -261,9 +249,8 @@ test('micro refusé → message, pas d’enregistrement', async () => {
   expect(mockRecorder.record).not.toHaveBeenCalled();
 });
 
-test('rien compris à la transcription → message, rien envoyé à l’assistant', async () => {
-  mockTranscription('  ');
-  const spy = mockAssistant(200, {});
+test('le backend n’a rien entendu dans l’enregistrement → message, formulaire inchangé', async () => {
+  mockReply(null, null, null, '');
   await renderPanel();
 
   await sayThenStop();
@@ -271,7 +258,8 @@ test('rien compris à la transcription → message, rien envoyé à l’assistan
   expect(
     await screen.findByText('Je n’ai rien entendu. Appuie sur le micro pour réessayer.'),
   ).toBeOnTheScreen();
-  expect(spy).not.toHaveBeenCalled();
+  expect(onDraft).not.toHaveBeenCalled();
+  expect(Speech.speak).not.toHaveBeenCalled();
 });
 
 test('le backend répond une erreur → son message est affiché, le micro ne se relance pas', async () => {

@@ -195,13 +195,13 @@ Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en bouc
 
 1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro.
 2. **Fin de la phrase** : l'enregistreur mesure le volume (`isMeteringEnabled`, `useAudioRecorderState`). Les réglages sont en haut du fichier :
-   - après avoir parlé (au-dessus de -33 dB), 1,5 s de silence envoie l'enregistrement ;
+   - après avoir parlé (au-dessus de -33 dB), 1,1 s de silence envoie l'enregistrement ;
    - rien dit pendant 8 s arrête sans rien envoyer ;
    - au bout de 30 s, l'enregistrement part dans tous les cas.
 
    Le bouton micro permet aussi d'envoyer tout de suite.
-3. **Transcription** : le fichier `.m4a` part dans `POST /ai/transcribe` (champ `audio`), qui renvoie le texte entendu.
-4. **Assistant** : `POST /ai/event-assistant` reçoit **toute la conversation** (`messages`, 30 au maximum, gardée dans un `ref` et jamais affichée) et **le formulaire actuel** (`form`, mêmes noms de champs que `POST /events`). Il renvoie `{ reply, draft, missing }`. Pendant l'attente, le panneau devient rose et une vague y passe.
+3. **Un seul envoi** : `POST /ai/event-assistant` en multipart reçoit l'enregistrement (`audio`), **la conversation d'avant** (`messages`, gardée dans un `ref` et jamais affichée) et **le formulaire actuel** (`form`, mêmes noms de champs que `POST /events`). Le backend transcrit l'audio, puis l'IA répond `{ heard, reply, draft, missing }` (`heard` : le texte entendu). Pendant l'attente, le panneau devient rose et une vague y passe. Une réponse prend environ 2,5 à 4 s.
+4. **Rien entendu** (`heard` vide) : le panneau affiche « Je n'ai rien entendu » et le formulaire ne change pas.
 5. **Remplissage** : `draft` est le brouillon complet, vérifié par le serveur MCP (outil `update_draft`). `applyDraft` le copie dans les champs :
    - `date` donne le jour et l'heure ;
    - un type hors liste (« Baptême ») va dans la chip « Personnaliser » ;

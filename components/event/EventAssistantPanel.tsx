@@ -16,7 +16,7 @@ import { fetch } from 'expo/fetch';
 
 import { AppText, Icon, IconButton, Wave } from '../ui';
 import { UserState } from '../../reducers/user';
-import { apiRequest, BACKEND_URL } from '../../utils/api';
+import { BACKEND_URL } from '../../utils/api';
 import { colors, radius } from '../../styles/theme';
 
 // Les champs du formulaire, tels que l'assistant les lit et les renvoie (même forme que POST /events)
@@ -34,26 +34,30 @@ export type EventDraft = {
 
 // Un message de la conversation, envoyé tel quel au backend
 type Message = { role: 'user' | 'assistant'; content: string };
-type AssistantResponse = { reply: string; draft: EventDraft | null; missing: string[] | null };
+type AssistantResponse = {
+  heard: string; // ce que le backend a entendu dans l'enregistrement ('' : rien)
+  reply: string | null;
+  draft: EventDraft | null;
+  missing: string[] | null;
+};
 
-// Mêmes limites que la route POST /ai/event-assistant
-const MAX_MESSAGES = 30;
-const MAX_LENGTH = 2000;
+// Même limite que la route POST /ai/event-assistant : 30 messages. On envoie les 28 derniers
+// (des paires utilisateur / IA : ça commence par l'utilisateur), plus le nouveau, dit au micro.
+const MAX_HISTORY = 28;
 
 // Détection de la fin de la phrase (volume du micro en dB : 0 = très fort, -160 = silence total).
 // À régler à l'essai si le micro coupe trop tôt ou trop tard.
 const SPEECH_LEVEL = -33; // au-dessus : on parle (mesuré sur iPhone : voix -13 à -31, pièce calme -37 à -52)
-const SILENCE_MS = 1500; // silence après avoir parlé → on envoie
+const SILENCE_MS = 1100; // silence après avoir parlé → on envoie
 const NOTHING_SAID_MS = 8000; // rien dit du tout → on arrête sans rien envoyer
 const MAX_RECORDING_MS = 30000; // au plus 30 s par message
 const DING_MS = 350; // le ding joue avant d'ouvrir le micro (sinon il serait enregistré)
 
 // Ce que fait l'assistant en ce moment (affiché sous la question)
-type Status = 'idle' | 'recording' | 'transcribing' | 'thinking';
+type Status = 'idle' | 'recording' | 'thinking';
 const STATUS_TEXT: Record<Status, string> = {
   idle: '',
   recording: 'Je t’écoute…',
-  transcribing: 'Je réfléchis…',
   thinking: 'Je réfléchis…',
 };
 
@@ -86,21 +90,24 @@ export function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'L’assistant est indisponible pour le moment.';
 }
 
-// Envoie l'enregistrement au backend (POST /ai/transcribe) et renvoie le texte entendu
-async function transcribe(uri: string, token: string) {
+// Un seul envoi au backend (POST /ai/event-assistant, multipart) : l'enregistrement,
+// la conversation d'avant et le formulaire. Le backend transcrit, puis l'IA répond.
+async function askByVoice(uri: string, token: string, messages: Message[], form: EventDraft) {
   if (!BACKEND_URL) throw new Error('Adresse du backend manquante (EXPO_PUBLIC_BACKEND_URL).');
   const formData = new FormData();
   formData.append('audio', new File(uri));
-  const response = await fetch(`${BACKEND_URL}/ai/transcribe`, {
+  formData.append('messages', JSON.stringify(messages));
+  formData.append('form', JSON.stringify(form));
+  const response = await fetch(`${BACKEND_URL}/ai/event-assistant`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.result) {
-    throw new Error(data?.error ?? `Transcription impossible (HTTP ${response.status}).`);
+    throw new Error(data?.error ?? `L’assistant ne répond pas (HTTP ${response.status}).`);
   }
-  return (data.text as string).trim();
+  return data as AssistantResponse;
 }
 
 // Panneau de l'assistant vocal, posé en bas du formulaire « Nouvel event ».
@@ -223,20 +230,23 @@ export default function EventAssistantPanel({
   const stopListening = async (send: boolean) => {
     if (stopping.current) return;
     stopping.current = true;
-    setStatus(send ? 'transcribing' : 'idle');
+    setStatus(send ? 'thinking' : 'idle');
     try {
       await recorder.stop();
       debug(send ? 'envoi' : 'rien entendu');
       if (!send) return setError(NOTHING_HEARD);
       if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
       if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
-      const text = await transcribe(recorder.uri, token);
-      debug('entendu :', text);
-      if (!text) {
+
+      const before = messages.current.slice(-MAX_HISTORY);
+      const data = await askByVoice(recorder.uri, token, before, latest.current.form);
+      debug('entendu :', data.heard, '→ réponse :', data.reply);
+      if (closed.current) return;
+      if (!data.heard || !data.reply) {
         setStatus('idle');
         return setError(NOTHING_HEARD);
       }
-      await ask(text);
+      answer(before, data);
     } catch (e) {
       setError(errorMessage(e));
       setStatus('idle');
@@ -245,54 +255,41 @@ export default function EventAssistantPanel({
     }
   };
 
-  // Envoie ce qui a été dit, avec toute la conversation et le formulaire actuel
-  const ask = async (content: string) => {
-    // La conversation alterne utilisateur / IA : 29 derniers messages = elle commence par l'utilisateur
-    const sent = [
-      ...messages.current,
-      { role: 'user' as const, content: content.slice(0, MAX_LENGTH) },
-    ].slice(-(MAX_MESSAGES - 1));
-    setStatus('thinking');
-    try {
-      const data = await apiRequest<AssistantResponse>('/ai/event-assistant', {
-        token,
-        method: 'POST',
-        body: { messages: sent, form: latest.current.form },
-      });
-      debug('réponse :', data.reply);
-      if (closed.current) return;
-      messages.current = [...sent, { role: 'assistant', content: data.reply }];
-      setQuestion(data.reply);
-      if (data.draft) latest.current.onDraft(data.draft);
-      setStatus('idle');
+  // La réponse de l'IA : champs remplis, question affichée et lue, puis on réécoute
+  const answer = (before: Message[], data: AssistantResponse) => {
+    const reply = data.reply ?? '';
+    messages.current = [
+      ...before,
+      { role: 'user', content: data.heard },
+      { role: 'assistant', content: reply },
+    ];
+    setQuestion(reply);
+    if (data.draft) latest.current.onDraft(data.draft);
+    setStatus('idle');
 
-      // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
-      // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
-      const asking = data.reply.trim().endsWith('?') || (data.missing?.length ?? 0) > 0;
-      const finished = !asking;
-      if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
-      const next = () => {
-        if (!finished) listen();
-      };
-      if (latest.current.muted) return next();
-      const speak = () => {
-        if (closed.current) return;
-        debug('voix : lancée');
-        Speech.speak(data.reply, {
-          language: 'fr-FR',
-          volume: 1,
-          onStart: () => debug('voix : début'),
-          onError: (e) => debug('voix : erreur', e),
-          onDone: next,
-        });
-      };
-      if (finished)
-        setTimeout(speak, 900); // la voix après le carillon
-      else speak();
-    } catch (e) {
-      setError(errorMessage(e));
-      setStatus('idle');
-    }
+    // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
+    // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
+    const asking = reply.trim().endsWith('?') || (data.missing?.length ?? 0) > 0;
+    const finished = !asking;
+    if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
+    const next = () => {
+      if (!finished) listen();
+    };
+    if (latest.current.muted) return next();
+    const speak = () => {
+      if (closed.current) return;
+      debug('voix : lancée');
+      Speech.speak(reply, {
+        language: 'fr-FR',
+        volume: 1,
+        onStart: () => debug('voix : début'),
+        onError: (e) => debug('voix : erreur', e),
+        onDone: next,
+      });
+    };
+    if (finished)
+      setTimeout(speak, 900); // la voix après le carillon
+    else speak();
   };
 
   const toggleMute = () => {
@@ -300,7 +297,7 @@ export default function EventAssistantPanel({
     setMuted(!muted);
   };
 
-  const busy = status === 'transcribing' || status === 'thinking';
+  const busy = status === 'thinking';
   const recording = status === 'recording';
 
   return (

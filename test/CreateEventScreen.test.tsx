@@ -597,22 +597,25 @@ test('formulaire commencé → « Quitter la création ? », « Quitter » part 
 
 const ExpoAudio = require('expo-audio');
 
-// Faux backend : la transcription (expo/fetch) renvoie heard, l'assistant (fetch global) renvoie
-// ce brouillon, POST /events crée l'event, le service d'adresses ne trouve rien
-const mockAssistant = (heard: string, draft: object) => {
+// Faux backend (expo/fetch) : l'assistant (POST /ai/event-assistant) entend heard et renvoie
+// ce brouillon ; POST /events crée l'event. Le service d'adresses (fetch global) ne trouve rien.
+const mockAssistant = (heard: string, draft: object) =>
   mockFetch.mockImplementation(async (url: string) => {
-    const body = url.endsWith('/ai/transcribe')
-      ? { result: true, text: heard }
+    const body = url.endsWith('/ai/event-assistant')
+      ? { result: true, heard, reply: 'Public ou privé ?', draft, missing: ['visibility'] }
       : { result: true, event: { _id: 'evt9', title: 'Event' } };
     return { ok: true, status: 200, json: async () => body };
   });
-  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    const assistant = String(url).endsWith('/ai/event-assistant');
-    const body = assistant
-      ? { result: true, reply: 'Public ou privé ?', draft, missing: ['visibility'] }
-      : {};
-    return { ok: true, status: 200, json: async () => body } as Response;
-  });
+
+// Les champs du formulaire multipart envoyé à POST /ai/event-assistant
+const assistantFields = () => {
+  const call = mockFetch.mock.calls.find(([url]) => url.endsWith('/ai/event-assistant'));
+  const body = call[1].body;
+  const entries =
+    typeof body.getParts === 'function'
+      ? body.getParts().map((part: any) => [part.fieldName, part.string ?? part])
+      : Array.from(body.entries());
+  return Object.fromEntries(entries);
 };
 
 // Appui sur « IA » : le micro s'ouvre tout seul. On parle, puis on se tait : l'envoi part tout seul.
@@ -625,7 +628,7 @@ const speakToAssistant = async () => {
 };
 
 test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit les champs (bordure rose), « Créer » envoie l’adresse', async () => {
-  const spy = mockAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli', {
+  mockAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli', {
     title: 'Apéro de Noël',
     type: 'apero',
     date: new Date(2030, 11, 20, 19, 0).toISOString(),
@@ -638,13 +641,13 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
   await typeTitle('Apéro');
   await speakToAssistant();
 
-  // Ce qui était déjà rempli part avec ce qui a été dit
-  const call = spy.mock.calls.find(([url]) => String(url).endsWith('/ai/event-assistant'));
-  expect(JSON.parse(call?.[1]?.body as string)).toEqual({
-    messages: [
-      { role: 'user', content: 'Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli' },
-    ],
-    form: { title: 'Apéro', format: 'inPerson', visibility: 'private' },
+  // Ce qui était déjà rempli part avec l'enregistrement (premier message : pas de conversation avant)
+  const fields = assistantFields();
+  expect(JSON.parse(fields.messages)).toEqual([]);
+  expect(JSON.parse(fields.form)).toEqual({
+    title: 'Apéro',
+    format: 'inPerson',
+    visibility: 'private',
   });
 
   // Les champs sont remplis, et ceux qui ont changé sont entourés de rose :
