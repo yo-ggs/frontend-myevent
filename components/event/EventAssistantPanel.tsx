@@ -63,7 +63,8 @@ const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessay
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Réglages audio de l'iPhone : lecture même en mode silencieux, et toujours par le haut-parleur
-// (pas l'écouteur), que le micro soit ouvert (recording) ou non
+// (pas l'écouteur). Panneau ouvert : micro autorisé tout le temps, sans basculer entre lecture
+// et enregistrement (un basculement pendant un son peut le couper sur iPhone).
 const audioMode = (recording: boolean) =>
   setAudioModeAsync({
     allowsRecording: recording,
@@ -139,7 +140,10 @@ export default function EventAssistantPanel({
 
   // Ouverture : on écoute tout de suite. Fermeture : micro et voix coupés.
   useEffect(() => {
-    listen();
+    audioMode(true)
+      .then(() => debug('réglage audio OK'))
+      .catch((e) => debug('réglage audio', e))
+      .finally(listen);
     return () => {
       closed.current = true;
       Speech.stop();
@@ -166,6 +170,7 @@ export default function EventAssistantPanel({
   useEffect(() => {
     if (status !== 'recording') return;
     const { metering, durationMillis } = recorderState;
+    if (durationMillis % 1000 < 150) debug('volume micro :', metering, 'dB');
     if (metering === undefined) {
       // Volume inconnu sur ce téléphone : seule la limite de durée arrête l'enregistrement
       if (durationMillis > MAX_RECORDING_MS) stopListening(true);
@@ -189,6 +194,7 @@ export default function EventAssistantPanel({
     player.volume = 1;
     await player.seekTo(0);
     player.play();
+    setTimeout(() => debug(`son ${name} joue ?`, player.playing, `${player.currentTime} s`), 200);
   };
 
   // Ding, puis le micro s'ouvre
@@ -199,14 +205,13 @@ export default function EventAssistantPanel({
     const { granted } = await requestRecordingPermissionsAsync();
     if (!granted) return setError('Autorise le micro dans les réglages, ou remplis le formulaire.');
     try {
-      await audioMode(false);
       await playSound(micSound, 'ding');
       await wait(DING_MS);
       if (closed.current) return;
-      await audioMode(true);
       await recorder.prepareToRecordAsync();
       recorder.record();
       heard.current = { spoke: false, lastLoudMs: 0 };
+      debug('écoute');
       setStatus('recording');
     } catch (e) {
       debug('micro', e);
@@ -221,12 +226,12 @@ export default function EventAssistantPanel({
     setStatus(send ? 'transcribing' : 'idle');
     try {
       await recorder.stop();
-      // Micro rendu : sinon la voix de l'IA sort dans l'écouteur (iOS)
-      await audioMode(false);
+      debug(send ? 'envoi' : 'rien entendu');
       if (!send) return setError(NOTHING_HEARD);
       if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
       if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
       const text = await transcribe(recorder.uri, token);
+      debug('entendu :', text);
       if (!text) {
         setStatus('idle');
         return setError(NOTHING_HEARD);
@@ -254,6 +259,7 @@ export default function EventAssistantPanel({
         method: 'POST',
         body: { messages: sent, form: latest.current.form },
       });
+      debug('réponse :', data.reply);
       if (closed.current) return;
       messages.current = [...sent, { role: 'assistant', content: data.reply }];
       setQuestion(data.reply);
@@ -271,11 +277,10 @@ export default function EventAssistantPanel({
       if (latest.current.muted) return next();
       const speak = () => {
         if (closed.current) return;
+        debug('voix : lancée');
         Speech.speak(data.reply, {
           language: 'fr-FR',
           volume: 1,
-          // Session audio à part pour la voix (iPhone) : celle de l'app vient de servir au micro
-          useApplicationAudioSession: false,
           onStart: () => debug('voix : début'),
           onError: (e) => debug('voix : erreur', e),
           onDone: next,
