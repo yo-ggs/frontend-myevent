@@ -147,31 +147,31 @@ test('nom vide → erreur, aucun appel au backend', async () => {
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
-// Nombre de champs entourés de prune (champs obligatoires restés vides)
-const prunedFields = () => {
+// Nombre de champs entourés de rouge (champs obligatoires restés vides)
+const redFields = () => {
   const { StyleSheet } = require('react-native');
   const { colors } = require('../styles/theme');
   let count = 0;
   const walk = (node: any): void => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(walk);
-    if (StyleSheet.flatten(node.props?.style)?.borderColor === colors.prune) count++;
+    if (StyleSheet.flatten(node.props?.style)?.borderColor === colors.danger) count++;
     (node.children ?? []).forEach(walk);
   };
   walk(screen.toJSON());
   return count;
 };
 
-test('« Créer » avec des champs vides → bordure prune sur eux, qui part quand on les remplit', async () => {
+test('« Créer » avec des champs vides → bordure rouge sur eux, qui part quand on les remplit', async () => {
   await renderScreen();
-  expect(prunedFields()).toBe(0); // rien d'entouré avant le premier essai
+  expect(redFields()).toBe(0); // rien d'entouré avant le premier essai
 
   await submit();
-  expect(prunedFields()).toBe(5); // nom, date, heure, type, adresse
+  expect(redFields()).toBe(5); // nom, date, heure, type, adresse
 
   await typeTitle('Apéro de fin de formation');
   await chooseDateAndTime();
-  expect(prunedFields()).toBe(2); // type, adresse
+  expect(redFields()).toBe(2); // type, adresse
 });
 
 test('date ou heure manquante → erreur', async () => {

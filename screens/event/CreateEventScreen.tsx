@@ -272,7 +272,7 @@ export default function CreateEventScreen() {
     setAddressChosen(false);
   }
 
-  // Champs obligatoires encore vides après un appui sur « Créer » : bordure prune
+  // Champs obligatoires encore vides après un appui sur « Créer » : bordure rouge
   // (elle disparaît dès que le champ est rempli)
   const missing = {
     title: submitted && !title.trim(),
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
   suggestionName: { fontFamily: fonts.bodyMedium },
   visibilityTitle: { fontSize: 18, lineHeight: 22 },
   visibilityHint: { color: colors.textSecondary },
-  missing: { borderColor: colors.prune, borderWidth: 1.5 }, // champ obligatoire resté vide
+  missing: { borderColor: colors.danger, borderWidth: 1.5 }, // champ obligatoire resté vide
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   modalBackdrop: {
     flex: 1,

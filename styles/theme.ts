@@ -14,7 +14,8 @@ export const colors = {
   glassBorder: 'rgba(255,255,255,0.7)',
   subtle: 'rgba(28,16,34,0.04)',
   divider: 'rgba(28,16,34,0.08)',
-  prune: '#5A1F4E', // bordure des champs obligatoires restés vides (teinte du dégradé prune)
+  prune: '#5A1F4E', // teinte du dégradé prune (pin sélectionné sur la carte)
+  danger: '#FF4D4F', // bordure des champs obligatoires restés vides
   onPrune: '#FFFFFF',
   onPruneSecondary: 'rgba(255,255,255,0.78)',
   pruneCell: 'rgba(255,255,255,0.12)',
