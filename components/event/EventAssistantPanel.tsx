@@ -62,6 +62,20 @@ const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessay
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Réglages audio de l'iPhone : lecture même en mode silencieux, et toujours par le haut-parleur
+// (pas l'écouteur), que le micro soit ouvert (recording) ou non
+const audioMode = (recording: boolean) =>
+  setAudioModeAsync({
+    allowsRecording: recording,
+    playsInSilentMode: true,
+    shouldRouteThroughEarpiece: false,
+  });
+
+// Messages de diagnostic dans le terminal d'Expo (seulement en développement)
+const debug = (...args: unknown[]) => {
+  if (__DEV__ && process.env.NODE_ENV !== 'test') console.log('[assistant]', ...args);
+};
+
 // Message d'erreur affiché. Le backend dit d'où vient la panne (OpenRouter, serveur MCP…).
 // Si la requête n'arrive même pas au backend, fetch lance une TypeError (« Network request failed »).
 export function errorMessage(e: unknown) {
@@ -134,7 +148,7 @@ export default function EventAssistantPanel({
       } catch {
         // enregistreur déjà libéré
       }
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      audioMode(false).catch(() => {});
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -167,8 +181,13 @@ export default function EventAssistantPanel({
     }
   }, [recorderState, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const playSound = (player: typeof micSound) => {
-    player.seekTo(0);
+  // Joue un son. Dans Expo Go, le fichier est téléchargé depuis l'ordinateur :
+  // on attend qu'il soit chargé (2 s au plus), sinon play() ne fait rien.
+  const playSound = async (player: typeof micSound, name: string) => {
+    for (let i = 0; i < 20 && !player.isLoaded; i++) await wait(100);
+    debug(`son ${name}`, player.isLoaded ? 'chargé' : 'PAS chargé');
+    player.volume = 1;
+    await player.seekTo(0);
     player.play();
   };
 
@@ -180,16 +199,17 @@ export default function EventAssistantPanel({
     const { granted } = await requestRecordingPermissionsAsync();
     if (!granted) return setError('Autorise le micro dans les réglages, ou remplis le formulaire.');
     try {
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      playSound(micSound);
+      await audioMode(false);
+      await playSound(micSound, 'ding');
       await wait(DING_MS);
       if (closed.current) return;
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audioMode(true);
       await recorder.prepareToRecordAsync();
       recorder.record();
       heard.current = { spoke: false, lastLoudMs: 0 };
       setStatus('recording');
-    } catch {
+    } catch (e) {
+      debug('micro', e);
       setError('Micro indisponible. Remplis le formulaire à la main.');
     }
   };
@@ -202,7 +222,7 @@ export default function EventAssistantPanel({
     try {
       await recorder.stop();
       // Micro rendu : sinon la voix de l'IA sort dans l'écouteur (iOS)
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      await audioMode(false);
       if (!send) return setError(NOTHING_HEARD);
       if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
       if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
@@ -223,8 +243,10 @@ export default function EventAssistantPanel({
   // Envoie ce qui a été dit, avec toute la conversation et le formulaire actuel
   const ask = async (content: string) => {
     // La conversation alterne utilisateur / IA : 29 derniers messages = elle commence par l'utilisateur
-    const sent = [...messages.current, { role: 'user' as const, content: content.slice(0, MAX_LENGTH) }]
-      .slice(-(MAX_MESSAGES - 1));
+    const sent = [
+      ...messages.current,
+      { role: 'user' as const, content: content.slice(0, MAX_LENGTH) },
+    ].slice(-(MAX_MESSAGES - 1));
     setStatus('thinking');
     try {
       const data = await apiRequest<AssistantResponse>('/ai/event-assistant', {
@@ -240,15 +262,25 @@ export default function EventAssistantPanel({
 
       // Plus rien ne manque : carillon, et on n'écoute plus. Sinon on réécoute après la question.
       const finished = data.missing?.length === 0;
-      if (finished) playSound(doneSound);
+      if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
       const next = () => {
         if (!finished) listen();
       };
       if (latest.current.muted) return next();
       const speak = () => {
-        if (!closed.current) Speech.speak(data.reply, { language: 'fr-FR', onDone: next });
+        if (closed.current) return;
+        Speech.speak(data.reply, {
+          language: 'fr-FR',
+          volume: 1,
+          // Session audio à part pour la voix (iPhone) : celle de l'app vient de servir au micro
+          useApplicationAudioSession: false,
+          onStart: () => debug('voix : début'),
+          onError: (e) => debug('voix : erreur', e),
+          onDone: next,
+        });
       };
-      if (finished) setTimeout(speak, 900); // la voix après le carillon
+      if (finished)
+        setTimeout(speak, 900); // la voix après le carillon
       else speak();
     } catch (e) {
       setError(errorMessage(e));

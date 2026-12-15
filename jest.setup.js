@@ -62,7 +62,12 @@ jest.mock('expo-audio', () => {
     record: jest.fn(),
     stop: jest.fn(async () => {}),
   };
-  const mockPlayer = { play: jest.fn(), seekTo: jest.fn(async () => {}) };
+  const mockPlayer = {
+    isLoaded: true,
+    volume: 1,
+    play: jest.fn(),
+    seekTo: jest.fn(async () => {}),
+  };
   // État de l'enregistreur partagé avec les écrans affichés (le hook se met à jour quand on le change)
   let state = { metering: -160, durationMillis: 0 };
   const listeners = new Set();
