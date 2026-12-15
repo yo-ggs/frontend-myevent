@@ -30,11 +30,11 @@ import {
   Glass,
   Header,
   Icon,
-  MarqueeText,
   Screen,
   Segmented,
   Wave,
 } from '../../components/ui';
+import VisibilityOption from '../../components/event/VisibilityOption';
 import EventAssistantPanel, {
   AskedField,
   EventDraft,
@@ -767,58 +767,33 @@ export default function CreateEventScreen() {
         </Modal>
       </View>
 
-      {/* Public / Privé */}
-      <View onLayout={remember('visibility')} style={styles.row}>
+      {/* Public / Privé : les mêmes boutons que dans « Modifier l'event » */}
+      <View onLayout={remember('visibility')} style={styles.visibilityRow}>
         {(
           [
-            {
-              value: 'public',
-              icon: 'unlock',
-              label: 'Public',
-              hint: 'Visible dans Explorer',
-            },
-            {
-              value: 'private',
-              icon: 'lock',
-              label: 'Privé',
-              hint: 'Sur invitation',
-            },
+            { value: 'public', icon: 'unlock', title: 'Public', hint: 'Visible dans Explorer' },
+            { value: 'private', icon: 'lock', title: 'Privé', hint: 'Sur invitation' },
           ] as const
-        ).map((v) => {
-          const active = visibility === v.value;
-          return (
-            <Pressable
-              key={v.value}
-              style={styles.half}
+        ).map((v) => (
+          <AiHighlight
+            key={v.value}
+            on={visibility === v.value && !!aiFilled.visibility}
+            waveKey={aiFilled.visibility}
+            rounded={radius.m}
+            style={styles.visibilityChoice}
+          >
+            <VisibilityOption
+              active={visibility === v.value}
+              icon={v.icon}
+              title={v.title}
+              hint={v.hint}
               onPress={() => {
                 setVisibility(v.value);
                 unmarkAi('visibility');
               }}
-              accessibilityRole='button'
-              accessibilityState={{ selected: active }}
-            >
-              <AiHighlight on={active && !!aiFilled.visibility} waveKey={aiFilled.visibility}>
-                <Glass
-                  rounded={radius.l}
-                  style={[styles.visibility, active && styles.visibilityActive]}
-                >
-                  <Icon name={v.icon} size={20} color={active ? colors.rose : colors.text} />
-                  <View style={{ flex: 1 }}>
-                    <AppText variant='cardTitle' style={styles.visibilityTitle}>
-                      {v.label}
-                    </AppText>
-                    {/* Texte trop long pour la case : il défile */}
-                    <View style={{ flexDirection: 'row' }}>
-                      <MarqueeText variant='small' align='left' style={styles.visibilityHint}>
-                        {v.hint}
-                      </MarqueeText>
-                    </View>
-                  </View>
-                </Glass>
-              </AiHighlight>
-            </Pressable>
-          );
-        })}
+            />
+          </AiHighlight>
+        ))}
       </View>
 
       {error !== '' && (
@@ -858,6 +833,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.rose,
   },
   half: { flex: 1 },
+  visibilityRow: { flexDirection: 'row', gap: 8 }, // comme dans « Modifier l'event »
+  visibilityChoice: { flex: 1, flexDirection: 'row' }, // le bouton prend toute la moitié
   section: { gap: 14 }, // un bloc de plusieurs éléments, espacés comme le reste de l'écran
   // Vide : même hauteur que le champ du nom (48 px) ; elle grandit avec le texte
   descriptionBox: {
@@ -896,17 +873,6 @@ const styles = StyleSheet.create({
   },
   chipsBox: { padding: 6 },
   chips: { flexDirection: 'row', gap: 8 },
-  visibility: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  visibilityActive: {
-    borderColor: colors.rose,
-    borderWidth: 2,
-  },
   error: { color: colors.rose, textAlign: 'center' },
   customTypeBox: {
     height: 38,
@@ -944,8 +910,6 @@ const styles = StyleSheet.create({
   suggestionSectionHint: { paddingHorizontal: 14, paddingBottom: 4, color: colors.textSecondary },
   placeHint: { color: colors.textSecondary, marginTop: -6, paddingHorizontal: 4 },
   suggestionName: { fontFamily: fonts.bodyMedium },
-  visibilityTitle: { fontSize: 18, lineHeight: 22 },
-  visibilityHint: { color: colors.textSecondary },
   missing: { borderColor: colors.danger, borderWidth: 1.5 }, // champ obligatoire resté vide
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   modalBackdrop: {
