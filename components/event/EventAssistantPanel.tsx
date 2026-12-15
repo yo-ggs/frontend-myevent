@@ -219,6 +219,7 @@ export default function EventAssistantPanel({
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const recorderState = useAudioRecorderState(recorder, 150); // volume et durée, toutes les 150 ms
   const micSound = useAudioPlayer(require('../../assets/sounds/mic-on.wav'));
+  const micOffSound = useAudioPlayer(require('../../assets/sounds/mic-off.wav')); // fin de l'écoute
   const doneSound = useAudioPlayer(require('../../assets/sounds/done.wav'));
   const voice = useAudioPlayer(null); // la voix de l'IA : un fichier MP3 par phrase
 
@@ -386,6 +387,7 @@ export default function EventAssistantPanel({
     try {
       await recorder.stop();
       await audioMode(false).catch((e) => debug('réglage audio', e)); // retour en mode lecture
+      playSound(micOffSound, 'fin d’écoute').catch((e) => debug('fin d’écoute', e)); // micro fermé
       debug(send ? 'envoi' : 'rien entendu');
       if (!send) return setError(NOTHING_HEARD);
       if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
@@ -450,9 +452,10 @@ export default function EventAssistantPanel({
     if (data.cover) return makeCover(data.cover, current);
 
     // Lieu à choisir : après la question, le micro attend le choix dans la liste (ou un appui).
-    // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
+    // L'IA pose une question (un « ? » n'importe où : « Tu veux une photo ? Décris-moi l'image. »)
+    // ou il manque encore un champ : on réécoute après la question.
     // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
-    const asking = reply.trim().endsWith('?') || (data.missing?.length ?? 0) > 0;
+    const asking = reply.includes('?') || (data.missing?.length ?? 0) > 0;
     const finished = !choosing && !asking;
     if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
     const next = () => {

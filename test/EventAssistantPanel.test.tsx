@@ -290,9 +290,36 @@ test('plus rien ne manque → carillon, et le micro ne se relance pas', async ()
   await sayThenStop();
 
   expect(await screen.findByText(READY)).toBeOnTheScreen();
-  expect(mockPlayer.play).toHaveBeenCalledTimes(2); // ding + carillon
+  expect(mockPlayer.play).toHaveBeenCalledTimes(3); // ding + fin d'écoute + carillon
   await waitFor(() => expect(spoken()).toEqual([READY])); // la voix après le carillon
   expect(mockRecorder.record).toHaveBeenCalledTimes(1);
+});
+
+test('question qui ne finit pas par « ? » (photo) → pas de carillon, le micro réécoute', async () => {
+  const PHOTO = 'Tu veux que je génère une photo de couverture ? Décris-moi l’image.';
+  mockReply(PHOTO, DRAFT, []); // plus rien ne manque, mais l'IA pose encore une question
+  await renderPanel();
+
+  await sayThenStop();
+
+  expect(await screen.findByText(PHOTO)).toBeOnTheScreen();
+  await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
+  expect(mockPlayer.play).toHaveBeenCalledTimes(3); // ding, fin d'écoute, ding (pas de carillon)
+});
+
+test('fin de l’écoute → petit son (le micro est fermé)', async () => {
+  // L'accueil finit ; la question reste en cours de lecture (le micro ne se relance pas encore)
+  mockVoice.play.mockImplementationOnce(ExpoAudio.mockVoiceFinished).mockImplementation(() => {});
+  mockReply(QUESTION, DRAFT, ['visibility']);
+  await renderPanel();
+  await screen.findByText('Je t’écoute…');
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1); // le ding
+
+  await micLevel(-20, 1000);
+  await micLevel(-60, 3000);
+
+  await waitFor(() => expect(mockPlayer.play).toHaveBeenCalledTimes(2)); // + fin d'écoute
+  expect(mockRecorder.stop).toHaveBeenCalled();
 });
 
 // ---------- Lieu à choisir dans la liste ----------
@@ -321,7 +348,7 @@ test('lieu à choisir → le micro attend le choix ; l’adresse choisie part en
   expect(onAsk).toHaveBeenCalledWith('place'); // l'écran défile jusqu'à la liste des adresses
   await waitFor(() => expect(spoken()).toEqual([CHOOSE])); // la question est lue…
   expect(mockRecorder.record).toHaveBeenCalledTimes(1); // … mais le micro ne se relance pas
-  expect(mockPlayer.play).toHaveBeenCalledTimes(1); // le ding, pas de carillon
+  expect(mockPlayer.play).toHaveBeenCalledTimes(2); // ding + fin d'écoute, pas de carillon
 
   mockAssistant(200, { result: true, heard: null, reply: READY, draft: DRAFT, missing: [] });
   await choose({ text: '14 Rue Crespin du Gast 75011 Paris', free: false, at: 1 });
