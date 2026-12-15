@@ -42,7 +42,7 @@ jest.mock('expo-file-system', () => ({
 }));
 
 const HEARD = 'Un apéro de Noël le 20 décembre';
-const GREETING = 'Donne-moi le nom, la date, l’heure et le lieu de ton event !';
+const GREETING = 'Hello ! Donne-moi le nom, la date, l’heure et le lieu de ton event !';
 
 // Fausse réponse de POST /ai/speech : la phrase lue, en MP3 (base64)
 const voiceAnswer = () => ({

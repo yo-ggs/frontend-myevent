@@ -97,7 +97,7 @@ const STATUS_TEXT: Record<Status, string> = {
   drawing: 'Ça prend une dizaine de secondes.',
 };
 
-const GREETING = 'Donne-moi le nom, la date, l’heure et le lieu de ton event !';
+const GREETING = 'Hello ! Donne-moi le nom, la date, l’heure et le lieu de ton event !';
 // L'accueil lu par la voix de l'IA, enregistré une fois pour toutes (rien à demander au backend)
 const GREETING_VOICE = require('../../assets/sounds/greeting.mp3');
 const DRAWING_TEXT = 'Je dessine ta photo…';
