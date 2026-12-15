@@ -74,13 +74,17 @@ jest.mock('expo/fetch', () => ({
   fetch: (...args: unknown[]) => mockFetch(...args),
 }));
 
-// La photo est envoyée avec File (expo-file-system) : faux fichier qui garde son uri
+// La photo est envoyée avec File (expo-file-system) : faux fichier qui garde son uri.
+// La photo dessinée par l'IA est écrite dans le cache (new File(Paths.cache, nom), puis write).
 jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
   File: class {
     uri: string;
-    constructor(uri: string) {
-      this.uri = uri;
+    constructor(...parts: string[]) {
+      this.uri = parts.join('/');
     }
+    create() {}
+    async write() {}
   },
 }));
 
@@ -648,6 +652,7 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
     title: 'Apéro',
     format: 'inPerson',
     visibility: 'private',
+    hasPhoto: false,
   });
 
   // Les champs sont remplis, et ceux qui ont changé sont entourés de rose :
@@ -715,4 +720,61 @@ test('assistant IA → type hors liste dans « Personnaliser » ; lieu à choisi
   await screen.findByPlaceholderText('Nom de l’event…');
   expect(sentFields().fields).toMatchObject({ type: 'Baptême', place: 'Chez Tati' });
   expect(sentFields().fields.address).toBeUndefined();
+});
+
+test('assistant IA → photo demandée : vague sur la couverture pendant le dessin, puis la photo part avec « Créer »', async () => {
+  let finishDrawing = (_value: object) => {};
+  mockFetch.mockImplementation((url: string) => {
+    if (url.endsWith('/ai/cover-image')) {
+      // Le dessin prend du temps : la réponse arrive quand le test appelle finishDrawing
+      return new Promise((resolve) => {
+        finishDrawing = resolve;
+      });
+    }
+    const body = url.endsWith('/ai/event-assistant')
+      ? {
+          result: true,
+          heard: 'Des amis qui trinquent',
+          reply: 'Je dessine ta photo…',
+          draft: {
+            title: 'Apéro à Lyon',
+            type: 'apero',
+            date: new Date(2030, 11, 20, 19, 0).toISOString(),
+            format: 'inPerson',
+            address: 'Lyon',
+            visibility: 'private',
+          },
+          missing: [],
+          cover: 'Des amis qui trinquent',
+        }
+      : { result: true, event: { _id: 'evt9', title: 'Apéro à Lyon' } };
+    return Promise.resolve({ ok: true, status: 200, json: async () => body });
+  });
+  await renderScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Remplir avec l’IA' }));
+  await screen.findByText('Je t’écoute…');
+  await act(() => ExpoAudio.mockRecorderState({ metering: -20, durationMillis: 1000 }));
+  await act(() => ExpoAudio.mockRecorderState({ metering: -60, durationMillis: 3000 }));
+
+  // Pendant le dessin : la couverture l'annonce, avec une vague
+  expect(await screen.findByText('L’IA dessine ta photo…')).toBeOnTheScreen();
+  expect(JSON.parse(assistantFields().form)).toMatchObject({ hasPhoto: false });
+
+  await act(async () =>
+    finishDrawing({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: true, image: { mimeType: 'image/jpeg', base64: 'QUJD' } }),
+    }),
+  );
+
+  // La photo est en couverture, entourée de rose comme les champs remplis par l'IA
+  expect(await screen.findByText('Voilà ta photo ! Tu en veux une autre ?')).toBeOnTheScreen();
+  expect(screen.queryByText('L’IA dessine ta photo…')).toBeNull();
+  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(6); // nom, date, heure, type, lieu, photo
+
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields.coverImage).toBeDefined(); // la photo dessinée part avec l'event
 });

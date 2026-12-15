@@ -17,12 +17,19 @@ jest.mock('expo/fetch', () => ({
   fetch: (...args: unknown[]) => mockUploadFetch(...args),
 }));
 
-// L'enregistrement est envoyé avec File (expo-file-system) : faux fichier qui garde son uri
+// L'enregistrement est envoyé avec File (expo-file-system) : faux fichier qui garde son uri.
+// La photo dessinée par l'IA est écrite dans le cache : new File(Paths.cache, nom), puis write.
+const mockWrite = jest.fn();
 jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
   File: class {
     uri: string;
-    constructor(uri: string) {
-      this.uri = uri;
+    constructor(...parts: string[]) {
+      this.uri = parts.join('/');
+    }
+    create() {}
+    write(...args: unknown[]) {
+      return mockWrite(...args);
     }
   },
 }));
@@ -58,10 +65,12 @@ const READY = 'C’est prêt ! Ajoute une photo si tu veux, puis appuie sur Cré
 
 const onDraft = jest.fn();
 const onClose = jest.fn();
+const onDrawing = jest.fn();
+const onCover = jest.fn();
 
 // Le panneau s'ouvre : il écoute tout de suite.
 // choose(…) : l'utilisateur touche un lieu dans la liste du formulaire.
-const renderPanel = async (form = {}) => {
+const renderPanel = async (form: object = {}) => {
   const store = configureStore({
     reducer: { user },
     preloadedState: {
@@ -74,6 +83,8 @@ const renderPanel = async (form = {}) => {
         form={form}
         onDraft={onDraft}
         placeChoice={placeChoice}
+        onDrawing={onDrawing}
+        onCover={onCover}
         onClose={onClose}
       />
     </Provider>
@@ -299,6 +310,87 @@ test('un choix dans la liste quand l’IA ne l’attend pas → rien n’est env
   await choose({ text: 'Chez moi', free: true, at: 1 });
 
   expect(mockUploadFetch).not.toHaveBeenCalled();
+});
+
+// ---------- Photo de couverture dessinée par l'IA ----------
+
+const DESCRIPTION = 'Des amis qui trinquent sur une terrasse';
+const DRAWING = 'Je dessine ta photo…';
+const answer = (status: number, body: object) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => body,
+});
+// 1er envoi : l'IA demande une photo (cover) ; 2e envoi : POST /ai/cover-image
+const mockCover = (coverAnswer: ReturnType<typeof answer>) =>
+  mockUploadFetch
+    .mockResolvedValueOnce(
+      answer(200, {
+        result: true,
+        heard: 'Oui, ' + DESCRIPTION,
+        reply: DRAWING,
+        draft: null,
+        missing: null,
+        cover: DESCRIPTION,
+      }),
+    )
+    .mockResolvedValueOnce(coverAnswer);
+
+test('photo demandée → dessinée, enregistrée, mise en couverture ; « Tu en veux une autre ? » et le micro réécoute', async () => {
+  (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
+  mockCover(answer(200, { result: true, image: { mimeType: 'image/jpeg', base64: 'QUJD' } }));
+  await renderPanel({ title: 'Apéro à Lyon', type: 'apero', hasPhoto: false });
+
+  await sayThenStop();
+
+  expect(await screen.findByText('Voilà ta photo ! Tu en veux une autre ?')).toBeOnTheScreen();
+  // La demande d'image : la description, le titre et le type, en JSON
+  const [url, options] = mockUploadFetch.mock.calls[1];
+  expect(url).toBe('http://backend.test/ai/cover-image');
+  expect(JSON.parse(options.body)).toEqual({
+    description: DESCRIPTION,
+    title: 'Apéro à Lyon',
+    type: 'apero',
+  });
+  // L'image est écrite dans un fichier, qui devient la couverture du formulaire
+  expect(mockWrite).toHaveBeenCalledWith('QUJD', { encoding: 'base64' });
+  expect(onCover).toHaveBeenCalledWith(
+    expect.stringMatching(/^file:\/\/\/cache\/cover-\d+\.jpeg$/),
+  );
+  expect(onDrawing.mock.calls).toEqual([[true], [false]]);
+  expect(Speech.speak).toHaveBeenCalledWith(DRAWING, expect.anything());
+  await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
+
+  // Le message suivant renvoie la conversation : « Je dessine… » y est remplacé par la question
+  mockReply(READY, null, null, 'Non merci');
+  await micLevel(-20, 1000);
+  await micLevel(-60, 3000);
+  await waitFor(() => expect(mockUploadFetch).toHaveBeenCalledTimes(3));
+  expect(sent(2).messages.at(-1)).toEqual({
+    role: 'assistant',
+    content: 'Voilà ta photo ! Tu en veux une autre ?',
+  });
+});
+
+test('photo en panne → message clair, pas de couverture, « Tu veux que je réessaie ? »', async () => {
+  mockCover(
+    answer(502, {
+      result: false,
+      error: 'L’image n’a pas pu être dessinée. Réessaie, ou choisis une photo.',
+    }),
+  );
+  await renderPanel();
+
+  await sayThenStop();
+
+  expect(
+    await screen.findByText('L’image n’a pas pu être dessinée. Réessaie, ou choisis une photo.'),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText('La photo n’a pas pu être dessinée. Tu veux que je réessaie ?'),
+  ).toBeOnTheScreen();
+  expect(onCover).not.toHaveBeenCalled();
+  expect(onDrawing.mock.calls).toEqual([[true], [false]]);
 });
 
 test('voix coupée → la question s’affiche sans être lue, et le micro réécoute', async () => {

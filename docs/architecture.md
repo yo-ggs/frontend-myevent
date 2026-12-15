@@ -216,6 +216,13 @@ Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en bouc
    - le choix (`placeChoice`, donné au panneau par le formulaire) part à l'IA **en texte** (`POST /ai/event-assistant` en JSON) : « J'ai choisi l'adresse … » ou « Je garde « … » comme lieu ». L'IA continue avec ce qui manque, ou « C'est prêt ! ».
 
    Un lieu pas encore choisi n'est pas envoyé dans `form` : pour l'IA, un lieu présent dans le formulaire est un lieu choisi. Un appui sur le micro répond à la voix à la place de la liste.
+8. **Photo de couverture dessinée par l'IA** : quand tout est rempli et qu'il n'y a pas de photo (`form.hasPhoto` vaut `false`), l'IA demande « Tu veux que je génère une photo de couverture ? Décris-moi l'image. ». Si l'utilisateur décrit une image, la réponse contient `cover` (la description) et le panneau :
+   - dit « Je dessine ta photo… » ; le panneau devient rose avec la vague, et la couverture du formulaire affiche « L'IA dessine ta photo… » avec une vague (`onDrawing`) ;
+   - appelle `POST /ai/cover-image` (`{ description, title, type }`, environ 10 s), et écrit l'image reçue (base64) dans un fichier du cache (`new File(Paths.cache, …)`, `expo-file-system`) ;
+   - donne ce fichier au formulaire (`onCover`) : il devient la photo, entourée de rose comme un champ rempli par l'IA, et part avec `POST /events` comme une photo de la galerie ;
+   - dit « Voilà ta photo ! Tu en veux une autre ? » et réécoute. Dans la conversation renvoyée au backend, cette question remplace « Je dessine ta photo… ».
+
+   Choisir une photo à la main enlève la bordure rose. En cas de panne, le message du backend s'affiche et l'IA demande « Tu veux que je réessaie ? ».
 
 Les consignes de l'IA (pas de reformulation, titre inventé s'il manque, une courte question sur ce qui manque) sont dans `modules/eventAssistant.js` du backend.
 

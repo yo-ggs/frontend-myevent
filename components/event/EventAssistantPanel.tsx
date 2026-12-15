@@ -11,7 +11,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import * as Speech from 'expo-speech';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
 import { AppText, Icon, IconButton, Wave } from '../ui';
@@ -31,6 +31,7 @@ export type EventDraft = {
   onlineUrl?: string;
   visibility?: 'public' | 'private';
   showGuestList?: boolean;
+  hasPhoto?: boolean; // formulaire seulement : une photo de couverture est déjà là
 };
 
 // Un lieu choisi dans la liste du formulaire : une adresse, ou le texte gardé tel quel (free)
@@ -43,6 +44,7 @@ type AssistantResponse = {
   reply: string | null;
   draft: EventDraft | null;
   missing: string[] | null;
+  cover?: string; // l'IA a demandé une photo : sa description, à dessiner avec POST /ai/cover-image
 };
 
 // Même limite que la route POST /ai/event-assistant : 30 messages. On envoie les 28 derniers
@@ -58,17 +60,21 @@ const MAX_RECORDING_MS = 30000; // au plus 30 s par message
 const DING_MS = 350; // le ding joue avant d'ouvrir le micro (sinon il serait enregistré)
 
 // Ce que fait l'assistant en ce moment (affiché sous la question)
-type Status = 'idle' | 'recording' | 'thinking' | 'choosing';
+type Status = 'idle' | 'recording' | 'thinking' | 'choosing' | 'drawing';
 const STATUS_TEXT: Record<Status, string> = {
   idle: '',
   recording: 'Je t’écoute…',
   thinking: 'Je réfléchis…',
   choosing: 'Touche ton choix dans la liste, ou appuie sur le micro.',
+  drawing: 'Ça prend une dizaine de secondes.',
 };
 
 const GREETING = 'Décris-nous ton event !';
+const DRAWING_TEXT = 'Je dessine ta photo…';
 const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessayer.';
 const LOST_REPLY = 'Je me suis un peu perdu. Peux-tu me redire ce que tu veux ?';
+const COVER_DONE = 'Voilà ta photo ! Tu en veux une autre ?';
+const COVER_FAILED = 'La photo n’a pas pu être dessinée. Tu veux que je réessaie ?';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -96,10 +102,10 @@ export function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'L’assistant est indisponible pour le moment.';
 }
 
-// Un envoi au backend (POST /ai/event-assistant) : en multipart pour la voix, en JSON pour du texte
-async function askAssistant(token: string, body: FormData | string) {
+// Un envoi au backend (POST /ai/…) : en multipart pour la voix, en JSON pour du texte
+async function postAi(path: string, token: string, body: FormData | string) {
   if (!BACKEND_URL) throw new Error('Adresse du backend manquante (EXPO_PUBLIC_BACKEND_URL).');
-  const response = await fetch(`${BACKEND_URL}/ai/event-assistant`, {
+  const response = await fetch(`${BACKEND_URL}/ai/${path}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -111,8 +117,11 @@ async function askAssistant(token: string, body: FormData | string) {
   if (!response.ok || !data?.result) {
     throw new Error(data?.error ?? `L’assistant ne répond pas (HTTP ${response.status}).`);
   }
-  return data as AssistantResponse;
+  return data;
 }
+
+const askAssistant = (token: string, body: FormData | string): Promise<AssistantResponse> =>
+  postAi('event-assistant', token, body);
 
 // À la voix : l'enregistrement, la conversation d'avant et le formulaire.
 // Le backend transcrit, puis l'IA répond.
@@ -122,6 +131,18 @@ function askByVoice(uri: string, token: string, messages: Message[], form: Event
   formData.append('messages', JSON.stringify(messages));
   formData.append('form', JSON.stringify(form));
   return askAssistant(token, formData);
+}
+
+// La photo de couverture dessinée par l'IA (~10 s), enregistrée dans un fichier du téléphone :
+// le formulaire l'envoie ensuite comme une photo de la galerie. Renvoie l'adresse du fichier.
+async function drawCover(token: string, description: string, form: EventDraft) {
+  const { title, type } = form;
+  const data = await postAi('cover-image', token, JSON.stringify({ description, title, type }));
+  const { mimeType, base64 } = data.image as { mimeType: string; base64: string };
+  const file = new File(Paths.cache, `cover-${Date.now()}.${mimeType.split('/')[1] ?? 'jpeg'}`);
+  file.create({ overwrite: true });
+  await file.write(base64, { encoding: 'base64' });
+  return file.uri;
 }
 
 // En texte : le choix fait dans la liste des adresses (« J'ai choisi l'adresse … »)
@@ -140,11 +161,15 @@ export default function EventAssistantPanel({
   form,
   onDraft,
   placeChoice,
+  onDrawing,
+  onCover,
   onClose,
 }: {
   form: EventDraft; // ce qui est déjà rempli dans le formulaire
   onDraft: (draft: EventDraft) => boolean | void; // true : lieu à choisir dans la liste
   placeChoice?: PlaceChoice | null; // dernier lieu choisi dans la liste
+  onDrawing?: (drawing: boolean) => void; // l'IA dessine la photo de couverture (ou a fini)
+  onCover?: (uri: string) => void; // la photo dessinée, dans un fichier du téléphone
   onClose: () => void;
 }) {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -163,8 +188,8 @@ export default function EventAssistantPanel({
   // Valeurs lues par les fonctions qui s'enchaînent (écoute → envoi → voix → écoute…) :
   // un ref donne toujours la valeur actuelle, même dans une fonction créée plus tôt.
   const messages = useRef<Message[]>([]); // la conversation (pas affichée)
-  const latest = useRef({ form, onDraft, muted });
-  latest.current = { form, onDraft, muted };
+  const latest = useRef({ form, onDraft, onDrawing, onCover, muted });
+  latest.current = { form, onDraft, onDrawing, onCover, muted };
   const closed = useRef(false); // panneau fermé : on ne relance plus rien
   const stopping = useRef(false); // arrêt de l'enregistrement en cours
   const heard = useRef({ spoke: false, lastLoudMs: 0 }); // a-t-on parlé, et quand pour la dernière fois
@@ -324,6 +349,9 @@ export default function EventAssistantPanel({
     const current = ++turn.current;
     setStatus(choosing ? 'choosing' : 'idle');
 
+    // Photo demandée : « Je dessine ta photo… » est lu pendant le dessin, puis on réécoute
+    if (data.cover) return makeCover(data.cover, current);
+
     // Lieu à choisir : après la question, le micro attend le choix dans la liste (ou un appui).
     // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
     // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
@@ -350,12 +378,45 @@ export default function EventAssistantPanel({
     else speak();
   };
 
+  // Lit une phrase (sauf voix coupée), puis then()
+  const say = (text: string, then: () => void) => {
+    if (latest.current.muted) return then();
+    Speech.speak(text, { language: 'fr-FR', volume: 1, onDone: then });
+  };
+
+  // Dessine la photo décrite, la met en couverture, puis « Tu en veux une autre ? » et on réécoute.
+  // La réponse de l'IA (« Je dessine… ») est remplacée dans la conversation par ce qui s'est passé.
+  const makeCover = async (description: string, current: number) => {
+    setStatus('drawing');
+    latest.current.onDrawing?.(true);
+    say(DRAWING_TEXT, () => {});
+    let next = COVER_DONE;
+    try {
+      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      const uri = await drawCover(token, description, latest.current.form);
+      if (closed.current) return;
+      latest.current.onCover?.(uri);
+    } catch (e) {
+      next = COVER_FAILED;
+      setError(errorMessage(e));
+    } finally {
+      latest.current.onDrawing?.(false);
+    }
+    if (closed.current || current !== turn.current) return;
+    messages.current = [...messages.current.slice(0, -1), { role: 'assistant', content: next }];
+    setQuestion(next);
+    setStatus('idle');
+    say(next, () => {
+      if (current === turn.current) listen();
+    });
+  };
+
   const toggleMute = () => {
     if (!muted) Speech.stop();
     setMuted(!muted);
   };
 
-  const busy = status === 'thinking';
+  const busy = status === 'thinking' || status === 'drawing';
   const recording = status === 'recording';
 
   return (

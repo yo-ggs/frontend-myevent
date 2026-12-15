@@ -57,7 +57,7 @@ const TYPES = [
 ];
 
 // Les champs que l'assistant IA peut remplir (bordure rose + vague, jusqu'à une modification à la main)
-type AiField = 'title' | 'day' | 'time' | 'type' | 'format' | 'place' | 'visibility';
+type AiField = 'title' | 'day' | 'time' | 'type' | 'format' | 'place' | 'visibility' | 'photo';
 const CUSTOM_TYPE_MAX = 30; // longueur max d'un type « Autre » (fenêtre « Nouveau type »)
 
 // La date de l'event : le jour choisi + l'heure choisie
@@ -127,6 +127,7 @@ export default function CreateEventScreen() {
   const [assistantOpen, setAssistantOpen] = useState(false); // panneau de l'assistant IA ouvert
   // Dernier lieu choisi dans la liste : l'assistant IA, s'il attend ce choix, reprend la conversation
   const [placeChoice, setPlaceChoice] = useState<PlaceChoice | null>(null);
+  const [drawingCover, setDrawingCover] = useState(false); // l'IA dessine la photo de couverture
   // Champs remplis par l'IA → numéro de son passage (un nouveau numéro rejoue la vague)
   const [aiFilled, setAiFilled] = useState<Partial<Record<AiField, number>>>({});
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
@@ -238,7 +239,16 @@ export default function CreateEventScreen() {
       mediaTypes: ['images'],
       quality: 0.8,
     });
-    if (!result.canceled) setPhoto(result.assets[0]);
+    if (!result.canceled) {
+      unmarkAi('photo');
+      setPhoto(result.assets[0]);
+    }
+  };
+
+  // Photo dessinée par l'IA : un fichier du téléphone, envoyé comme une photo de la galerie
+  const applyCover = (uri: string) => {
+    setPhoto({ uri, width: 0, height: 0, mimeType: 'image/jpeg' });
+    setAiFilled((current) => ({ ...current, photo: Date.now() }));
   };
 
   // Réponse du sélecteur de date ou d'heure
@@ -274,6 +284,7 @@ export default function CreateEventScreen() {
       }),
     ...(day && time && { date: combineDayTime(day, time).toISOString() }),
     ...(placeReady && place.trim() && { [placeField]: place.trim() }),
+    hasPhoto: !!photo,
   };
 
   // L'assistant IA renvoie le brouillon complet (draft) : on remplit les champs avec.
@@ -452,6 +463,7 @@ export default function CreateEventScreen() {
     setAssistantOpen(false);
     setAiFilled({});
     setPlaceChoice(null);
+    setDrawingCover(false);
   }
 
   // Champs obligatoires encore vides après un appui sur « Créer » : bordure rouge
@@ -475,6 +487,8 @@ export default function CreateEventScreen() {
               form={assistantForm}
               onDraft={applyDraft}
               placeChoice={placeChoice}
+              onDrawing={setDrawingCover}
+              onCover={applyCover}
               onClose={() => setAssistantOpen(false)}
             />
           )}
@@ -505,23 +519,33 @@ export default function CreateEventScreen() {
         }
       />
 
-      {/* Photo de couverture : même format que sur la page de l'event */}
-      <Pressable
-        onPress={choosePhoto}
-        accessibilityRole='button'
-        style={[styles.cover, photo && styles.coverWithPhoto]}
-      >
-        {photo ? (
-          <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
-        ) : (
-          <View style={styles.row}>
-            <Icon name='image' size={18} color={colors.textSecondary} />
-            <AppText variant='small' style={{ color: colors.textSecondary }}>
-              Photo de couverture
-            </AppText>
-          </View>
-        )}
-      </Pressable>
+      {/* Photo de couverture : même format que sur la page de l'event.
+          L'IA peut la dessiner : une vague passe pendant le dessin, puis bordure rose. */}
+      <AiHighlight on={!!aiFilled.photo} waveKey={aiFilled.photo}>
+        <Pressable
+          onPress={choosePhoto}
+          disabled={drawingCover}
+          accessibilityRole='button'
+          accessibilityLabel='Photo de couverture'
+          style={[styles.cover, photo && styles.coverWithPhoto]}
+        >
+          {photo ? (
+            <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
+          ) : (
+            <View style={styles.row}>
+              <Icon
+                name={drawingCover ? 'sparkle' : 'image'}
+                size={18}
+                color={colors.textSecondary}
+              />
+              <AppText variant='small' style={{ color: colors.textSecondary }}>
+                {drawingCover ? 'L’IA dessine ta photo…' : 'Photo de couverture'}
+              </AppText>
+            </View>
+          )}
+          {drawingCover && <Wave loop />}
+        </Pressable>
+      </AiHighlight>
 
       {/* Nom */}
       <AiHighlight on={!!aiFilled.title} waveKey={aiFilled.title}>
