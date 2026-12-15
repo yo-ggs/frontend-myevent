@@ -2,6 +2,7 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
+import { BURST, CONFETTI } from '../components/ui/logoShapes';
 import app from '../reducers/app';
 import { StackNavigator } from '../App';
 
@@ -163,6 +164,30 @@ test('Notifs synchronise les lectures et ouvre l’événement associé', async 
         ['PUT', 'PATCH'].includes(options?.method ?? ''),
       ),
     ).toHaveLength(3);
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('Accueil : un appui sur le petit logo lui fait jeter ses confettis, sans bloquer la page', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, notifications: [], events: [] }),
+  } as Response);
+  // Nombre de morceaux du logo : cornet + confettis, et les billes en plus pendant l'explosion
+  const logoPieces = () => screen.getByRole('image', { name: 'myEvent' }).children.length;
+  try {
+    await renderWithState('abc123', true);
+    await screen.findByText('Salut !');
+    expect(logoPieces()).toBe(1 + CONFETTI.length);
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('button', { name: 'Confettis' }));
+    expect(logoPieces()).toBe(1 + CONFETTI.length + BURST.length); // les billes jaillissent
+
+    // Pas de fenêtre par-dessus : les autres boutons de la page marchent toujours
+    await user.press(screen.getByText('Rechercher un event'));
+    expect(await screen.findByPlaceholderText(/Rechercher/)).toBeOnTheScreen();
   } finally {
     fetchMock.mockRestore();
   }

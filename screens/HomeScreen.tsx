@@ -178,6 +178,7 @@ export default function HomeScreen() {
   const [archivesOpen, setArchivesOpen] = useState(false);
   const [archiveFilter, setArchiveFilter] = useState<'organised' | 'participated'>('organised');
   const [loading, setLoading] = useState(true);
+  const [bursts, setBursts] = useState(0); // nombre d'appuis sur le logo (0 : pas encore touché)
   const [error, setError] = useState('');
 
   useFocusEffect(
@@ -261,7 +262,20 @@ export default function HomeScreen() {
           </AppText>
           <ScrollingTitle text={firstname ? `Salut ${firstname}` : 'Salut !'} />
         </View>
-        <LogoMark size={LOGO_SIZE} square={false} />
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel='Confettis'
+          onPress={() => setBursts((n) => n + 1)}
+        >
+          {/* Chaque appui change la key : le logo repart de zéro et lance ses confettis sur place,
+              sans fenêtre par-dessus l'écran (le reste de la page reste utilisable) */}
+          <LogoMark
+            key={bursts}
+            size={LOGO_SIZE}
+            square={false}
+            animation={bursts > 0 ? 'explosion' : 'popFloat'}
+          />
+        </Pressable>
       </View>
 
       <Button

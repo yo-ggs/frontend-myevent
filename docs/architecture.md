@@ -140,6 +140,7 @@ const [celebrate, setCelebrate] = useState(false);
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
 
 - **Transition** (compte, event) : on garde le résultat du backend dans un état (`newEmail`, `createdId`), qui sert aussi à rendre l'explosion visible (`visible={!!createdId}`). La navigation se fait dans `onFinish`, et l'état est remis à vide. Sinon, l'explosion resterait par-dessus l'écran suivant, car l'écran d'avant reste monté dans la pile.
+- **Accueil** : un appui sur le petit logo ne passe pas par `Explosion`. Le `LogoMark` lui-même rejoue `animation="explosion"` sur place (une `key` qui change à chaque appui le fait repartir de zéro). Pas de `Modal` : le reste de la page reste utilisable. Après l'explosion, les confettis restent posés, sans flottement.
 - L'explosion part **après** la réponse du backend, jamais avant : on ne fête pas une erreur. Elle ne part pas quand on passe à « Je ne participe pas », ni quand toutes les personnes étaient déjà invitées.
 - Les billes de l'explosion sont roses, violettes et pêche, **jamais blanches** : sans fond, elles seraient invisibles sur les écrans clairs.
 
