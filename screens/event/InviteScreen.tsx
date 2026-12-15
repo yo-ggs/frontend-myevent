@@ -317,8 +317,15 @@ export default function InviteScreen() {
         disabled={toInvite.length === 0}
       />
 
-      {/* Invitations envoyées : le logo explose par-dessus l'écran, sans fond */}
-      <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
+      {/* Invitations envoyées : le logo explose par-dessus l'écran, sans fond,
+          puis retour sur la page de modif de l'event */}
+      <Explosion
+        visible={celebrate}
+        onFinish={() => {
+          setCelebrate(false);
+          navigation.navigate('MyEvent', { eventId });
+        }}
+      />
     </Screen>
   );
 }

@@ -100,6 +100,7 @@ const searchCall = () =>
   (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => String(url).includes('/users/search'));
 
 beforeEach(() => {
+  mockNavigation.navigate.mockClear();
   mockParams = {
     eventId: 'evt1',
     title: 'Rooftop d’hiver',
@@ -287,8 +288,9 @@ test('Envoyer → POST /events/:id/invite, liste et champ vidés, boutons « Inv
   expect(invited).toHaveLength(2);
   invited.forEach((b) => expect(b).toBeDisabled());
 
-  // confettis par-dessus l'écran, sans fond
+  // confettis par-dessus l'écran, sans fond, puis retour sur la page de modif de l'event
   expect(explosionShown(false)).toBe(true);
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', { eventId: 'evt1' });
 });
 
 test('personne déjà participante → signalée et bloquée en « Invité »', async () => {
@@ -303,6 +305,7 @@ test('personne déjà participante → signalée et bloquée en « Invité »', 
   await search('ma'); // le champ a été vidé : on recherche à nouveau
   expect(button(/Invité/)).toBeDisabled();
   expect(explosionShown(false)).toBe(false); // personne de nouveau : pas de confettis
+  expect(mockNavigation.navigate).not.toHaveBeenCalled(); // on reste sur l'écran pour lire le message
 });
 
 test('à l’ouverture : les personnes déjà invitées en base sont en « Invité »', async () => {
