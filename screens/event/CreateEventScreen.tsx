@@ -70,7 +70,7 @@ async function searchAddresses(query: string): Promise<AddressSuggestion[]> {
 }
 type Visibility = 'public' | 'private';
 
-// Écran 04a « Nouvel event »
+// Écran 04a « Nouvel event » (formulaire), ouvert depuis l'onglet « Créer » → « Manuellement »
 export default function CreateEventScreen() {
   const navigation = useNavigation();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -221,7 +221,7 @@ export default function CreateEventScreen() {
         return setError(data?.error ?? `Création impossible (HTTP ${response.status}).`);
       }
 
-      // 5. Formulaire vidé (un retour sur l'onglet « Créer » repart de zéro), puis page de l'event créé.
+      // 5. Formulaire vidé, puis page de l'event créé.
       //    On affiche d'abord l'explosion de confettis : la navigation se fait à la fin (voir <Explosion />).
       resetForm();
       setCreatedTitle(data.event.title);
@@ -283,7 +283,7 @@ export default function CreateEventScreen() {
   };
 
   return (
-    <Screen withTabBar>
+    <Screen>
       <Header title='Nouvel event' />
 
       {/* Photo de couverture : même format que sur la page de l'event */}

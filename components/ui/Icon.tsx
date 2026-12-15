@@ -55,6 +55,7 @@ const ICONS = {
   key: require('phosphor-react-native/src/icons/Key').KeyIcon,
   myLocation: require('phosphor-react-native/src/icons/NavigationArrow').NavigationArrowIcon,
   crown: require('phosphor-react-native/src/icons/Crown').CrownIcon,
+  sparkle: require('phosphor-react-native/src/icons/Sparkle').SparkleIcon, // assistant IA
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

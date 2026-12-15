@@ -134,7 +134,7 @@ const [celebrate, setCelebrate] = useState(false);
 | Moment | Écran | Fond | Après |
 |---|---|---|---|
 | Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
-| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
+| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) et [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
 | Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | Retour sur `MyEvent` (page de modif) |
 | « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
@@ -173,12 +173,23 @@ NavigationContainer
     └── TabNavigator          (une fois connecté)
         ├── Explorer
         ├── Accueil
-        ├── Créer
+        ├── Créer           choix : formulaire (CreateEvent) ou assistant IA (EventAssistant)
         ├── Notifications
         └── Profil
 ```
 
 Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets : la barre d'onglets n'y est donc pas visible.
+
+### Créer un event : formulaire ou assistant IA
+
+L'onglet « Créer » (et le bouton « Créer nouvel event » de l'accueil) ouvre [CreateChoiceScreen](../screens/event/CreateChoiceScreen.tsx), qui propose deux chemins, ouverts dans le Stack :
+
+- **Manuellement** → `CreateEvent` : le formulaire [CreateEventScreen](../screens/event/CreateEventScreen.tsx) ;
+- **Avec l'assistant IA** → `EventAssistant` : [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx), une discussion avec l'IA.
+
+L'assistant appelle `POST /ai/event-assistant` avec **toute la conversation** à chaque message (texte seulement, 30 messages et 2000 caractères par message au maximum). Le message d'accueil n'est pas envoyé : la conversation commence par l'utilisateur. Le backend répond `{ reply, draft, onMap }`. Quand `draft` arrive, l'écran affiche une **carte récapitulative** (avec un avertissement si `onMap` vaut `false` : lieu libre, pas sur la carte) et un bouton « Créer l'événement ».
+
+**L'IA ne crée jamais l'event elle-même** : c'est le bouton qui appelle `POST /events` avec `draft` tel quel (JSON, sans couverture), puis l'explosion et `MyEvent` (`fromCreation: true`), comme le formulaire. En cas d'erreur de l'assistant (429 « Réessaie dans une minute », 502 indisponible), le message de l'utilisateur est remis dans le champ et un bouton « Remplir le formulaire » ouvre `CreateEvent`.
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 
