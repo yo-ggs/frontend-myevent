@@ -134,7 +134,7 @@ const [celebrate, setCelebrate] = useState(false);
 | Moment | Écran | Fond | Après |
 |---|---|---|---|
 | Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
-| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) et [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
+| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
 | Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | Retour sur `MyEvent` (page de modif) |
 | « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
@@ -173,23 +173,64 @@ NavigationContainer
     └── TabNavigator          (une fois connecté)
         ├── Explorer
         ├── Accueil
-        ├── Créer           choix : formulaire (CreateEvent) ou assistant IA (EventAssistant)
+        ├── Créer           ouvre le formulaire CreateEvent (dans le Stack)
         ├── Notifications
         └── Profil
 ```
 
 Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets : la barre d'onglets n'y est donc pas visible.
 
-### Créer un event : formulaire ou assistant IA
+### Créer un event : formulaire par-dessus les onglets
 
-L'onglet « Créer » (et le bouton « Créer nouvel event » de l'accueil) ouvre [CreateChoiceScreen](../screens/event/CreateChoiceScreen.tsx), qui propose deux chemins, ouverts dans le Stack :
+L'onglet « Créer » n'affiche rien lui-même : son `tabPress` (dans [App.tsx](../App.tsx)) ouvre l'écran `CreateEvent` du Stack, [CreateEventScreen](../screens/event/CreateEventScreen.tsx). Le bouton « Créer nouvel event » de l'accueil ouvre le même écran. La barre d'onglets y est redessinée par `StaticTabBar focused='Create'`.
 
-- **Manuellement** → `CreateEvent` : le formulaire [CreateEventScreen](../screens/event/CreateEventScreen.tsx) ;
-- **Avec l'assistant IA** → `EventAssistant` : [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx), une discussion avec l'IA.
+- **Le formulaire repart vide à chaque ouverture**, puisque l'écran est recréé.
+- **Quitter un formulaire commencé demande confirmation.** Un formulaire est commencé dès qu'un champ ou la photo diffère du formulaire vide. L'écouteur `beforeRemove` affiche alors « Quitter la création ? » (Continuer / Quitter), que l'on quitte par la flèche retour, le bouton retour Android ou un autre onglet de la barre.
+- **Le balayage iPhone est coupé** (`gestureEnabled: false`) tant que le formulaire est commencé, car React Navigation 6 ne peut pas afficher la fenêtre pendant ce geste natif.
+- **Après la création**, le formulaire est vidé avant d'ouvrir `MyEvent` : aucune fenêtre ne s'affiche.
 
-L'assistant appelle `POST /ai/event-assistant` avec **toute la conversation** à chaque message (texte seulement, 30 messages et 2000 caractères par message au maximum). Le message d'accueil n'est pas envoyé : la conversation commence par l'utilisateur. Le backend répond `{ reply, draft, onMap }`. Quand `draft` arrive, l'écran affiche une **carte récapitulative** (avec un avertissement si `onMap` vaut `false` : lieu libre, pas sur la carte) et un bouton « Créer l'événement ».
+### Organisateur IA (bouton « IA »)
 
-**L'IA ne crée jamais l'event elle-même** : c'est le bouton qui appelle `POST /events` avec `draft` tel quel (JSON, sans couverture), puis l'explosion et `MyEvent` (`fromCreation: true`), comme le formulaire. En cas d'erreur de l'assistant (429 « Réessaie dans une minute », 502 indisponible), le message de l'utilisateur est remis dans le champ et un bouton « Remplir le formulaire » ouvre `CreateEvent`.
+Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en boucle) ouvre le panneau « Organisateur IA » [EventAssistantPanel](../components/event/EventAssistantPanel.tsx), posé sous le formulaire, au-dessus de la barre d'onglets. On parle, et **les champs se remplissent**.
+
+La bordure du panneau tourne en boucle ([RotatingBorder](../components/ui/RotatingBorder.tsx)) : un grand carré en dégradé (rose, rose clair, prune), de la taille de la diagonale du panneau (mesurée avec `onLayout`), tourne derrière le contenu en 3 s. Le contenu le cache, sauf sur une bande de 2 px tout autour. Le cadre a `overflow: 'hidden'` pour couper le carré.
+
+1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro. Le bouton micro ([MicButton](../components/event/MicButton.tsx)) montre d'un coup d'œil si l'app écoute : ouvert, un micro rose qui rebondit, entouré de deux halos roses qui grandissent et s'effacent en vague (`Animated`, en boucle) ; éteint, un micro barré, prune.
+2. **Fin de la phrase** : l'enregistreur mesure le volume (`isMeteringEnabled`, `useAudioRecorderState`). Les réglages sont en haut du fichier :
+   - après avoir parlé (au-dessus de -33 dB), 1,1 s de silence envoie l'enregistrement ;
+   - rien dit pendant 8 s arrête sans rien envoyer ;
+   - au bout de 30 s, l'enregistrement part dans tous les cas.
+
+   Le bouton micro permet aussi d'envoyer tout de suite.
+3. **Un seul envoi** : `POST /ai/event-assistant` en multipart reçoit l'enregistrement (`audio`), **la conversation d'avant** (`messages`, gardée dans un `ref` et jamais affichée) et **le formulaire actuel** (`form`, mêmes noms de champs que `POST /events`). Le backend transcrit l'audio, puis l'IA répond `{ heard, reply, draft, missing }` (`heard` : le texte entendu). Pendant l'attente, le panneau devient rose et une vague y passe. Une réponse prend environ 2,5 à 4 s.
+4. **Rien entendu** (`heard` vide) : le panneau affiche « Je n'ai rien entendu » et le formulaire ne change pas.
+5. **Remplissage** : `draft` est le brouillon complet, vérifié par le serveur MCP (outil `update_draft`). `applyDraft` le copie dans les champs :
+   - `date` donne le jour et l'heure ;
+   - un type hors liste (« Baptême ») va dans la chip « Personnaliser » ;
+   - `address` est une adresse trouvée par le backend sans doute possible (une ville seule comme « Lyon », ou « 10 rue de la Paix Paris ») : elle est choisie directement, et l'event sera sur la carte ;
+   - `place` est ce que l'utilisateur a dit quand ce n'est pas sûr (« Le Perchoir Paris », « Chez moi ») : voir l'étape 7.
+
+   Les champs qui changent reçoivent une bordure rose et une vague ([AiHighlight](../components/ui/AiHighlight.tsx), [Wave](../components/ui/Wave.tsx)). La bordure disparaît dès qu'on modifie le champ à la main.
+6. **Voix** (`expo-speech`, `fr-FR`) : `reply` (la question sur ce qui manque) est lue, puis le micro **se relance tout seul** tant que l'IA pose une question (réponse terminée par « ? ») ou qu'il manque un champ (`missing`). Quand c'est fini (« C'est prêt ! … »), un carillon joue ([assets/sounds/done.wav](../assets/sounds/done.wav)) et le micro ne se relance plus. Le bouton haut-parleur coupe la voix ; la voix s'arrête aussi quand on parle ou qu'on ferme le panneau.
+7. **Lieu à choisir** : quand le brouillon contient un nouveau `place` (3 lettres au moins), `applyDraft` ne le garde pas comme lieu libre. Il ouvre la liste d'adresses du champ, comme quand on tape à la main : « Utiliser « … » » en haut, puis toutes les adresses trouvées. `applyDraft` renvoie alors `true` :
+   - l'IA dit seulement « Choisis ton adresse dans la liste ? » ;
+   - le micro ne se relance pas, et le panneau affiche « Touche ton choix dans la liste, ou appuie sur le micro. » ;
+   - le choix (`placeChoice`, donné au panneau par le formulaire) part à l'IA **en texte** (`POST /ai/event-assistant` en JSON) : « J'ai choisi l'adresse … » ou « Je garde « … » comme lieu ». L'IA continue avec ce qui manque, ou « C'est prêt ! ».
+
+   Un lieu pas encore choisi n'est pas envoyé dans `form` : pour l'IA, un lieu présent dans le formulaire est un lieu choisi. Un appui sur le micro répond à la voix à la place de la liste.
+8. **Photo de couverture dessinée par l'IA** : quand tout est rempli et qu'il n'y a pas de photo (`form.hasPhoto` vaut `false`), l'IA demande « Tu veux que je génère une photo de couverture ? Décris-moi l'image. ». Si l'utilisateur décrit une image, la réponse contient `cover` (la description) et le panneau :
+   - dit « Je dessine ta photo… » ; le panneau devient rose avec la vague, et la couverture du formulaire affiche « L'IA dessine ta photo… » avec une vague (`onDrawing`) ;
+   - appelle `POST /ai/cover-image` (`{ description, title, type }`, environ 10 s), et écrit l'image reçue (base64) dans un fichier du cache (`new File(Paths.cache, …)`, `expo-file-system`) ;
+   - donne ce fichier au formulaire (`onCover`) : il devient la photo, entourée de rose comme un champ rempli par l'IA, et part avec `POST /events` comme une photo de la galerie ;
+   - dit « Voilà ta photo ! Tu en veux une autre ? » et réécoute. Dans la conversation renvoyée au backend, cette question remplace « Je dessine ta photo… ».
+
+   Choisir une photo à la main enlève la bordure rose. En cas de panne, le message du backend s'affiche et l'IA demande « Tu veux que je réessaie ? ».
+
+Les consignes de l'IA (pas de reformulation, titre inventé s'il manque, une courte question sur ce qui manque) sont dans `modules/eventAssistant.js` du backend.
+
+**L'IA ne crée jamais l'event** : on choisit la photo de couverture soi-même, puis on appuie sur « Créer un événement ». En cas d'erreur, le panneau affiche le message du backend, qui dit d'où vient la panne (OpenRouter, serveur MCP… voir `reason` dans la doc de l'API du backend), ou « Backend injoignable » si la requête n'arrive pas au backend.
+
+Les deux sons ont été générés par un petit script (notes de clochette), sans droits d'auteur. Dans les tests, `expo-audio` et `expo-speech` sont remplacés par des faux dans [jest.setup.js](../jest.setup.js) : `mockRecorderState({ metering, durationMillis })` simule le volume du micro.
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 

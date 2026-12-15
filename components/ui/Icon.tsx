@@ -3,7 +3,7 @@ import { colors } from '../../styles/theme';
 
 // Noms des icônes du UI kit Figma → icônes Phosphor (phosphor-react-native), style « duotone » :
 // un trait + une partie remplie en couleur légère (rose sur les icônes de couleur texte).
-// Une icône = un fichier : l'app n'embarque que ces 46 icônes, pas les 1 500 de la librairie
+// Une icône = un fichier : l'app n'embarque que ces 51 icônes, pas les 1 500 de la librairie
 // (13 Mo). require plutôt qu'import : TypeScript ne revérifie pas le code source de la librairie,
 // qui ne passe pas notre vérification stricte.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -56,6 +56,10 @@ const ICONS = {
   myLocation: require('phosphor-react-native/src/icons/NavigationArrow').NavigationArrowIcon,
   crown: require('phosphor-react-native/src/icons/Crown').CrownIcon,
   sparkle: require('phosphor-react-native/src/icons/Sparkle').SparkleIcon, // assistant IA
+  mic: require('phosphor-react-native/src/icons/Microphone').MicrophoneIcon, // micro ouvert
+  micOff: require('phosphor-react-native/src/icons/MicrophoneSlash').MicrophoneSlashIcon, // éteint
+  soundOn: require('phosphor-react-native/src/icons/SpeakerHigh').SpeakerHighIcon,
+  soundOff: require('phosphor-react-native/src/icons/SpeakerSlash').SpeakerSlashIcon,
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -287,7 +287,7 @@ export default function HomeScreen() {
       <Button
         label='Créer nouvel event'
         icon='plus'
-        onPress={() => navigation.navigate('TabNavigator', { screen: 'Create' })}
+        onPress={() => navigation.navigate('CreateEvent')}
       />
 
       {loading && <AppText style={styles.muted}>Chargement de tes événements…</AppText>}
