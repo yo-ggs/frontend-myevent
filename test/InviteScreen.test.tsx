@@ -60,7 +60,7 @@ const mockBackend = (
       : path.endsWith('/participants')
         ? { result: true, participants }
         : inviteBody;
-    return { status: 200, json: async () => body } as Response;
+    return { ok: true, status: 200, json: async () => body } as Response;
   });
 
 // ---------- Outils ----------

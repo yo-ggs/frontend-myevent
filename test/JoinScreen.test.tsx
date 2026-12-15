@@ -15,7 +15,7 @@ jest.mock('@react-navigation/native', () => ({
 
 // Fausse réponse de POST /events/join/:inviteToken
 const mockBackend = (body: object) =>
-  jest.spyOn(globalThis, 'fetch').mockResolvedValue({ json: async () => body } as Response);
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 200, json: async () => body } as Response);
 
 // token : connecté (string) ou pas (null). pendingInviteToken : lien gardé avant la connexion
 const renderScreen = async (token: string | null, pendingInviteToken: string | null = null) => {

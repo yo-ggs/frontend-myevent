@@ -16,6 +16,7 @@ jest.mock('@react-navigation/native', () => ({
 const mockFetch = (status: number, body: object) =>
   jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     status,
+    ok: status >= 200 && status < 300,
     json: async () => body,
   } as Response);
 

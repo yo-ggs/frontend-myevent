@@ -30,7 +30,7 @@ const request = {
 
 // GET /notifications → la demande ; PUT /coorganiser-request → le rôle choisi
 const mockBackend = (role: string | null) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body =
       init?.method === 'PUT'
         ? { result: true, role, status: role ? 'accepted' : null }
@@ -92,7 +92,7 @@ const mockAlreadyInvitedBackend = (
   role: string | null = 'guest',
   status: string | null = 'accepted',
 ) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body =
       init?.method === 'PUT'
         ? { result: true, role, status }
@@ -188,8 +188,8 @@ const invitation = {
 
 // GET /notifications → l'invitation ; PUT ou DELETE /participation → la réponse donnée (ok ou erreur)
 const mockInvitationBackend = (answer: object = { result: true }) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    const body = init?.method ? answer : { result: true, notifications: [invitation] };
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const body = init?.method && init.method !== 'GET' ? answer : { result: true, notifications: [invitation] };
     return { ok: true, status: 200, json: async () => body } as Response;
   });
 
@@ -258,7 +258,7 @@ const event = { _id: 'ev3', title: 'Rooftop', visibility: 'private' };
 
 // GET /notifications → les notifs données ; PUT /organiser-request → le rôle renvoyé
 const mockOrganiserBackend = (notifications: object[], role: string | null = 'organiser') =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body = init?.method === 'PUT' ? { result: true, role } : { result: true, notifications };
     return { ok: true, status: 200, json: async () => body } as Response;
   });

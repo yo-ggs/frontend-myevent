@@ -17,15 +17,12 @@ import {
 } from '../ui';
 import Pill from './Pill';
 import ParticipationButtons from './ParticipationButtons';
-import EditModal from './EditModal';
-import UserRow from '../UserRow';
 import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
 import CreateCountdownModal from '../publications/CreateCountdownModal';
 import CreatePollModal from '../publications/CreatePollModal';
 import {
   EventDetailResponse,
-  GuestRow,
   ParticipationStatus,
   Publication,
 } from '../../types/event';
@@ -102,10 +99,6 @@ export default function EventPage() {
   const [error, setError] = useState<string | null>(null);
   const [participationBusy, setParticipationBusy] = useState(false); // envoi en cours (interrupteur / quitter)
   const [celebrate, setCelebrate] = useState(false); // explosion de confettis après « Je participe »
-  // L'organisateur quitte : coorganisateurs à qui transmettre son rôle (null : fenêtre fermée)
-  const [handOverChoices, setHandOverChoices] = useState<GuestRow[] | null>(null);
-  const [successorId, setSuccessorId] = useState<string | null>(null);
-  const [handOverError, setHandOverError] = useState<string | null>(null);
 
   // Charge l'event (GET /events/:id) et ses publications (GET /events/:id/publications) en même temps
   const load = useCallback(async () => {
@@ -315,62 +308,6 @@ export default function EventPage() {
         },
       ],
     );
-
-  // L'organisateur quitte : il choisit d'abord à quel coorganisateur transmettre son rôle
-  const openHandOver = async () => {
-    setParticipationBusy(true);
-    try {
-      const data = await apiRequest<{ participants: GuestRow[] }>(
-        `/events/${event._id}/participants`,
-        { token },
-      );
-      const coorganisers = data.participants.filter(
-        (p) => p.role === 'coorganiser' && p.status === 'accepted',
-      );
-      if (coorganisers.length === 0) {
-        Alert.alert(
-          'Impossible de quitter',
-          'Nomme d’abord un coorganisateur pour lui transmettre ton rôle, ou supprime l’événement.',
-        );
-        return;
-      }
-      setSuccessorId(null);
-      setHandOverError(null);
-      setHandOverChoices(coorganisers);
-    } catch (e) {
-      Alert.alert('Impossible de quitter', e instanceof Error ? e.message : 'Réessaie plus tard.');
-    } finally {
-      setParticipationBusy(false);
-    }
-  };
-
-  // « Transmettre et quitter » : DELETE /events/:id/participation avec le nouvel organisateur.
-  // Le coorganisateur reçoit une demande : on reste dans l'event tant qu'il n'a pas accepté.
-  const handOverAndLeave = async () => {
-    if (!successorId) {
-      setHandOverError('Choisis un coorganisateur.');
-      return;
-    }
-    const successor = handOverChoices?.find((p) => p.user._id === successorId)?.user;
-    const name = successor ? `${successor.firstname} ${successor.lastname}` : 'Le coorganisateur';
-    setParticipationBusy(true);
-    try {
-      await apiRequest(`/events/${event._id}/participation`, {
-        token,
-        method: 'DELETE',
-        body: { newOrganiserId: successorId },
-      });
-      setParticipationBusy(false);
-      setHandOverChoices(null);
-      Alert.alert(
-        'Demande envoyée',
-        `Demande envoyée à ${name}. Tu quitteras l’événement quand il aura accepté de devenir organisateur.`,
-      );
-    } catch (e) {
-      setParticipationBusy(false);
-      setHandOverError(e instanceof Error ? e.message : 'Réessaie plus tard.');
-    }
-  };
 
   const confirmDelete = (publication: Publication) =>
     Alert.alert(
@@ -583,7 +520,7 @@ export default function EventPage() {
         <ParticipationButtons
           status={myStatus}
           onToggle={showToggle ? toggleParticipation : undefined}
-          onLeave={canLeave ? (myRole === 'organiser' ? openHandOver : confirmLeave) : undefined}
+          onLeave={canLeave ? confirmLeave : undefined}
           busy={participationBusy}
         />
       )}
@@ -591,42 +528,6 @@ export default function EventPage() {
       {canJoin && (
         <ParticipationButtons status='declined' onToggle={joinEvent} busy={participationBusy} />
       )}
-
-      {/* L'organisateur quitte : choix du coorganisateur qui devient organisateur */}
-      <EditModal
-        visible={!!handOverChoices}
-        title='Quitter l’événement'
-        saveLabel='Transmettre et quitter'
-        saving={participationBusy}
-        onClose={() => setHandOverChoices(null)}
-        onSave={handOverAndLeave}
-      >
-        <AppText variant='small'>Choisis à qui transmettre ton rôle d’organisateur.</AppText>
-        {handOverChoices?.map((p, i) => (
-          <UserRow
-            key={p.user._id}
-            firstname={p.user.firstname}
-            lastname={p.user.lastname}
-            avatarUrl={p.user.avatar?.url}
-            index={i}
-          >
-            <Button
-              size='S'
-              variant={successorId === p.user._id ? 'principal' : 'verreRose'}
-              label={successorId === p.user._id ? 'Choisi' : 'Choisir'}
-              onPress={() => {
-                setSuccessorId(p.user._id);
-                setHandOverError(null);
-              }}
-            />
-          </UserRow>
-        ))}
-        {!!handOverError && (
-          <AppText variant='small' style={{ color: colors.rose }} accessibilityRole='alert'>
-            {handOverError}
-          </AppText>
-        )}
-      </EditModal>
 
       {/* Compte à rebours (le plus récent), entre la description et « Les invités ». Masqué une fois l’event terminé */}
       {countdown && !isFinished && (

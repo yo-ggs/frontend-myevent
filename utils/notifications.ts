@@ -1,4 +1,4 @@
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { apiRequest, BACKEND_URL, type ApiOptions } from './api';
 
 export type Reply = 'accepted' | 'declined';
 // Réponse à une demande de coorganisation
@@ -42,21 +42,10 @@ export type Notification = {
 export async function request<T>(
   token: string | null,
   path: string,
-  options: RequestInit = {},
+  options: Omit<ApiOptions, 'token'> = {},
 ): Promise<T> {
-  if (!BACKEND_URL?.trim()) throw new Error('Adresse du backend manquante.');
+  if (!BACKEND_URL) throw new Error('Adresse du backend manquante.');
   if (!token) throw new Error('Connecte-toi pour voir tes notifications.');
 
-  const response = await fetch(`${BACKEND_URL.trim().replace(/\/+$/, '')}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.result) {
-    throw new Error(data?.error ?? `Action impossible (HTTP ${response.status}).`);
-  }
-  return data;
+  return apiRequest<T>(path, { ...options, token });
 }

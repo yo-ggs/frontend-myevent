@@ -16,7 +16,7 @@ import { useSelector } from 'react-redux';
 import type { UserState } from '../../reducers/user';
 import type { AppState } from '../../reducers/app';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { apiRequest, ApiError } from '../../utils/api';
 // Intervalle entre deux vérifications de isVerified auprès du backend
 const POLLING_DELAY_MS = 3000;
 
@@ -46,11 +46,8 @@ export default function VerifyEmailScreen() {
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
-        const response = await fetch(`${BACKEND_URL}/users/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (data.result && data.user.isVerified) {
+        const data = await apiRequest<{ user: { isVerified: boolean } }>('/users/me', { token });
+        if (data.user.isVerified) {
           clearInterval(interval); // on arrête de vérifier
           setVerified(true);
         }
@@ -67,14 +64,11 @@ export default function VerifyEmailScreen() {
   const handleResend = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/users/resend-email`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
-      Alert.alert('E-mail', data.result ? "Un nouveau lien t'a été envoyé." : data.error);
+      await apiRequest('/users/resend-email', { method: 'POST', token });
+      Alert.alert('E-mail', "Un nouveau lien t'a été envoyé.");
     } catch (error) {
-      Alert.alert('Erreur', 'Impossible de joindre le serveur.');
+      if (error instanceof ApiError) Alert.alert('E-mail', error.message);
+      else Alert.alert('Erreur', 'Impossible de joindre le serveur.');
     } finally {
       setLoading(false);
     }

@@ -1,8 +1,8 @@
+import { useKeyboardVisible } from '../../utils/useKeyboardVisible';
 import { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,7 +17,6 @@ import { useSelector } from 'react-redux';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 import {
@@ -41,10 +40,12 @@ import EventAssistantPanel, {
   PlaceChoice,
 } from '../../components/event/EventAssistantPanel';
 import { UserState } from '../../reducers/user';
+import type { AddressSuggestion } from '../../utils/addressSearch';
+import { useAddressSuggestions } from '../../utils/useAddressSuggestions';
 import { TITLE_MAX } from '../../utils/eventFormat';
 import { colors, fonts, radius, COVER_RATIO } from '../../styles/theme';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BACKEND_URL } from '../../utils/api';
 
 // Les 5 valeurs de l'enum "type" du modèle Event
 // « Personnaliser » (valeur « autre ») en premier : il ouvre la fenêtre « Nouveau type »
@@ -72,27 +73,6 @@ function combineDayTime(day: Date, time: Date) {
 }
 
 type Format = 'inPerson' | 'virtual';
-// Une adresse proposée pendant la saisie
-type AddressSuggestion = {
-  id: string;
-  label: string;
-  name: string;
-  context: string;
-};
-
-// Recherche d'adresses (service de l'IGN, le même que celui du backend pour les coordonnées).
-// Plus tard : remplacer par la route Google Places du backend, sans toucher au reste de l'écran.
-async function searchAddresses(query: string): Promise<AddressSuggestion[]> {
-  const url = `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(query)}&limit=5&autocomplete=1`;
-  const response = await globalThis.fetch(url);
-  const data = await response.json();
-  return (data.features ?? []).map((feature: any) => ({
-    id: String(feature.properties.id ?? feature.properties.label),
-    label: feature.properties.label,
-    name: feature.properties.name,
-    context: [feature.properties.postcode, feature.properties.city].filter(Boolean).join(' '),
-  }));
-}
 type Visibility = 'public' | 'private';
 
 // Écran 04a « Nouvel event ». Ouvert par-dessus les onglets (onglet « Créer », bouton de l'accueil) :
@@ -115,8 +95,6 @@ export default function CreateEventScreen() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date()); // valeur affichée à l'ouverture
-  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
-  const [searched, setSearched] = useState(false); // recherche terminée pour le texte tapé (même sans résultat)
   const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
   const [freePlaceChosen, setFreePlaceChosen] = useState(false); // « Utiliser ce texte » choisi (lieu libre)
   const [createdId, setCreatedId] = useState(''); // event créé : explosion, puis sa page
@@ -130,7 +108,7 @@ export default function CreateEventScreen() {
   const [drawingCover, setDrawingCover] = useState(false); // l'IA dessine la photo de couverture
   // Champs remplis par l'IA → numéro de son passage (un nouveau numéro rejoue la vague)
   const [aiFilled, setAiFilled] = useState<Partial<Record<AiField, number>>>({});
-  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const keyboardVisible = useKeyboardVisible();
 
   // Un champ modifié à la main n'est plus « rempli par l'IA »
   const unmarkAi = (...fields: AiField[]) =>
@@ -172,48 +150,12 @@ export default function CreateEventScreen() {
     navigation.setOptions({ gestureEnabled: !started });
   }, [navigation, started]);
 
-  // Clavier ouvert : la barre d'onglets est cachée (comme dans la messagerie)
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre)
-  useEffect(() => {
-    const query = place.trim();
-    if (format !== 'inPerson' || addressChosen || freePlaceChosen || query.length < 3) {
-      setSuggestions([]);
-      setSearched(false);
-      return;
-    }
-    let cancelled = false; // ignore une réponse arrivée après une nouvelle frappe
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchAddresses(query);
-        if (!cancelled) {
-          setSuggestions(results);
-          setSearched(true);
-        }
-      } catch {
-        // Service en panne : pas d'adresse, mais on garde « Lieu libre »
-        if (!cancelled) {
-          setSuggestions([]);
-          setSearched(true);
-        }
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [place, format, addressChosen, freePlaceChosen]);
+  const { suggestions, searched } = useAddressSuggestions(
+    place, format === 'inPerson' && !addressChosen && !freePlaceChosen,
+  );
 
   // La liste s'ouvre après la recherche, même sans adresse trouvée : « Lieu libre » est toujours proposé
-  const showList = format === 'inPerson' && searched && !addressChosen && !freePlaceChosen;
+  const showList = searched;
 
   // Choix d'une suggestion : remplit le champ et ferme la liste
   const chooseAddress = (suggestion: AddressSuggestion) => {
@@ -221,7 +163,6 @@ export default function CreateEventScreen() {
     setPlace(suggestion.label);
     setAddressChosen(true);
     setFreePlaceChosen(false);
-    setSuggestions([]);
     setPlaceChoice({ text: suggestion.label, free: false, at: Date.now() });
   };
 
@@ -229,7 +170,6 @@ export default function CreateEventScreen() {
   const chooseFreePlace = () => {
     unmarkAi('place');
     setFreePlaceChosen(true);
-    setSuggestions([]);
     setPlaceChoice({ text: place.trim(), free: true, at: Date.now() });
   };
 
@@ -251,7 +191,6 @@ export default function CreateEventScreen() {
     setAiFilled((current) => ({ ...current, photo: Date.now() }));
   };
 
-  // Réponse du sélecteur de date ou d'heure
   // Ouvre le sélecteur sur la valeur déjà choisie, sinon sur maintenant
   const openPicker = (mode: 'date' | 'time') => {
     setPickerValue((mode === 'date' ? day : time) ?? new Date());
@@ -457,7 +396,6 @@ export default function CreateEventScreen() {
     setPlace('');
     setVisibility('private');
     setError('');
-    setSuggestions([]);
     setAddressChosen(false);
     setFreePlaceChosen(false);
     setAssistantOpen(false);
@@ -564,7 +502,7 @@ export default function CreateEventScreen() {
 
       {/* Date + heure */}
       <View style={styles.row}>
-        <Pressable style={styles.half} onPress={() => setPicker('date')} accessibilityRole='button'>
+        <Pressable style={styles.half} onPress={() => openPicker('date')} accessibilityRole='button'>
           <AiHighlight on={!!aiFilled.day} waveKey={aiFilled.day}>
             <Glass rounded={radius.l} style={[styles.pickerField, missing.day && styles.missing]}>
               <Icon name='calendar' size={18} color={colors.textSecondary} />
@@ -574,7 +512,7 @@ export default function CreateEventScreen() {
             </Glass>
           </AiHighlight>
         </Pressable>
-        <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
+        <Pressable style={styles.half} onPress={() => openPicker('time')} accessibilityRole='button'>
           <AiHighlight on={!!aiFilled.time} waveKey={aiFilled.time}>
             <Glass rounded={radius.l} style={[styles.pickerField, missing.time && styles.missing]}>
               <Icon name='clock' size={18} color={colors.textSecondary} />
@@ -592,8 +530,8 @@ export default function CreateEventScreen() {
       </View>
       {picker && (
         <DateTimePickerModal
-          isVisible={picker !== null}
-          mode={picker ?? 'date'}
+          isVisible
+          mode={picker}
           date={pickerValue}
           minimumDate={picker === 'date' ? new Date() : undefined}
           display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
@@ -890,7 +828,6 @@ const styles = StyleSheet.create({
     borderColor: colors.rose,
     borderWidth: 2,
   },
-  disabledRow: { opacity: 0.55 },
   error: { color: colors.rose, textAlign: 'center' },
   customTypeBox: {
     height: 38,
