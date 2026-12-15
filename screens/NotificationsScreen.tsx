@@ -27,7 +27,8 @@ const filters = [
 ] as const;
 
 type Filter = (typeof filters)[number]['value'];
-const icons = {
+// Exportés pour le bandeau qui annonce une nouvelle notif (components/NotificationBanner.tsx)
+export const icons = {
   invitation: 'bell',
   joined: 'users',
   reminder: 'clock',
@@ -47,7 +48,7 @@ export const formatDateTime = (iso: string) => {
   })}`;
 };
 
-function notificationTitle(item: Notification) {
+export function notificationTitle(item: Notification) {
   const name = [item.sender?.firstname, item.sender?.lastname].filter(Boolean).join(' ');
   const event = item.event?.title ?? 'un événement';
 
@@ -90,6 +91,7 @@ export default function NotificationsScreen() {
     }, [refresh]),
   );
 
+  const unreadCount = items.filter((item) => !item.isRead).length;
   const visibleItems = items.filter(
     (item) => filter === 'all' || (filter === 'seen' ? item.isRead : !item.isRead),
   );
@@ -209,6 +211,8 @@ export default function NotificationsScreen() {
             label={label}
             active={filter === value}
             onPress={() => setFilter(value)}
+            // Le nombre de nouvelles notifs seulement (rond comme dans la barre d'onglets)
+            count={value === 'new' && unreadCount > 0 ? unreadCount : undefined}
           />
         ))}
       </View>

@@ -91,6 +91,20 @@ test('les filtres « Participe pas » et « En attente » montrent les bons invi
   expect(screen.queryByText('Hugo Test')).toBeNull();
 });
 
+test('chaque filtre montre son nombre de personnes, 0 compris', async () => {
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ result: true, participants: participants.slice(0, 3) }), // personne en attente
+  } as Response);
+  await renderScreen();
+
+  await screen.findByText('Lou Test');
+  // Un rond par filtre, dans l'ordre : Participe, Participe pas, En attente
+  const counts = screen.getAllByTestId('chip-count').map((badge) => badge.props.children);
+  expect(counts).toEqual([2, 1, 0]);
+});
+
 test('liste masquée par l’organisateur (403) → message et bouton Réessayer', async () => {
   jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: false,

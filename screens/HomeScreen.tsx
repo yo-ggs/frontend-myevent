@@ -269,6 +269,7 @@ export default function HomeScreen() {
             size={LOGO_SIZE}
             square={false}
             animation={bursts > 0 ? 'explosion' : 'popFloat'}
+            sound={bursts > 0} // le pop seulement quand on appuie, pas à chaque retour sur l'Accueil
           />
         </Pressable>
       </View>

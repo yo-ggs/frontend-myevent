@@ -76,7 +76,7 @@ function EditableRow({
       {/* case de largeur fixe : icônes et textes alignés d'une ligne à l'autre */}
       {icon && (
         <View style={{ width: 22, alignItems: 'center' }}>
-          <Icon name={icon} size={18} />
+          <Icon name={icon} size={18} color={colors.textSecondary} />
         </View>
       )}
       <View style={{ flex: 1 }}>{children}</View>
@@ -84,6 +84,14 @@ function EditableRow({
     </Pressable>
   );
 }
+
+// La description sous les infos : un trait fin au-dessus, et un peu d'air autour
+const descriptionBlock = {
+  marginTop: 4,
+  paddingTop: 12,
+  borderTopWidth: 1,
+  borderTopColor: colors.divider,
+} as const;
 
 // Bulle « Gérer … » : icône, texte, et « + » rose tout à droite (invitations, coorganisateurs)
 function ManageRow({
@@ -586,7 +594,9 @@ export default function MyEventScreen() {
             </View>
           ) : (
             <EditableRow icon='clock' label='Modifier la date' onPress={() => open('date')}>
-              <AppText variant='body'>{formatLongDate(event.date)}</AppText>
+              <AppText variant='body' style={{ color: colors.textSecondary }}>
+                {formatLongDate(event.date)}
+              </AppText>
             </EditableRow>
           )}
           <EditableRow
@@ -594,20 +604,25 @@ export default function MyEventScreen() {
             label='Modifier le lieu'
             onPress={() => open('place')}
           >
-            <AppText variant='body'>{place}</AppText>
+            <AppText variant='body' style={{ color: colors.textSecondary }}>
+              {place}
+            </AppText>
           </EditableRow>
-          <EditableRow label='Modifier la description' onPress={() => open('description')}>
-            {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
-            {event.description ? (
-              <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
-                {event.description}
-              </ExpandableText>
-            ) : (
-              <AppText variant='cardTitle' style={{ lineHeight: 22, color: colors.textMuted }}>
-                Ajoute une description pour tes invités
-              </AppText>
-            )}
-          </EditableRow>
+          {/* Description : un paragraphe, séparé des infos par un trait fin (comme sur la page de l'event).
+              Longue : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+          <View style={descriptionBlock}>
+            <EditableRow label='Modifier la description' onPress={() => open('description')}>
+              {event.description ? (
+                <ExpandableText variant='body' style={{ lineHeight: 22 }}>
+                  {event.description}
+                </ExpandableText>
+              ) : (
+                <AppText variant='body' style={{ lineHeight: 22, color: colors.textMuted }}>
+                  Ajoute une description pour tes invités
+                </AppText>
+              )}
+            </EditableRow>
+          </View>
         </View>
       </Glass>
 
@@ -859,7 +874,12 @@ export default function MyEventScreen() {
                         : {}),
                     }}
                   >
-                    <Icon name='pin' size={14} color={colors.textSecondary} />
+                    {/* Un lieu (bar, resto…) ou une adresse */}
+                    <Icon
+                      name={s.kind === 'place' ? 'venue' : 'pin'}
+                      size={14}
+                      color={colors.textSecondary}
+                    />
                     <View style={{ flex: 1 }}>
                       <AppText variant='small' style={{ fontFamily: fonts.bodyMedium }}>
                         {s.name}
@@ -868,6 +888,15 @@ export default function MyEventScreen() {
                     </View>
                   </Pressable>
                 ))}
+                {/* Lieux trouvés dans OpenStreetMap : la mention est obligatoire */}
+                {suggestions.some((s) => s.kind === 'place') && (
+                  <AppText
+                    variant='micro'
+                    style={{ paddingHorizontal: 14, paddingVertical: 6, color: colors.textSecondary }}
+                  >
+                    Lieux : © OpenStreetMap
+                  </AppText>
+                )}
               </Glass>
             )}
           </View>

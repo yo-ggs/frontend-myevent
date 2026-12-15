@@ -4,12 +4,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // navigation
 
-import { DefaultTheme, LinkingOptions, NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  DefaultTheme,
+  LinkingOptions,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { RootStackParams, TabParams } from './types/navigation';
 import TabBar from './components/TabBar';
 import { NotificationsProvider } from './utils/NotificationsProvider';
+import NotificationBanner from './components/NotificationBanner';
 import * as Linking from 'expo-linking';
 
 // UI kit
@@ -112,6 +118,9 @@ const TabNavigator = () => {
 
 // La pile d'écrans. Elle est dans sa propre fonction car elle lit Redux (useSelector),
 // et useSelector ne marche qu'à l'intérieur du <Provider> qui est dans App.
+// Pour que le bandeau des notifs (hors des écrans) sache où on est et puisse ouvrir l'onglet Notifs
+const navigationRef = createNavigationContainerRef<RootStackParams>();
+
 export const StackNavigator = () => {
   // L'onboarding ne s'ouvre qu'au tout premier lancement, compte ou pas (sauvegardé par redux-persist)
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
@@ -130,7 +139,7 @@ export const StackNavigator = () => {
 
   return (
     <NotificationsProvider token={token}>
-      <NavigationContainer theme={theme} linking={linking}>
+      <NavigationContainer ref={navigationRef} theme={theme} linking={linking}>
         <Stack.Navigator
           initialRouteName={initialRoute}
           screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
@@ -156,6 +165,8 @@ export const StackNavigator = () => {
           <Stack.Screen name='Coorganisers' component={CoorganisersScreen} />
           <Stack.Screen name='Join' component={JoinScreen} />
         </Stack.Navigator>
+        {/* Nouvelle notif pendant qu'on utilise l'app : bandeau par-dessus tous les écrans */}
+        <NotificationBanner navigation={navigationRef} />
       </NavigationContainer>
     </NotificationsProvider>
   );
@@ -163,11 +174,11 @@ export const StackNavigator = () => {
 
 export default function App() {
   const fontsLoaded = useAppFonts();
-  // Ouverture de l'app : le logo reste affiché au moins 4 secondes
+  // Ouverture de l'app : le logo reste affiché au moins 3 secondes
   const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIntroDone(true), 4000);
+    const timer = setTimeout(() => setIntroDone(true), 3000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -179,7 +190,7 @@ export default function App() {
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}
       >
         <StatusBar style='light' />
-        <LogoMark size={160} square={false} />
+        <LogoMark size={160} square={false} sound />
         {/* Le titre attend les polices, sinon il change de police en cours de route */}
         {fontsLoaded && (
           <AppText variant='titleXL' style={{ color: colors.white }}>

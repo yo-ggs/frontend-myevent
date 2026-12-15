@@ -47,7 +47,7 @@ const renderScreen = async () => {
   });
   await render(
     <Provider store={store}>
-      <NotificationsProvider token='abc'>
+      <NotificationsProvider token="abc">
         <NotificationsScreen />
       </NotificationsProvider>
     </Provider>,
@@ -189,7 +189,10 @@ const invitation = {
 // GET /notifications → l'invitation ; PUT ou DELETE /participation → la réponse donnée (ok ou erreur)
 const mockInvitationBackend = (answer: object = { result: true }) =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-    const body = init?.method && init.method !== 'GET' ? answer : { result: true, notifications: [invitation] };
+    const body =
+      init?.method && init.method !== 'GET'
+        ? answer
+        : { result: true, notifications: [invitation] };
     return { ok: true, status: 200, json: async () => body } as Response;
   });
 
@@ -202,7 +205,7 @@ const renderWithInvitation = async () => {
   });
   await render(
     <Provider store={store}>
-      <NotificationsProvider token='abc'>
+      <NotificationsProvider token="abc">
         <NotificationsScreen />
       </NotificationsProvider>
     </Provider>,
@@ -272,7 +275,7 @@ const renderWith = async (text: string) => {
   });
   await render(
     <Provider store={store}>
-      <NotificationsProvider token='abc'>
+      <NotificationsProvider token="abc">
         <NotificationsScreen />
       </NotificationsProvider>
     </Provider>,
@@ -358,3 +361,26 @@ test.each([
     });
   },
 );
+
+// ---------- Nombre de nouvelles notifs ----------
+
+test('« Nouvelles notifs » montre le nombre de notifs non lues dans un rond (les autres filtres non)', async () => {
+  const notifications = [
+    request, // non lue
+    { ...request, _id: 'n2', event: { _id: 'ev2', title: 'Apéro' } }, // non lue
+    { ...request, _id: 'n3', isRead: true }, // déjà vue
+  ];
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ result: true, notifications }),
+    } as Response;
+  });
+  await renderScreen();
+
+  // Un seul rond, sur « Nouvelles notifs » : 2
+  const counts = screen.getAllByTestId('chip-count');
+  expect(counts).toHaveLength(1);
+  expect(counts[0].props.children).toBe(2);
+});

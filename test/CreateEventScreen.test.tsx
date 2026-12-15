@@ -302,7 +302,7 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   );
   expect(await screen.findByText('Utiliser « Chez moi »')).toBeOnTheScreen();
   expect(screen.getByText('Aucune adresse trouvée pour ce texte.')).toBeOnTheScreen();
-  expect(screen.queryByText('Ou choisis une adresse')).toBeNull();
+  expect(screen.queryByText('Ou choisis une adresse ou un lieu')).toBeNull();
 
   // Un appui confirme le texte : la liste se ferme, il part tel quel dans « place » (pas de géocodage)
   await fireEvent.press(screen.getByLabelText('Utiliser « Chez moi » comme lieu'));
@@ -357,15 +357,15 @@ test('liste en 2 parties : « Utiliser ce texte » (lieu libre) puis les adresse
 
   // Les 2 parties, avec leur message
   expect(await screen.findByText('Utiliser « Chez Tati »')).toBeOnTheScreen();
-  expect(screen.getByText('Ou choisis une adresse')).toBeOnTheScreen();
+  expect(screen.getByText('Ou choisis une adresse ou un lieu')).toBeOnTheScreen();
   expect(
-    screen.getByText('Oui, prends une adresse ici : ton event apparaîtra sur la carte.'),
+    screen.getByText('Oui, prends-en un ici : ton event apparaîtra sur la carte.'),
   ).toBeOnTheScreen();
   expect(screen.getByText('1 Rue de Rivoli')).toBeOnTheScreen();
 
   // « Utiliser ce texte » : la liste se ferme, le texte part dans « place »
   await fireEvent.press(screen.getByLabelText('Utiliser « Chez Tati » comme lieu'));
-  expect(screen.queryByText('Ou choisis une adresse')).toBeNull();
+  expect(screen.queryByText('Ou choisis une adresse ou un lieu')).toBeNull();
   await submit();
 
   await screen.findByPlaceholderText('Nom de l’event…');
@@ -516,6 +516,50 @@ test('choisir une suggestion → remplit le champ et envoie cette adresse', asyn
   await submit();
   await screen.findByPlaceholderText('Nom de l’event…');
   expect(sentFields().fields.address).toBe('1 Rue de Rivoli 75001 Paris');
+});
+
+test('nom d’un bar → lieu d’OpenStreetMap proposé (avec la mention) ; choisi → nom et adresse envoyés', async () => {
+  // Photon trouve le bar, l'IGN ne trouve rien
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const photon = String(input).includes('photon.komoot.io');
+    const features = photon
+      ? [
+          {
+            properties: {
+              osm_id: 7,
+              osm_key: 'amenity',
+              countrycode: 'FR',
+              name: 'Le Comptoir général',
+              housenumber: '80',
+              street: 'Quai de Jemmapes',
+              postcode: '75010',
+              city: 'Paris',
+            },
+          },
+        ]
+      : [];
+    return { json: async () => ({ features }) } as Response;
+  });
+  mockBackend({ status: 201, body: { result: true, event: { _id: 'evt9' } } });
+  await renderScreen();
+
+  await typeTitle('Apéro au Comptoir');
+  await chooseDateAndTime();
+  await typePlace('Comptoir Général');
+  await chooseType('Apéro');
+
+  expect(await screen.findByText('Le Comptoir général')).toBeOnTheScreen();
+  expect(screen.getByText('80 Quai de Jemmapes, 75010 Paris')).toBeOnTheScreen();
+  expect(screen.getByText('Lieux : © OpenStreetMap')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText('Le Comptoir général'));
+  await submit();
+
+  await screen.findByPlaceholderText('Nom de l’event…');
+  // Le backend garde le nom et place l'event sur la carte avec l'adresse
+  expect(sentFields().fields).toMatchObject({
+    address: 'Le Comptoir général, 80 Quai de Jemmapes 75010 Paris',
+  });
 });
 
 test('moins de 3 lettres → aucune recherche', async () => {

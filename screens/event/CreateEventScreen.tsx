@@ -651,10 +651,10 @@ export default function CreateEventScreen() {
               {suggestions.length > 0 ? (
                 <View style={[styles.suggestionBorder, styles.suggestionSectionBlock]}>
                   <AppText variant='micro' style={styles.suggestionSection}>
-                    Ou choisis une adresse
+                    Ou choisis une adresse ou un lieu
                   </AppText>
                   <AppText variant='micro' style={styles.suggestionSectionHint}>
-                    Oui, prends une adresse ici : ton event apparaîtra sur la carte.
+                    Oui, prends-en un ici : ton event apparaîtra sur la carte.
                   </AppText>
                 </View>
               ) : (
@@ -671,7 +671,12 @@ export default function CreateEventScreen() {
                   accessibilityRole='button'
                   style={[styles.suggestion, styles.suggestionBorder]}
                 >
-                  <Icon name='pin' size={14} color={colors.textSecondary} />
+                  {/* Un lieu (bar, resto…) ou une adresse */}
+                  <Icon
+                    name={s.kind === 'place' ? 'venue' : 'pin'}
+                    size={14}
+                    color={colors.textSecondary}
+                  />
                   <View style={{ flex: 1 }}>
                     <AppText variant='small' style={styles.suggestionName}>
                       {s.name}
@@ -680,6 +685,12 @@ export default function CreateEventScreen() {
                   </View>
                 </Pressable>
               ))}
+              {/* Lieux trouvés dans OpenStreetMap : la mention est obligatoire */}
+              {suggestions.some((s) => s.kind === 'place') && (
+                <AppText variant='micro' style={styles.osmCredit}>
+                  Lieux : © OpenStreetMap
+                </AppText>
+              )}
             </Glass>
           )}
         </View>
@@ -910,6 +921,7 @@ const styles = StyleSheet.create({
   suggestionSectionHint: { paddingHorizontal: 14, paddingBottom: 4, color: colors.textSecondary },
   placeHint: { color: colors.textSecondary, marginTop: -6, paddingHorizontal: 4 },
   suggestionName: { fontFamily: fonts.bodyMedium },
+  osmCredit: { paddingHorizontal: 14, paddingVertical: 6, color: colors.textSecondary },
   missing: { borderColor: colors.danger, borderWidth: 1.5 }, // champ obligatoire resté vide
   fieldWithSuggestions: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   modalBackdrop: {

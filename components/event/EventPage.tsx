@@ -160,7 +160,8 @@ export default function EventPage() {
   const { event, myRole, participants, participantsCount } = detail;
   const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   // Event terminé : icônes de la description en gris (sinon couleur par défaut, avec le rose)
-  const infoColor = isFinished ? colors.textMuted : undefined;
+  // Date, lieu, organisateur : gris secondaire, pour laisser le titre et la description ressortir
+  const infoColor = isFinished ? colors.textMuted : colors.textSecondary;
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
@@ -479,7 +480,9 @@ export default function EventPage() {
             <View style={infoIcon}>
               <Icon name='clock' size={18} color={infoColor} />
             </View>
-            <AppText variant='body'>{formatLongDate(event.date)}</AppText>
+            <AppText variant='body' style={infoText}>
+              {formatLongDate(event.date)}
+            </AppText>
           </View>
           <View style={infoRow}>
             <View style={infoIcon}>
@@ -489,7 +492,7 @@ export default function EventPage() {
                 color={infoColor}
               />
             </View>
-            <AppText variant='body' style={{ flex: 1 }}>
+            <AppText variant='body' style={[infoText, { flex: 1 }]}>
               {place}
             </AppText>
           </View>
@@ -499,7 +502,7 @@ export default function EventPage() {
               <View style={infoIcon}>
                 <Icon name='user' size={18} color={infoColor} />
               </View>
-              <AppText variant='body' style={{ flex: 1 }}>
+              <AppText variant='body' style={[infoText, { flex: 1 }]}>
                 {/* Si c'est moi l'organisateur : « Organisé par moi » au lieu de mon nom */}
                 Organisé par{' '}
                 {event.organiser._id === myId
@@ -508,11 +511,14 @@ export default function EventPage() {
               </AppText>
             </View>
           )}
-          {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+          {/* Description : un paragraphe, séparé des infos par un trait fin.
+              Longue : repliée sur 4 lignes, « Voir plus » pour tout lire */}
           {!!event.description && (
-            <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
-              {event.description}
-            </ExpandableText>
+            <View style={descriptionBlock}>
+              <ExpandableText variant='body' style={{ lineHeight: 22 }}>
+                {event.description}
+              </ExpandableText>
+            </View>
           )}
         </View>
       </Glass>
@@ -658,9 +664,18 @@ export default function EventPage() {
   );
 }
 
+const infoText = { color: colors.textSecondary };
+
 // Lignes date / lieu / organisateur : icône dans une case de largeur fixe
 // (les icônes n'ont pas toutes la même largeur) → icônes et textes alignés
 const infoRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
 const infoIcon = { width: 22, alignItems: 'center' } as const;
+// La description sous les infos : un trait fin au-dessus, et un peu d'air autour
+const descriptionBlock = {
+  marginTop: 4,
+  paddingTop: 12,
+  borderTopWidth: 1,
+  borderTopColor: colors.divider,
+} as const;
 // Boutons de l'en-tête : au-dessus du titre qui défile, fond opaque sous le verre
 const headerButton = { zIndex: 1, backgroundColor: colors.page, borderRadius: radius.m } as const;

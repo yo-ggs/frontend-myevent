@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -311,5 +312,73 @@ test('Explorer vide la recherche après un changement d’onglet', async () => {
     expect(await screen.findByLabelText('Rechercher un événement')).toHaveProp('value', '');
   } finally {
     fetchMock.mockRestore();
+  }
+});
+
+// Bandeau des nouvelles notifs : la liste se recharge quand l'app revient au premier plan
+// (et toutes les 30 s). On garde les écouteurs d'AppState pour simuler ce retour.
+const invitation = {
+  _id: 'n-new',
+  type: 'invitation',
+  isRead: false,
+  createdAt: '2026-12-15T20:00:00Z',
+  sender: { firstname: 'Sam', lastname: 'Laurent' },
+  event: { _id: 'ev-1', title: 'Apéro' },
+  participationStatus: 'invited',
+};
+
+const mockNotifications = (first: object[]) => {
+  const list = { current: first };
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(
+    async () =>
+      ({
+        ok: true,
+        json: async () => ({ result: true, notifications: list.current, events: [] }),
+      }) as Response,
+  );
+  const listeners: ((status: string) => void)[] = [];
+  const appState = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    listeners.push(listener as (status: string) => void);
+    return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+  });
+  const backToApp = () => act(async () => listeners.forEach((listener) => listener('active')));
+  const restore = () => {
+    fetchMock.mockRestore();
+    appState.mockRestore();
+  };
+  return { list, backToApp, restore };
+};
+
+test('une notif arrive pendant qu’on utilise l’app → bandeau en haut, un appui ouvre les notifs', async () => {
+  const { list, backToApp, restore } = mockNotifications([]);
+  try {
+    await renderWithState('abc123', true);
+    expect(await screen.findByText('Salut !')).toBeOnTheScreen();
+
+    list.current = [invitation];
+    await backToApp();
+    const banner = await screen.findByRole('button', {
+      name: 'Nouvelle notif : Sam Laurent t’invite à Apéro',
+    });
+
+    await userEvent.setup().press(banner);
+    expect(
+      await screen.findByRole('button', { name: 'Nouvelles notifs', selected: true }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Nouvelle notif :/ })).toBeNull();
+  } finally {
+    restore();
+  }
+});
+
+test('les notifs déjà là à l’ouverture de l’app → pas de bandeau', async () => {
+  const { backToApp, restore } = mockNotifications([invitation]);
+  try {
+    await renderWithState('abc123', true);
+    expect(await screen.findByLabelText('Notifs, notifications non lues : 1')).toBeOnTheScreen();
+    await backToApp(); // rechargée, mais rien de nouveau
+    expect(screen.queryByRole('button', { name: /^Nouvelle notif :/ })).toBeNull();
+  } finally {
+    restore();
   }
 });

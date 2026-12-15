@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { searchAddresses, type AddressSuggestion } from './addressSearch';
+import { searchSuggestions, type AddressSuggestion } from './addressSearch';
 
 // Une réponse tardive ne doit pas remplacer les suggestions de la saisie suivante.
 export function useAddressSuggestions(text: string, enabled: boolean) {
   const query = enabled ? text.trim() : '';
-  const [result, setResult] = useState<{ query: string; suggestions: AddressSuggestion[] } | null>(null);
+  const [result, setResult] = useState<{ query: string; suggestions: AddressSuggestion[] } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (query.length < 3) {
@@ -13,8 +15,9 @@ export function useAddressSuggestions(text: string, enabled: boolean) {
     }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      // Même si le service est indisponible, la création accepte un lieu libre.
-      const suggestions = await searchAddresses(query).catch(() => []);
+      // Lieux (OpenStreetMap) + adresses (IGN). Même si les services sont indisponibles,
+      // la création accepte un lieu libre.
+      const suggestions = await searchSuggestions(query).catch(() => []);
       if (!cancelled) setResult({ query, suggestions });
     }, 300);
     return () => {
