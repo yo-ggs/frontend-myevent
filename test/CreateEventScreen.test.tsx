@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -14,8 +15,19 @@ const explosionShown = (withBackground: boolean) =>
 
 // ---------- Faux modules ----------
 
-// Fausse navigation : on vérifie seulement la redirection
-const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
+// Fausse navigation : on vérifie la redirection, et on garde l'écouteur « beforeRemove »
+// (quitter l'écran) pour simuler un retour arrière
+const mockListeners: Record<string, Function> = {};
+const mockNavigation = {
+  navigate: jest.fn(),
+  goBack: jest.fn(),
+  dispatch: jest.fn(),
+  setOptions: jest.fn(),
+  addListener: jest.fn((event: string, listener: Function) => {
+    mockListeners[event] = listener;
+    return () => delete mockListeners[event];
+  }),
+};
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
@@ -495,15 +507,15 @@ test('moins de 3 lettres → aucune recherche', async () => {
   expect(screen.queryByText('1 Rue de Rivoli')).toBeNull();
 });
 
-// ---------- Type « Autre » ----------
+// ---------- Type personnalisé (chip « Personnaliser ») ----------
 
-test('« Autre » → fenêtre, « Créer le type » → la chip affiche le type et il est envoyé', async () => {
+test('« Personnaliser » → fenêtre, « Créer le type » → la chip affiche le type et il est envoyé', async () => {
   mockBackend({ status: 201, body: { result: true, event: { _id: 'evt999' } } });
   await renderScreen();
 
   await typeTitle('Baptême de Noah');
   await chooseDateAndTime();
-  await chooseType('Autre');
+  await chooseType('Personnaliser');
   await fireEvent.changeText(
     screen.getByPlaceholderText('Précise le type (ex. Baptême)'),
     'Baptême',
@@ -525,7 +537,7 @@ test('« Autre » → fenêtre, « Créer le type » → la chip affiche le type
 test('fenêtre vide → « Créer le type » désactivé', async () => {
   await renderScreen();
 
-  await chooseType('Autre');
+  await chooseType('Personnaliser');
 
   expect(screen.getByRole('button', { name: 'Créer le type' })).toBeDisabled();
 });
@@ -536,84 +548,142 @@ test('« Annuler » → aucun type choisi', async () => {
 
   await typeTitle('Soirée');
   await chooseDateAndTime();
-  await chooseType('Autre');
+  await chooseType('Personnaliser');
   await fireEvent.press(screen.getByRole('button', { name: 'Annuler' }));
   await submit();
 
   expect(await screen.findByText('Choisis un type d’event.')).toBeOnTheScreen();
 });
 
-// ---------- Assistant IA (bouton « IA » en haut à droite) ----------
+// ---------- Quitter la création ----------
 
-// Faux backend : l'assistant (POST /ai/event-assistant) renvoie ce brouillon, le service d'adresses ne trouve rien
-const mockAssistantDraft = (draft: object) =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    const assistant = String(url).endsWith('/ai/event-assistant');
-    const body = assistant ? { result: true, reply: 'C’est rempli !', draft, missing: [] } : {};
-    return { ok: true, status: 200, json: async () => body } as Response;
-  });
-
-const askAssistant = async (text: string) => {
-  await fireEvent.press(screen.getByRole('button', { name: 'Remplir avec l’IA' }));
-  await fireEvent.changeText(screen.getByPlaceholderText('Ou écris ici…'), text);
-  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer le message' }));
-  await screen.findByText('C’est rempli !');
+// Simule un retour arrière (flèche, bouton Android, onglet) : renvoie true si l'écran a bloqué le départ
+const tryToLeave = () => {
+  const event = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
+  mockListeners.beforeRemove(event);
+  return event;
 };
 
-test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit les champs, « Créer » envoie l’adresse', async () => {
-  const spy = mockAssistantDraft({
+test('formulaire vide → on quitte sans question', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+
+  expect(tryToLeave().preventDefault).not.toHaveBeenCalled();
+  expect(alert).not.toHaveBeenCalled();
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
+});
+
+test('formulaire commencé → « Quitter la création ? », « Quitter » part (le formulaire sera effacé)', async () => {
+  const alert = jest.spyOn(Alert, 'alert');
+  await renderScreen();
+  await typeTitle('Apéro');
+
+  // Le balayage iPhone est coupé : il ne pourrait pas afficher la fenêtre
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+
+  const event = tryToLeave();
+  expect(event.preventDefault).toHaveBeenCalled();
+  const [title, message, buttons] = alert.mock.calls[0];
+  expect(title).toBe('Quitter la création ?');
+  expect(message).toBe('Ce que tu as rempli sera effacé.');
+
+  // « Continuer » : on reste ; « Quitter » : on refait le retour arrière demandé
+  expect(buttons?.map((b) => b.text)).toEqual(['Continuer', 'Quitter']);
+  buttons?.[1].onPress?.();
+  expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+});
+
+// ---------- Assistant IA (bouton « IA » en haut à droite) ----------
+
+const ExpoAudio = require('expo-audio');
+
+// Faux backend : la transcription (expo/fetch) renvoie heard, l'assistant (fetch global) renvoie
+// ce brouillon, POST /events crée l'event, le service d'adresses ne trouve rien
+const mockAssistant = (heard: string, draft: object) => {
+  mockFetch.mockImplementation(async (url: string) => {
+    const body = url.endsWith('/ai/transcribe')
+      ? { result: true, text: heard }
+      : { result: true, event: { _id: 'evt9', title: 'Event' } };
+    return { ok: true, status: 200, json: async () => body };
+  });
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const assistant = String(url).endsWith('/ai/event-assistant');
+    const body = assistant
+      ? { result: true, reply: 'Public ou privé ?', draft, missing: ['visibility'] }
+      : {};
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+};
+
+// Appui sur « IA » : le micro s'ouvre tout seul. On parle, puis on se tait : l'envoi part tout seul.
+const speakToAssistant = async () => {
+  await fireEvent.press(screen.getByRole('button', { name: 'Remplir avec l’IA' }));
+  expect(await screen.findByText('Je t’écoute…')).toBeOnTheScreen();
+  await act(() => ExpoAudio.mockRecorderState({ metering: -20, durationMillis: 1000 })); // on parle
+  await act(() => ExpoAudio.mockRecorderState({ metering: -60, durationMillis: 3000 })); // silence
+  await screen.findByText('Public ou privé ?');
+};
+
+test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit les champs (bordure rose), « Créer » envoie l’adresse', async () => {
+  const spy = mockAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli', {
     title: 'Apéro de Noël',
     type: 'apero',
     date: new Date(2030, 11, 20, 19, 0).toISOString(),
     format: 'inPerson',
     address: '10 Rue de Rivoli 75004 Paris',
-    visibility: 'public',
-  });
-  mockBackend({
-    status: 201,
-    body: { result: true, event: { _id: 'evt9', title: 'Apéro de Noël' } },
+    visibility: 'private',
   });
   await renderScreen();
 
   await typeTitle('Apéro');
-  await askAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli, public');
+  await speakToAssistant();
 
-  // Ce qui était déjà rempli part avec le message
+  // Ce qui était déjà rempli part avec ce qui a été dit
   const call = spy.mock.calls.find(([url]) => String(url).endsWith('/ai/event-assistant'));
-  expect(JSON.parse(call?.[1]?.body as string).form).toEqual({
-    title: 'Apéro',
-    format: 'inPerson',
-    visibility: 'private',
+  expect(JSON.parse(call?.[1]?.body as string)).toEqual({
+    messages: [
+      { role: 'user', content: 'Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli' },
+    ],
+    form: { title: 'Apéro', format: 'inPerson', visibility: 'private' },
   });
 
-  // Les champs sont remplis
+  // Les champs sont remplis, et ceux qui ont changé sont entourés de rose :
+  // nom, date, heure, type, adresse (la visibilité « privé » n'a pas changé)
   expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('Apéro de Noël');
   expect(screen.getByText('20/12/2030')).toBeOnTheScreen();
   expect(screen.getByText('19:00')).toBeOnTheScreen();
   expect(screen.getByDisplayValue('10 Rue de Rivoli 75004 Paris')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(5);
+
+  // Modifier un champ à la main enlève sa bordure rose
+  await typeTitle('Apéro de Noël 2030');
+  expect(screen.getAllByTestId('ai-highlight')).toHaveLength(4);
 
   // L'IA ne crée rien : c'est l'utilisateur qui appuie sur « Créer »
-  expect(sentFieldsCalls()).toBe(0);
+  expect(mockFetch.mock.calls.some(([url]) => url.endsWith('/events'))).toBe(false);
   await submit();
   await screen.findByPlaceholderText('Nom de l’event…');
   expect(sentFields().fields).toMatchObject({
-    title: 'Apéro de Noël',
+    title: 'Apéro de Noël 2030',
     type: 'apero',
     format: 'inPerson',
     address: '10 Rue de Rivoli 75004 Paris', // adresse vérifiée par l'IA → sur la carte
-    visibility: 'public',
+    visibility: 'private',
   });
   expect(new Date(sentFields().fields.date)).toEqual(new Date(2030, 11, 20, 19, 0));
 });
 
-test('assistant IA → un type hors liste devient « Autre » avec ce texte, un lieu libre part dans « place »', async () => {
-  mockAssistantDraft({ type: 'Baptême', format: 'inPerson', place: 'Chez Tati' });
-  mockBackend({ status: 201, body: { result: true, event: { _id: 'evt9', title: 'Baptême' } } });
+test('assistant IA → un type hors liste va dans « Personnaliser », un lieu libre part dans « place »', async () => {
+  mockAssistant('Un baptême chez Tati', {
+    type: 'Baptême',
+    format: 'inPerson',
+    place: 'Chez Tati',
+  });
   await renderScreen();
 
-  await askAssistant('Un baptême chez Tati');
+  await speakToAssistant();
 
-  expect(screen.getByText('Baptême')).toBeOnTheScreen(); // la chip « Autre » affiche le type
+  expect(screen.getByText('Baptême')).toBeOnTheScreen(); // la chip « Personnaliser » affiche le type
   expect(screen.getByText(/sinon « Chez Tati » sera affiché tel quel/)).toBeOnTheScreen();
 
   await typeTitle('Baptême de Léo');
@@ -623,7 +693,3 @@ test('assistant IA → un type hors liste devient « Autre » avec ce texte, un 
   expect(sentFields().fields).toMatchObject({ type: 'Baptême', place: 'Chez Tati' });
   expect(sentFields().fields.address).toBeUndefined();
 });
-
-// Nombre d'appels à POST /events
-const sentFieldsCalls = () =>
-  mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/events')).length;

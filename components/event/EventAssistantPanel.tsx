@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -6,13 +6,15 @@ import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
+  useAudioPlayer,
   useAudioRecorder,
+  useAudioRecorderState,
 } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
-import { AppText, Field, Icon, IconButton } from '../ui';
+import { AppText, Icon, IconButton, Wave } from '../ui';
 import { UserState } from '../../reducers/user';
 import { apiRequest, BACKEND_URL } from '../../utils/api';
 import { colors, radius } from '../../styles/theme';
@@ -38,17 +40,27 @@ type AssistantResponse = { reply: string; draft: EventDraft | null; missing: str
 const MAX_MESSAGES = 30;
 const MAX_LENGTH = 2000;
 
-// Ce que fait l'assistant en ce moment (affiché sous la réponse)
+// Détection de la fin de la phrase (volume du micro en dB : 0 = très fort, -160 = silence total).
+// À régler à l'essai si le micro coupe trop tôt ou trop tard.
+const SPEECH_LEVEL = -40; // au-dessus : on parle
+const SILENCE_MS = 1500; // silence après avoir parlé → on envoie
+const NOTHING_SAID_MS = 8000; // rien dit du tout → on arrête sans rien envoyer
+const MAX_RECORDING_MS = 30000; // au plus 30 s par message
+const DING_MS = 350; // le ding joue avant d'ouvrir le micro (sinon il serait enregistré)
+
+// Ce que fait l'assistant en ce moment (affiché sous la question)
 type Status = 'idle' | 'recording' | 'transcribing' | 'thinking';
 const STATUS_TEXT: Record<Status, string> = {
   idle: '',
-  recording: 'Je t’écoute… appuie encore pour envoyer.',
-  transcribing: 'Je transcris…',
-  thinking: 'Je remplis le formulaire…',
+  recording: 'Je t’écoute…',
+  transcribing: 'Je réfléchis…',
+  thinking: 'Je réfléchis…',
 };
 
-const GREETING =
-  'Dis-moi ton event : le nom, la date, le lieu… Je remplis le formulaire au fur et à mesure.';
+const GREETING = 'Décris-nous ton event !';
+const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessayer.';
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Message d'erreur affiché. Le backend dit d'où vient la panne (OpenRouter, serveur MCP…).
 // Si la requête n'arrive même pas au backend, fetch lance une TypeError (« Network request failed »).
@@ -77,7 +89,8 @@ async function transcribe(uri: string, token: string) {
 }
 
 // Panneau de l'assistant vocal, posé en bas du formulaire « Nouvel event ».
-// On parle (ou on écrit), l'IA répond à voix haute et remplit les champs du formulaire avec onDraft.
+// Il écoute dès l'ouverture, s'arrête quand on se tait, envoie, remplit les champs (onDraft),
+// lit la question suivante à voix haute et réécoute… jusqu'à ce que plus rien ne manque.
 // L'IA ne crée jamais l'event : c'est toujours le bouton « Créer un événement » du formulaire.
 export default function EventAssistantPanel({
   form,
@@ -90,16 +103,42 @@ export default function EventAssistantPanel({
 }) {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const insets = useSafeAreaInsets();
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const recorderState = useAudioRecorderState(recorder, 150); // volume et durée, toutes les 150 ms
+  const micSound = useAudioPlayer(require('../../assets/sounds/mic-on.wav'));
+  const doneSound = useAudioPlayer(require('../../assets/sounds/done.wav'));
 
-  const [messages, setMessages] = useState<Message[]>([]);
   const [status, setStatus] = useState<Status>('idle');
-  const [text, setText] = useState(''); // message écrit (si on ne veut pas parler)
+  const [question, setQuestion] = useState(GREETING); // dernière réponse de l'IA
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
 
-  // Clavier ouvert : le panneau se colle au clavier (la barre d'onglets est cachée dessous)
+  // Valeurs lues par les fonctions qui s'enchaînent (écoute → envoi → voix → écoute…) :
+  // un ref donne toujours la valeur actuelle, même dans une fonction créée plus tôt.
+  const messages = useRef<Message[]>([]); // la conversation (pas affichée)
+  const latest = useRef({ form, onDraft, muted });
+  latest.current = { form, onDraft, muted };
+  const closed = useRef(false); // panneau fermé : on ne relance plus rien
+  const stopping = useRef(false); // arrêt de l'enregistrement en cours
+  const heard = useRef({ spoke: false, lastLoudMs: 0 }); // a-t-on parlé, et quand pour la dernière fois
+
+  // Ouverture : on écoute tout de suite. Fermeture : micro et voix coupés.
+  useEffect(() => {
+    listen();
+    return () => {
+      closed.current = true;
+      Speech.stop();
+      try {
+        if (recorder.isRecording) recorder.stop().catch(() => {});
+      } catch {
+        // enregistreur déjà libéré
+      }
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clavier ouvert : le panneau se colle au clavier (la barre d'onglets est cachée)
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
@@ -109,79 +148,112 @@ export default function EventAssistantPanel({
     };
   }, []);
 
-  // Panneau fermé : l'IA se tait
-  useEffect(() => () => void Speech.stop(), []);
+  // Pendant l'enregistrement : on envoie quand on s'est tu
+  useEffect(() => {
+    if (status !== 'recording') return;
+    const { metering, durationMillis } = recorderState;
+    if (metering === undefined) {
+      // Volume inconnu sur ce téléphone : seule la limite de durée arrête l'enregistrement
+      if (durationMillis > MAX_RECORDING_MS) stopListening(true);
+      return;
+    }
+    if (metering > SPEECH_LEVEL) heard.current = { spoke: true, lastLoudMs: durationMillis };
+    if (heard.current.spoke && durationMillis - heard.current.lastLoudMs > SILENCE_MS) {
+      stopListening(true);
+    } else if (!heard.current.spoke && durationMillis > NOTHING_SAID_MS) {
+      stopListening(false);
+    } else if (durationMillis > MAX_RECORDING_MS) {
+      stopListening(true);
+    }
+  }, [recorderState, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const busy = status === 'transcribing' || status === 'thinking';
-  const lastReply = [...messages].reverse().find((m) => m.role === 'assistant')?.content;
-  const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content;
+  const playSound = (player: typeof micSound) => {
+    player.seekTo(0);
+    player.play();
+  };
 
-  // Envoie un message (dit ou écrit) avec toute la conversation et le formulaire actuel
-  const send = async (content: string) => {
-    if (!token) return setError('Connecte-toi pour utiliser l’assistant.');
+  // Ding, puis le micro s'ouvre
+  const listen = async () => {
+    if (closed.current) return;
+    setError('');
+    Speech.stop(); // on coupe l'IA quand on parle
+    const { granted } = await requestRecordingPermissionsAsync();
+    if (!granted) return setError('Autorise le micro dans les réglages, ou remplis le formulaire.');
+    try {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      playSound(micSound);
+      await wait(DING_MS);
+      if (closed.current) return;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      heard.current = { spoke: false, lastLoudMs: 0 };
+      setStatus('recording');
+    } catch {
+      setError('Micro indisponible. Remplis le formulaire à la main.');
+    }
+  };
+
+  // Fin de l'enregistrement : envoi (send) ou abandon (rien n'a été dit)
+  const stopListening = async (send: boolean) => {
+    if (stopping.current) return;
+    stopping.current = true;
+    setStatus(send ? 'transcribing' : 'idle');
+    try {
+      await recorder.stop();
+      // Micro rendu : sinon la voix de l'IA sort dans l'écouteur (iOS)
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (!send) return setError(NOTHING_HEARD);
+      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
+      const text = await transcribe(recorder.uri, token);
+      if (!text) {
+        setStatus('idle');
+        return setError(NOTHING_HEARD);
+      }
+      await ask(text);
+    } catch (e) {
+      setError(errorMessage(e));
+      setStatus('idle');
+    } finally {
+      stopping.current = false;
+    }
+  };
+
+  // Envoie ce qui a été dit, avec toute la conversation et le formulaire actuel
+  const ask = async (content: string) => {
     // La conversation alterne utilisateur / IA : 29 derniers messages = elle commence par l'utilisateur
-    const next = [...messages, { role: 'user' as const, content: content.slice(0, MAX_LENGTH) }];
-    const sent = next.slice(-(MAX_MESSAGES - 1));
+    const sent = [...messages.current, { role: 'user' as const, content: content.slice(0, MAX_LENGTH) }]
+      .slice(-(MAX_MESSAGES - 1));
     setStatus('thinking');
     try {
       const data = await apiRequest<AssistantResponse>('/ai/event-assistant', {
         token,
         method: 'POST',
-        body: { messages: sent, form },
+        body: { messages: sent, form: latest.current.form },
       });
-      setMessages([...sent, { role: 'assistant', content: data.reply }]);
-      if (data.draft) onDraft(data.draft);
-      if (!muted) Speech.speak(data.reply, { language: 'fr-FR' });
-    } catch (e) {
-      setError(errorMessage(e));
-      setText(content); // le message n'est pas perdu : on peut le renvoyer
-    } finally {
+      if (closed.current) return;
+      messages.current = [...sent, { role: 'assistant', content: data.reply }];
+      setQuestion(data.reply);
+      if (data.draft) latest.current.onDraft(data.draft);
       setStatus('idle');
-    }
-  };
 
-  const startRecording = async () => {
-    setError('');
-    Speech.stop(); // on coupe l'IA quand on parle
-    const { granted } = await requestRecordingPermissionsAsync();
-    if (!granted) return setError('Autorise le micro dans les réglages, ou écris ton message.');
-    try {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setStatus('recording');
-    } catch {
-      setError('Enregistrement impossible. Écris ton message.');
-    }
-  };
-
-  const stopRecording = async () => {
-    if (!token) return setError('Connecte-toi pour utiliser l’assistant.');
-    setStatus('transcribing');
-    try {
-      await recorder.stop();
-      // Micro rendu : sinon la voix de l'IA sort dans l'écouteur (iOS)
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
-      const heard = await transcribe(recorder.uri, token);
-      if (!heard) {
-        setStatus('idle');
-        return setError('Je n’ai rien entendu. Réessaie en parlant plus près du micro.');
-      }
-      await send(heard);
+      // Plus rien ne manque : carillon, et on n'écoute plus. Sinon on réécoute après la question.
+      const finished = data.missing?.length === 0;
+      if (finished) playSound(doneSound);
+      const next = () => {
+        if (!finished) listen();
+      };
+      if (latest.current.muted) return next();
+      const speak = () => {
+        if (!closed.current) Speech.speak(data.reply, { language: 'fr-FR', onDone: next });
+      };
+      if (finished) setTimeout(speak, 900); // la voix après le carillon
+      else speak();
     } catch (e) {
       setError(errorMessage(e));
       setStatus('idle');
     }
-  };
-
-  const sendText = () => {
-    const content = text.trim();
-    if (!content || busy || status === 'recording') return;
-    setError('');
-    setText('');
-    Speech.stop();
-    send(content);
   };
 
   const toggleMute = () => {
@@ -189,14 +261,21 @@ export default function EventAssistantPanel({
     setMuted(!muted);
   };
 
+  const busy = status === 'transcribing' || status === 'thinking';
+  const recording = status === 'recording';
+
   return (
     <View
       style={[
         styles.panel,
+        busy && styles.panelBusy,
         // Au-dessus de la barre d'onglets (64 px, posée à max(inset, 12) du bas)
         { marginBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) + 64 + 10 },
       ]}
     >
+      {/* L'IA réfléchit : fond rose, une vague passe en boucle */}
+      {busy && <Wave loop rounded={radius.xl} color="rgba(255,255,255,0.75)" />}
+
       <View style={styles.top}>
         <Icon name="sparkle" size={18} color={colors.rose} />
         <AppText variant="label" style={{ flex: 1 }}>
@@ -212,54 +291,36 @@ export default function EventAssistantPanel({
         <IconButton icon="x" label="Fermer l’assistant" size={36} iconSize={18} onPress={onClose} />
       </View>
 
-      {lastQuestion && (
-        <AppText variant="small" numberOfLines={2} style={styles.question}>
-          Toi : {lastQuestion}
-        </AppText>
-      )}
-      <AppText style={styles.reply}>{lastReply ?? GREETING}</AppText>
-
-      {status !== 'idle' && (
-        <View style={styles.statusRow}>
-          {busy && <ActivityIndicator size="small" color={colors.rose} />}
-          <AppText variant="small" style={styles.statusText}>
-            {STATUS_TEXT[status]}
-          </AppText>
+      <View style={styles.middle}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText style={styles.question}>{question}</AppText>
+          {status !== 'idle' && (
+            <View style={styles.statusRow}>
+              {busy && <ActivityIndicator size="small" color={colors.rose} />}
+              <AppText variant="small" style={styles.statusText}>
+                {STATUS_TEXT[status]}
+              </AppText>
+            </View>
+          )}
+          {error !== '' && (
+            <AppText variant="small" style={styles.error}>
+              {error}
+            </AppText>
+          )}
         </View>
-      )}
-      {error !== '' && (
-        <AppText variant="small" style={styles.error}>
-          {error}
-        </AppText>
-      )}
-
-      <View style={styles.controls}>
-        <View style={{ flex: 1 }}>
-          <Field
-            placeholder="Ou écris ici…"
-            value={text}
-            onChangeText={setText}
-            maxLength={MAX_LENGTH}
-            returnKeyType="send"
-            onSubmitEditing={sendText}
-            actionIcon="send"
-            actionLabel="Envoyer le message"
-            onAction={sendText}
-            editable={!busy}
-          />
-        </View>
+        {/* Micro : un appui lance l'écoute, ou envoie tout de suite si on écoute déjà */}
         <Pressable
-          onPress={status === 'recording' ? stopRecording : startRecording}
+          onPress={() => (recording ? stopListening(true) : listen())}
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={status === 'recording' ? 'Envoyer l’enregistrement' : 'Parler'}
+          accessibilityLabel={recording ? 'Envoyer l’enregistrement' : 'Parler'}
           style={({ pressed }) => [
             styles.mic,
-            status === 'recording' && styles.micRecording,
+            recording && styles.micRecording,
             (pressed || busy) && { opacity: 0.6 },
           ]}
         >
-          <Icon name={status === 'recording' ? 'stop' : 'mic'} size={26} color={colors.onRose} />
+          <Icon name={recording ? 'stop' : 'mic'} size={28} color={colors.onRose} />
         </Pressable>
       </View>
     </View>
@@ -271,7 +332,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginTop: 8,
     padding: 14,
-    gap: 8,
+    gap: 10,
     backgroundColor: colors.page,
     borderRadius: radius.xl,
     borderWidth: 1.5,
@@ -282,17 +343,17 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
+  panelBusy: { backgroundColor: colors.roseLight },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  question: { color: colors.textSecondary },
-  reply: { color: colors.text },
+  middle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  question: { color: colors.text, fontSize: 17, lineHeight: 22 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusText: { color: colors.textSecondary },
   error: { color: colors.danger },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   mic: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.rose,

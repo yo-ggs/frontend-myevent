@@ -49,20 +49,41 @@ jest.mock('expo-linking', () => ({
   createURL: (path) => `exp://test/--/${path.replace(/^\//, '')}`,
 }));
 
-// expo-audio (micro de l'assistant IA) : module natif absent dans Jest.
+// expo-audio (micro et sons de l'assistant IA) : module natif absent dans Jest.
 // Faux enregistreur : record() / stop() ne font rien, et l'enregistrement est toujours file:///voix.m4a.
-// Un test peut lire mockRecorder (require('expo-audio').mockRecorder) ou changer la permission.
+// Un test peut lire mockRecorder, simuler le volume du micro avec mockRecorderState({ metering, durationMillis })
+// (require('expo-audio')), ou changer la permission.
 jest.mock('expo-audio', () => {
+  const React = require('react');
   const mockRecorder = {
     uri: 'file:///voix.m4a',
+    isRecording: false,
     prepareToRecordAsync: jest.fn(async () => {}),
     record: jest.fn(),
     stop: jest.fn(async () => {}),
   };
+  const mockPlayer = { play: jest.fn(), seekTo: jest.fn(async () => {}) };
+  // État de l'enregistreur partagé avec les écrans affichés (le hook se met à jour quand on le change)
+  let state = { metering: -160, durationMillis: 0 };
+  const listeners = new Set();
   return {
     mockRecorder,
+    mockPlayer,
+    mockRecorderState: (next) => {
+      state = next;
+      listeners.forEach((listener) => listener(next));
+    },
     RecordingPresets: { HIGH_QUALITY: {} },
     useAudioRecorder: () => mockRecorder,
+    useAudioRecorderState: () => {
+      const [current, setCurrent] = React.useState(state);
+      React.useEffect(() => {
+        listeners.add(setCurrent);
+        return () => listeners.delete(setCurrent);
+      }, []);
+      return current;
+    },
+    useAudioPlayer: () => mockPlayer,
     requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
     setAudioModeAsync: jest.fn(async () => {}),
   };

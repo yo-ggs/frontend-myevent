@@ -23,6 +23,7 @@ export type RootStackParams = {
   Onboarding: undefined; // les 3 pages défilent dans un seul écran
   // Connecté
   TabNavigator: NavigatorScreenParams<TabParams> | undefined;
+  CreateEvent: undefined; // formulaire « Nouvel event », ouvert par l'onglet « Créer » et l'accueil
   EventDetail: { eventId: string };
   Chat: { eventId: string };
   CreatePost: { eventId: string; eventTitle?: string; publication?: Publication }; // formulaire de post (publication : mode modification)

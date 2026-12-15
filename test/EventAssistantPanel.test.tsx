@@ -1,13 +1,13 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import * as Speech from 'expo-speech';
-import * as ExpoAudio from 'expo-audio';
 import user from '../reducers/user';
 import EventAssistantPanel from '../components/event/EventAssistantPanel';
 
 // expo-audio et expo-speech sont remplacés par des faux dans jest.setup.js
-const mockRecorder = (ExpoAudio as unknown as { mockRecorder: { record: jest.Mock } }).mockRecorder;
+const ExpoAudio = require('expo-audio');
+const { mockRecorder, mockPlayer } = ExpoAudio;
 
 // ---------- Faux modules ----------
 
@@ -50,13 +50,15 @@ const DRAFT = {
   format: 'inPerson',
   address: '10 Rue de Rivoli 75004 Paris',
 };
-const REPLY = 'C’est noté ! Public ou privé ?';
+const QUESTION = 'Public ou privé ?';
+const READY = 'C’est prêt ! Ajoute une photo si tu veux, puis appuie sur Créer un événement.';
 
 // ---------- Outils ----------
 
 const onDraft = jest.fn();
 const onClose = jest.fn();
 
+// Le panneau s'ouvre : il écoute tout de suite
 const renderPanel = async (form = {}) => {
   const store = configureStore({
     reducer: { user },
@@ -71,128 +73,190 @@ const renderPanel = async (form = {}) => {
   );
 };
 
-const writeAndSend = async (text: string) => {
-  await fireEvent.changeText(screen.getByPlaceholderText('Ou écris ici…'), text);
-  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer le message' }));
+// Volume du micro pendant l'enregistrement (en dB) : -20 = on parle, -60 = silence
+const micLevel = (metering: number, durationMillis: number) =>
+  act(() => ExpoAudio.mockRecorderState({ metering, durationMillis }));
+
+// On parle 1 s, puis on se tait 2 s : l'envoi part tout seul
+const sayThenStop = async () => {
+  await screen.findByText('Je t’écoute…');
+  await micLevel(-20, 1000);
+  await micLevel(-60, 3000);
 };
 
-// Body envoyé à POST /ai/event-assistant
-const sentBody = (spy: jest.SpyInstance) => {
-  const [url, options] = spy.mock.calls[0];
+// Body envoyé à POST /ai/event-assistant (n-ième appel)
+const sentBody = (spy: jest.SpyInstance, n = 0) => {
+  const [url, options] = spy.mock.calls[n];
   expect(url).toBe('http://backend.test/ai/event-assistant');
   return JSON.parse((options as RequestInit).body as string);
 };
 
-afterEach(() => {
+beforeEach(() => {
+  mockTranscription('Un apéro de Noël le 20 décembre');
+});
+
+afterEach(async () => {
+  await act(() => ExpoAudio.mockRecorderState({ metering: -160, durationMillis: 0 }));
   jest.restoreAllMocks();
   jest.clearAllMocks();
   mockUploadFetch.mockReset();
+  (Speech.speak as jest.Mock).mockReset(); // enlève un éventuel « onDone » simulé
 });
 
-// ---------- Message écrit ----------
+// ---------- Écoute ----------
 
-test('message écrit → envoyé avec le formulaire, réponse affichée et lue, champs remplis', async () => {
-  const spy = mockAssistant(200, { result: true, reply: REPLY, draft: DRAFT, missing: [] });
-  await renderPanel({ format: 'inPerson', visibility: 'private' });
-
-  await writeAndSend('Un apéro de Noël le 20 décembre à 19h, 10 rue de Rivoli');
-
-  expect(await screen.findByText(REPLY)).toBeOnTheScreen();
-  expect(sentBody(spy)).toEqual({
-    messages: [
-      { role: 'user', content: 'Un apéro de Noël le 20 décembre à 19h, 10 rue de Rivoli' },
-    ],
-    form: { format: 'inPerson', visibility: 'private' },
-  });
-  expect(spy.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer token-alice' });
-  expect(onDraft).toHaveBeenCalledWith(DRAFT);
-  expect(Speech.speak).toHaveBeenCalledWith(REPLY, { language: 'fr-FR' });
-});
-
-test('deuxième message → toute la conversation est renvoyée', async () => {
-  const spy = mockAssistant(200, { result: true, reply: REPLY, draft: DRAFT, missing: [] });
+test('ouverture → « Décris-nous ton event », ding, et le micro écoute tout de suite', async () => {
   await renderPanel();
 
-  await writeAndSend('Un apéro de Noël');
-  await screen.findByText(REPLY);
-  await writeAndSend('Privé');
+  expect(screen.getByText('Décris-nous ton event !')).toBeOnTheScreen();
+  expect(await screen.findByText('Je t’écoute…')).toBeOnTheScreen();
+  expect(mockPlayer.play).toHaveBeenCalled(); // le ding
+  expect(mockRecorder.record).toHaveBeenCalled();
+});
 
-  const body = JSON.parse(spy.mock.calls[1][1]?.body as string);
-  expect(body.messages).toEqual([
-    { role: 'user', content: 'Un apéro de Noël' },
-    { role: 'assistant', content: REPLY },
+test('on parle puis on se tait → transcription, envoi avec le formulaire, champs remplis, question lue', async () => {
+  const spy = mockAssistant(200, {
+    result: true,
+    reply: QUESTION,
+    draft: DRAFT,
+    missing: ['visibility'],
+  });
+  await renderPanel({ format: 'inPerson' });
+
+  await sayThenStop();
+
+  expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
+  const [url, options] = mockUploadFetch.mock.calls[0];
+  expect(url).toBe('http://backend.test/ai/transcribe');
+  expect(options.headers).toEqual({ Authorization: 'Bearer token-alice' });
+  expect(sentBody(spy)).toEqual({
+    messages: [{ role: 'user', content: 'Un apéro de Noël le 20 décembre' }],
+    form: { format: 'inPerson' },
+  });
+  expect(onDraft).toHaveBeenCalledWith(DRAFT);
+  expect(Speech.speak).toHaveBeenCalledWith(
+    QUESTION,
+    expect.objectContaining({ language: 'fr-FR' }),
+  );
+});
+
+test('silence au début → on attend (on peut réfléchir avant de parler)', async () => {
+  const spy = mockAssistant(200, {});
+  await renderPanel();
+
+  await screen.findByText('Je t’écoute…');
+  await micLevel(-60, 3000);
+
+  expect(screen.getByText('Je t’écoute…')).toBeOnTheScreen();
+  expect(mockRecorder.stop).not.toHaveBeenCalled();
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('rien dit pendant 8 s → arrêt sans rien envoyer', async () => {
+  const spy = mockAssistant(200, {});
+  await renderPanel();
+
+  await screen.findByText('Je t’écoute…');
+  await micLevel(-60, 8500);
+
+  expect(
+    await screen.findByText('Je n’ai rien entendu. Appuie sur le micro pour réessayer.'),
+  ).toBeOnTheScreen();
+  expect(mockRecorder.stop).toHaveBeenCalled();
+  expect(mockUploadFetch).not.toHaveBeenCalled();
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
+  mockAssistant(200, { result: true, reply: QUESTION, draft: DRAFT, missing: ['visibility'] });
+  await renderPanel();
+
+  await screen.findByText('Je t’écoute…');
+  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer l’enregistrement' }));
+
+  expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
+  expect(mockUploadFetch).toHaveBeenCalled();
+});
+
+test('la question lue → le micro réécoute, et toute la conversation est renvoyée', async () => {
+  // La voix « finit » tout de suite : le micro se relance
+  (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
+  const spy = mockAssistant(200, {
+    result: true,
+    reply: QUESTION,
+    draft: DRAFT,
+    missing: ['visibility'],
+  });
+  await renderPanel();
+
+  await sayThenStop();
+  await screen.findByText(QUESTION);
+  await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
+
+  mockTranscription('Privé');
+  await micLevel(-20, 1000);
+  await micLevel(-60, 3000);
+
+  await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+  expect(sentBody(spy, 1).messages).toEqual([
+    { role: 'user', content: 'Un apéro de Noël le 20 décembre' },
+    { role: 'assistant', content: QUESTION },
     { role: 'user', content: 'Privé' },
   ]);
 });
 
-test('voix coupée → la réponse s’affiche mais n’est pas lue', async () => {
-  mockAssistant(200, { result: true, reply: REPLY, draft: null, missing: null });
+test('plus rien ne manque → carillon, et le micro ne se relance pas', async () => {
+  (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
+  mockAssistant(200, { result: true, reply: READY, draft: DRAFT, missing: [] });
+  await renderPanel();
+
+  await sayThenStop();
+
+  expect(await screen.findByText(READY)).toBeOnTheScreen();
+  expect(mockPlayer.play).toHaveBeenCalledTimes(2); // ding + carillon
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalled()); // la voix après le carillon
+  expect(mockRecorder.record).toHaveBeenCalledTimes(1);
+});
+
+test('voix coupée → la question s’affiche sans être lue, et le micro réécoute', async () => {
+  mockAssistant(200, { result: true, reply: QUESTION, draft: null, missing: null });
   await renderPanel();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Couper la voix' }));
-  await writeAndSend('Bonjour');
+  await sayThenStop();
 
-  expect(await screen.findByText(REPLY)).toBeOnTheScreen();
+  expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
   expect(Speech.speak).not.toHaveBeenCalled();
   expect(onDraft).not.toHaveBeenCalled(); // pas de brouillon : le formulaire ne change pas
-});
-
-// ---------- Message dit au micro ----------
-
-test('micro → enregistrement, puis transcription et envoi à l’assistant', async () => {
-  mockTranscription('Un apéro de Noël le 20 décembre');
-  const spy = mockAssistant(200, { result: true, reply: REPLY, draft: DRAFT, missing: [] });
-  await renderPanel();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Parler' }));
-  expect(mockRecorder.record).toHaveBeenCalled();
-  expect(Speech.stop).toHaveBeenCalled(); // l'IA se tait quand on parle
-  expect(screen.getByText('Je t’écoute… appuie encore pour envoyer.')).toBeOnTheScreen();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer l’enregistrement' }));
-
-  expect(await screen.findByText(REPLY)).toBeOnTheScreen();
-  const [url, options] = mockUploadFetch.mock.calls[0];
-  expect(url).toBe('http://backend.test/ai/transcribe');
-  expect(options.headers).toEqual({ Authorization: 'Bearer token-alice' });
-  expect(sentBody(spy).messages).toEqual([
-    { role: 'user', content: 'Un apéro de Noël le 20 décembre' },
-  ]);
-  expect(screen.getByText('Toi : Un apéro de Noël le 20 décembre')).toBeOnTheScreen();
-  expect(onDraft).toHaveBeenCalledWith(DRAFT);
-});
-
-test('rien entendu → message, rien envoyé à l’assistant', async () => {
-  mockTranscription('  ');
-  const spy = mockAssistant(200, {});
-  await renderPanel();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Parler' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer l’enregistrement' }));
-
-  expect(
-    await screen.findByText('Je n’ai rien entendu. Réessaie en parlant plus près du micro.'),
-  ).toBeOnTheScreen();
-  expect(spy).not.toHaveBeenCalled();
-});
-
-test('micro refusé → message, pas d’enregistrement', async () => {
-  (ExpoAudio.requestRecordingPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-    granted: false,
-  });
-  await renderPanel();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Parler' }));
-
-  expect(
-    await screen.findByText('Autorise le micro dans les réglages, ou écris ton message.'),
-  ).toBeOnTheScreen();
-  expect(mockRecorder.record).not.toHaveBeenCalled();
+  await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
 });
 
 // ---------- Erreurs ----------
 
-test('le backend répond une erreur → son message est affiché, le texte est remis dans le champ', async () => {
+test('micro refusé → message, pas d’enregistrement', async () => {
+  ExpoAudio.requestRecordingPermissionsAsync.mockResolvedValueOnce({ granted: false });
+  await renderPanel();
+
+  expect(
+    await screen.findByText('Autorise le micro dans les réglages, ou remplis le formulaire.'),
+  ).toBeOnTheScreen();
+  expect(mockRecorder.record).not.toHaveBeenCalled();
+});
+
+test('rien compris à la transcription → message, rien envoyé à l’assistant', async () => {
+  mockTranscription('  ');
+  const spy = mockAssistant(200, {});
+  await renderPanel();
+
+  await sayThenStop();
+
+  expect(
+    await screen.findByText('Je n’ai rien entendu. Appuie sur le micro pour réessayer.'),
+  ).toBeOnTheScreen();
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('le backend répond une erreur → son message est affiché, le micro ne se relance pas', async () => {
   mockAssistant(429, {
     result: false,
     error: 'IA : trop de demandes. Réessaie dans une minute.',
@@ -200,20 +264,20 @@ test('le backend répond une erreur → son message est affiché, le texte est r
   });
   await renderPanel();
 
-  await writeAndSend('Un apéro');
+  await sayThenStop();
 
   expect(
     await screen.findByText('IA : trop de demandes. Réessaie dans une minute.'),
   ).toBeOnTheScreen();
-  expect(screen.getByDisplayValue('Un apéro')).toBeOnTheScreen();
   expect(onDraft).not.toHaveBeenCalled();
+  expect(mockRecorder.record).toHaveBeenCalledTimes(1);
 });
 
 test('backend injoignable → message clair', async () => {
-  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
+  mockUploadFetch.mockRejectedValue(new TypeError('Network request failed'));
   await renderPanel();
 
-  await writeAndSend('Un apéro');
+  await sayThenStop();
 
   expect(
     await screen.findByText(
@@ -222,8 +286,13 @@ test('backend injoignable → message clair', async () => {
   ).toBeOnTheScreen();
 });
 
-test('fermer → onClose', async () => {
+test('fermer → onClose, et la voix se tait', async () => {
   await renderPanel();
+  await screen.findByText('Je t’écoute…');
+
   await fireEvent.press(screen.getByRole('button', { name: 'Fermer l’assistant' }));
   expect(onClose).toHaveBeenCalled();
+
+  screen.unmount();
+  expect(Speech.stop).toHaveBeenCalled();
 });

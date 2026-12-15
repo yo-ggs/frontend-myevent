@@ -74,6 +74,9 @@ const theme = {
   colors: { ...DefaultTheme.colors, background: colors.page, primary: colors.rose },
 };
 
+// Onglet « Créer » : jamais affiché (voir son tabPress)
+const EmptyTab = () => null;
+
 // Les 5 onglets du bas, dessinés par TabBar (barre prune du Figma)
 const TabNavigator = () => {
   return (
@@ -84,7 +87,19 @@ const TabNavigator = () => {
     >
       <Tab.Screen name='Home' component={HomeScreen} options={{ title: 'Accueil' }} />
       <Tab.Screen name='ExploreTab' component={ExploreScreen} options={{ title: 'Explorer' }} />
-      <Tab.Screen name='Create' component={CreateEventScreen} options={{ title: 'Créer' }} />
+      {/* « Créer » n'affiche rien ici : l'appui ouvre le formulaire CreateEvent par-dessus les onglets
+          (il repart vide à chaque fois, et on peut le quitter avec une confirmation) */}
+      <Tab.Screen
+        name='Create'
+        component={EmptyTab}
+        options={{ title: 'Créer' }}
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            navigation.navigate('CreateEvent');
+          },
+        })}
+      />
       <Tab.Screen
         name='Notifications'
         component={NotificationsScreen}
@@ -131,6 +146,7 @@ export const StackNavigator = () => {
           <Stack.Screen name='Privacy' component={PrivacyScreen} />
           {/* Connecté */}
           <Stack.Screen name='TabNavigator' component={TabNavigator} />
+          <Stack.Screen name='CreateEvent' component={CreateEventScreen} />
           <Stack.Screen name='EventDetail' component={EventDetailScreen} />
           <Stack.Screen name='Chat' component={ChatScreen} />
           <Stack.Screen name='CreatePost' component={CreatePostScreen} />

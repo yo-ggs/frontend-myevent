@@ -88,16 +88,22 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
 }
 
 // Même barre, pour un écran ouvert PAR-DESSUS les onglets (ex. Mon event, 04b) :
-// un appui ramène à l'onglet choisi. Aucun onglet n'est en rose, puisqu'on n'est dans aucun d'eux.
+// un appui ramène à l'onglet choisi. focused : l'onglet à mettre en rose (ex. « Créer » sur le
+// formulaire de création), sinon aucun, puisqu'on n'est dans aucun d'eux.
 // À passer dans le footer de <Screen withTabBar footer={<StaticTabBar />}>.
-export function StaticTabBar() {
+export function StaticTabBar({ focused }: { focused?: keyof TabParams }) {
   const navigation = useNavigation();
   const items = TABS.map((tab) => ({
     key: tab.name,
     name: tab.name,
     label: tab.title,
-    focused: false,
-    onPress: () => navigation.navigate('TabNavigator', { screen: tab.name }),
+    focused: tab.name === focused,
+    onPress: () => {
+      if (tab.name === focused) return; // on y est déjà
+      // « Créer » ouvre le formulaire par-dessus les onglets (voir TabNavigator dans App.tsx)
+      if (tab.name === 'Create') return navigation.navigate('CreateEvent');
+      navigation.navigate('TabNavigator', { screen: tab.name });
+    },
   }));
   return <TabBarView items={items} />;
 }
