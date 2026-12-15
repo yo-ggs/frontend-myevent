@@ -2,26 +2,22 @@ import { useState } from 'react';
 import {
   Alert,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
+import AuthLayout from '../../components/AuthLayout';
 import { File } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
-import { AppText, Button, Field, Icon, LogoMark, PasswordField } from '../../components/ui';
+import { AppText, Button, Field, Icon, PasswordField } from '../../components/ui';
 import { saveSession } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BACKEND_URL } from '../../utils/api';
 
 export default function SignUpScreen() {
   const navigation = useNavigation();
@@ -84,163 +80,106 @@ export default function SignUpScreen() {
   }
 
   return (
-    <View style={styles.fullScreen}>
-      <Image
-        source={require('../../assets/background.png')}
-        style={styles.backgroundImage}
-        resizeMode="cover"
-        accessible={false}
-      />
-      <LinearGradient
-        colors={['#27173588', '#361C408F', '#1C1022F5']}
-        locations={[0, 0.4, 1]}
-        style={styles.fullScreen}
-      >
-        <SafeAreaView style={styles.fullScreen}>
-          <KeyboardAvoidingView
-            style={styles.fullScreen}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <AuthLayout>
+      <View style={styles.form}>
+        <AppText variant="titleL" style={styles.white}>
+          Créer un compte
+        </AppText>
+
+        <Pressable style={styles.photoRow} accessibilityRole="button" onPress={choosePhoto}>
+          <View style={styles.photoCircle}>
+            {photo ? (
+              <Image
+                source={{ uri: photo.uri }}
+                style={styles.photo}
+                accessibilityLabel="Aperçu de la photo de profil"
+              />
+            ) : (
+              <Icon name="image" size={20} color={colors.white} />
+            )}
+          </View>
+
+          <AppText variant="small" style={styles.photoLabel}>
+            {photo ? 'Changer la photo' : 'Ajouter une photo (facultatif)'}
+          </AppText>
+          <Icon name="edit" size={16} color={colors.white} />
+        </Pressable>
+
+        <Field
+          onDark
+          containerStyle={styles.field}
+          placeholder="Prénom"
+          accessibilityLabel="Prénom"
+          value={firstname}
+          onChangeText={setFirstname}
+        />
+        <Field
+          onDark
+          containerStyle={styles.field}
+          placeholder="Nom"
+          accessibilityLabel="Nom"
+          value={lastname}
+          onChangeText={setLastname}
+        />
+        <Field
+          onDark
+          containerStyle={styles.field}
+          placeholder="Adresse email"
+          accessibilityLabel="Adresse email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <PasswordField
+          onDark
+          containerStyle={styles.field}
+          placeholder="Mot de passe"
+          accessibilityLabel="Mot de passe"
+          value={password}
+          onChangeText={setPassword}
+        />
+
+        <Button
+          label="Créer mon compte"
+          variant="principal"
+          onPress={handleSignup}
+          loading={loading}
+        />
+
+        <AppText variant="small" style={styles.secondary}>
+          En créant un compte, tu acceptes notre{' '}
+          <AppText
+            variant="small"
+            style={styles.loginLink}
+            accessibilityRole="link"
+            onPress={() => navigation.navigate('Privacy')}
           >
-            <ScrollView
-              style={styles.fullScreen}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-            >
-              <View style={styles.brand}>
-                <LogoMark size={88} />
-                <AppText variant="titleXL" style={styles.white}>
-                  myEvent
-                </AppText>
-                <AppText variant="small" style={styles.secondary}>
-                  Toutes tes soirées, au même endroit.
-                </AppText>
-              </View>
+            politique de confidentialité
+          </AppText>
+          .
+        </AppText>
 
-              <View style={styles.form}>
-                <AppText variant="titleL" style={styles.white}>
-                  Créer un compte
-                </AppText>
-
-                <Pressable style={styles.photoRow} accessibilityRole="button" onPress={choosePhoto}>
-                  <View style={styles.photoCircle}>
-                    {photo ? (
-                      <Image
-                        source={{ uri: photo.uri }}
-                        style={styles.photo}
-                        accessibilityLabel="Aperçu de la photo de profil"
-                      />
-                    ) : (
-                      <Icon name="image" size={20} color={colors.white} />
-                    )}
-                  </View>
-
-                  <AppText variant="small" style={styles.photoLabel}>
-                    {photo ? 'Changer la photo' : 'Ajouter une photo (facultatif)'}
-                  </AppText>
-                  <Icon name="edit" size={16} color={colors.white} />
-                </Pressable>
-
-                <Field
-                  onDark
-                  containerStyle={styles.field}
-                  placeholder="Prénom"
-                  accessibilityLabel="Prénom"
-                  value={firstname}
-                  onChangeText={setFirstname}
-                />
-                <Field
-                  onDark
-                  containerStyle={styles.field}
-                  placeholder="Nom"
-                  accessibilityLabel="Nom"
-                  value={lastname}
-                  onChangeText={setLastname}
-                />
-                <Field
-                  onDark
-                  containerStyle={styles.field}
-                  placeholder="Adresse email"
-                  accessibilityLabel="Adresse email"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <PasswordField
-                  onDark
-                  containerStyle={styles.field}
-                  placeholder="Mot de passe"
-                  accessibilityLabel="Mot de passe"
-                  value={password}
-                  onChangeText={setPassword}
-                />
-
-                <Button
-                  label="Créer mon compte"
-                  variant="principal"
-                  onPress={handleSignup}
-                  loading={loading}
-                />
-
-                <AppText variant="small" style={styles.secondary}>
-                  En créant un compte, tu acceptes notre{' '}
-                  <AppText
-                    variant="small"
-                    style={styles.loginLink}
-                    accessibilityRole="link"
-                    onPress={() => navigation.navigate('Privacy')}
-                  >
-                    politique de confidentialité
-                  </AppText>
-                  .
-                </AppText>
-
-                <View style={styles.loginRow}>
-                  <AppText variant="small" style={styles.secondary}>
-                    Vous avez déjà un compte ?
-                  </AppText>
-                  <Pressable
-                    accessibilityRole="link"
-                    hitSlop={8}
-                    onPress={() => navigation.navigate('Login')}
-                  >
-                    <AppText variant="small" style={styles.loginLink}>
-                      Se connecter
-                    </AppText>
-                  </Pressable>
-                </View>
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </LinearGradient>
-    </View>
+        <View style={styles.loginRow}>
+          <AppText variant="small" style={styles.secondary}>
+            Vous avez déjà un compte ?
+          </AppText>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => navigation.navigate('Login')}
+          >
+            <AppText variant="small" style={styles.loginLink}>
+              Se connecter
+            </AppText>
+          </Pressable>
+        </View>
+      </View>
+    </AuthLayout>
   );
 }
 const styles = StyleSheet.create({
-  fullScreen: {
-    flex: 1,
-  },
-  backgroundImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    gap: 48,
-    paddingHorizontal: space.xl,
-    paddingTop: 32,
-    paddingBottom: space.xxl,
-  },
-  brand: {
-    alignItems: 'center',
-    gap: space.s,
-  },
   form: {
     gap: space.s,
   },

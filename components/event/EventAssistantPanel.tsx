@@ -1,5 +1,6 @@
+import { useKeyboardVisible } from '../../utils/useKeyboardVisible';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
@@ -183,7 +184,7 @@ export default function EventAssistantPanel({
   const [question, setQuestion] = useState(GREETING); // dernière réponse de l'IA
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
+  const keyboardVisible = useKeyboardVisible();
 
   // Valeurs lues par les fonctions qui s'enchaînent (écoute → envoi → voix → écoute…) :
   // un ref donne toujours la valeur actuelle, même dans une fonction créée plus tôt.
@@ -213,16 +214,6 @@ export default function EventAssistantPanel({
       audioMode(false).catch(() => {});
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Clavier ouvert : le panneau se colle au clavier (la barre d'onglets est cachée)
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
 
   // Pendant l'enregistrement : on envoie quand on s'est tu
   useEffect(() => {

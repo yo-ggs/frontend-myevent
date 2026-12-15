@@ -10,7 +10,7 @@ import { setPendingInvite, clearPendingInvite } from '../../reducers/app';
 import { RootStackParams } from '../../types/navigation';
 import { colors } from '../../styles/theme';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { apiRequest, ApiError } from '../../utils/api';
 
 // Ouvert par un lien d'invitation : ajoute l'utilisateur à l'event puis ouvre la fiche
 export default function JoinScreen() {
@@ -31,15 +31,12 @@ export default function JoinScreen() {
 
     const join = async () => {
       try {
-        const response = await fetch(`${BACKEND_URL}/events/join/${inviteToken}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
+        const data = await apiRequest<{ eventId: string }>(`/events/join/${inviteToken}`, {
+          method: 'POST', token, fallback: 'Invitation impossible.',
         });
-        const data = await response.json();
-        if (!data.result) return setError(data.error ?? 'Invitation impossible.');
         navigation.replace('EventDetail', { eventId: data.eventId });
-      } catch {
-        setError('Impossible de joindre le serveur. Vérifie ta connexion.');
+      } catch (error) {
+        setError(error instanceof ApiError ? error.message : 'Impossible de joindre le serveur. Vérifie ta connexion.');
       }
     };
     join();

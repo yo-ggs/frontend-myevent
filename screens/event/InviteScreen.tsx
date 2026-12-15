@@ -22,7 +22,7 @@ import { RootStackParams } from '../../types/navigation';
 import { useLeaveGuard } from '../../utils/useLeaveGuard';
 import { colors, radius } from '../../styles/theme';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { apiRequest, ApiError, BACKEND_URL } from '../../utils/api';
 
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
 const MAX_RESULTS = 10;
@@ -71,19 +71,16 @@ export default function InviteScreen() {
     let cancelled = false; // ignore la réponse si l'utilisateur a retapé entre-temps
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`${BACKEND_URL}/users/search?q=${encodeURIComponent(q)}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
+        const data = await apiRequest<{ users: FoundUser[] }>(
+          `/users/search?q=${encodeURIComponent(q)}`, { token, fallback: 'Recherche impossible.' },
+        );
         if (cancelled) return;
-        if (data.result) {
-          setResults(data.users.slice(0, MAX_RESULTS)); // le backend en renvoie déjà 10 max : sécurité
-          setError('');
-        } else {
-          setError(data.error ?? 'Recherche impossible.');
+        setResults(data.users.slice(0, MAX_RESULTS));
+        setError('');
+      } catch (error) {
+        if (!cancelled) {
+          setError(error instanceof ApiError ? error.message : 'Recherche impossible. Vérifie ta connexion.');
         }
-      } catch {
-        if (!cancelled) setError('Recherche impossible. Vérifie ta connexion.');
       }
     }, 300);
 
@@ -98,12 +95,11 @@ export default function InviteScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const response = await fetch(`${BACKEND_URL}/events/${eventId}/participants`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await response.json();
-        if (cancelled || !data.result) return;
-        const ids: string[] = data.participants.map((p: { user: { _id: string } }) => p.user._id);
+        const data = await apiRequest<{ participants: { user: { _id: string } }[] }>(
+          `/events/${eventId}/participants`, { token },
+        );
+        if (cancelled) return;
+        const ids = data.participants.map((p) => p.user._id);
         // on fusionne : ne pas effacer ceux envoyés pendant que la liste chargeait
         setSentIds((prev) => [...new Set([...prev, ...ids])]);
       } catch {
@@ -150,16 +146,10 @@ export default function InviteScreen() {
     setMessage('');
     setLoading(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/events/${eventId}/invite`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ userIds: toInvite.map((u) => u._id) }),
-      });
-      const data = await response.json();
-      if (!data.result) return setError(data.error ?? 'Invitations impossibles.');
+      const data = await apiRequest<{ invited: string[]; alreadyParticipants: string[] }>(
+        `/events/${eventId}/invite`,
+        { token, method: 'POST', body: { userIds: toInvite.map((u) => u._id) }, fallback: 'Invitations impossibles.' },
+      );
 
       setSentIds((ids) => [...ids, ...data.invited, ...data.alreadyParticipants]);
       setToInvite([]);
@@ -173,8 +163,8 @@ export default function InviteScreen() {
       }
       setMessage(text);
       if (count > 0) setCelebrate(true); // pas de fête si tout le monde était déjà invité
-    } catch {
-      setError('Invitations impossibles. Vérifie ta connexion.');
+    } catch (error) {
+      setError(error instanceof ApiError ? error.message : 'Invitations impossibles. Vérifie ta connexion.');
     } finally {
       setLoading(false);
     }

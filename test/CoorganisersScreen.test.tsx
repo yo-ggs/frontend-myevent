@@ -263,7 +263,7 @@ test('organisateur : transférer le rôle → demande envoyée (PUT role organis
 
 // Alex a une demande « devenir organisateur » en attente
 const mockPendingOrganiserRequest = () =>
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body =
       (init?.method ?? 'GET') === 'GET'
         ? {

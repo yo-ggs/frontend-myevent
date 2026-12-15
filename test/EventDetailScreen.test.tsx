@@ -101,18 +101,14 @@ const feedResponse = {
 // Simule le backend : répond selon l'URL appelée
 let mockRole: string | null = 'organiser';
 let mockStatus: string | null = null; // null → accepted par défaut
-// GET /events/:id/participants (l'organisateur quitte : à qui transmettre son rôle)
-let mockGuestRows: object[] = [];
 const fetchMock = () =>
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     const body = url.endsWith('/publications')
       ? feedResponse
-      : url.endsWith('/participants')
-        ? { result: true, participants: mockGuestRows }
-        : url.includes('/pin') || url.endsWith('/participation') || url.endsWith('/join')
-          ? { result: true }
-          : detailResponse(mockRole);
+      : url.includes('/pin') || url.endsWith('/participation') || url.endsWith('/join')
+        ? { result: true }
+        : detailResponse(mockRole);
     return { ok: true, status: 200, json: async () => body } as Response;
   });
 
@@ -147,7 +143,6 @@ afterEach(() => {
   mockStatus = null;
   mockVisibility = 'private';
   mockFinished = false;
-  mockGuestRows = [];
   mockTitle = 'Rooftop d’hiver';
   mockOrganiser = user1;
 });
@@ -315,8 +310,6 @@ const callsTo = (spy: jest.SpyInstance, url: string) =>
         : undefined,
     }));
 
-const PARTICIPATION_URL = 'http://backend.test/events/ev1/participation';
-
 test.each(['organiser', 'coorganiser'])(
   '%s → ni « Je participe », ni « Quitter l’événement »',
   async (role) => {
@@ -327,59 +320,6 @@ test.each(['organiser', 'coorganiser'])(
     expect(screen.queryByLabelText('Quitter l’événement')).toBeNull();
   },
 );
-
-// En pause : l'organisateur n'a plus le bouton « Quitter l'événement » (invités seulement).
-// À réactiver si le bouton revient pour lui (fenêtre « Transmettre et quitter »).
-test.skip('organisateur sans coorganisateur : Quitter → alerte, rien n’est supprimé', async () => {
-  mockRole = 'organiser';
-  mockGuestRows = [{ _id: 'p1', user: user1, role: 'organiser', status: 'accepted' }];
-  const spy = fetchMock();
-  const alert = jest.spyOn(Alert, 'alert');
-  await renderScreen();
-
-  await fireEvent.press(screen.getByLabelText('Quitter l’événement'));
-
-  await waitFor(() =>
-    expect(alert).toHaveBeenCalledWith('Impossible de quitter', expect.stringContaining('coorganisateur')),
-  );
-  expect(callsTo(spy, PARTICIPATION_URL).some((c) => c.method === 'DELETE')).toBe(false);
-});
-
-// En pause, même raison que le test au-dessus
-test.skip('organisateur : choisit un coorganisateur → DELETE { newOrganiserId }, demande envoyée, il reste sur la page', async () => {
-  mockRole = 'organiser';
-  mockGuestRows = [
-    { _id: 'p1', user: user1, role: 'organiser', status: 'accepted' },
-    { _id: 'p2', user: lou, role: 'coorganiser', status: 'accepted' },
-  ];
-  const spy = fetchMock();
-  const alert = jest.spyOn(Alert, 'alert');
-  await renderScreen();
-
-  await fireEvent.press(screen.getByLabelText('Quitter l’événement'));
-  expect(
-    await screen.findByText('Choisis à qui transmettre ton rôle d’organisateur.'),
-  ).toBeOnTheScreen();
-
-  // Sans choix : message d'erreur, pas d'appel
-  await fireEvent.press(screen.getByRole('button', { name: 'Transmettre et quitter' }));
-  expect(screen.getByText('Choisis un coorganisateur.')).toBeOnTheScreen();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Choisir' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Transmettre et quitter' }));
-
-  await waitFor(() =>
-    expect(alert).toHaveBeenCalledWith(
-      'Demande envoyée',
-      expect.stringContaining('Demande envoyée à Lou Martin'),
-    ),
-  );
-  expect(callsTo(spy, PARTICIPATION_URL)).toEqual([
-    { method: 'DELETE', body: { newOrganiserId: 'u-lou' } },
-  ]);
-  // Il quittera l'event seulement quand Lou aura accepté
-  expect(mockReset).not.toHaveBeenCalled();
-});
 
 test('participant confirmé → « Je participe » (activé) ; un appui passe à declined', async () => {
   mockRole = 'guest';

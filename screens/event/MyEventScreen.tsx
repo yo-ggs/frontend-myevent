@@ -36,7 +36,8 @@ import { EventDetailResponse, EventItem, EventType } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest, BACKEND_URL } from '../../utils/api';
-import { AddressSuggestion, searchAddresses } from '../../utils/addressSearch';
+import type { AddressSuggestion } from '../../utils/addressSearch';
+import { useAddressSuggestions } from '../../utils/useAddressSuggestions';
 import {
   canManage,
   formatLongDate,
@@ -211,7 +212,6 @@ export default function MyEventScreen() {
   const [popupText, setPopupText] = useState(''); // texte tapé dans cette fenêtre
   const [draftDate, setDraftDate] = useState(new Date());
   const [picker, setPicker] = useState<'date' | 'time' | null>(null); // sélecteur de date / heure ouvert
-  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]); // adresses proposées
   const [addressChosen, setAddressChosen] = useState(false); // une suggestion a été choisie
   const [saving, setSaving] = useState(false);
 
@@ -232,28 +232,10 @@ export default function MyEventScreen() {
     }, [load]),
   );
 
-  // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre), comme à la création
   const format = detail?.event.format;
-  useEffect(() => {
-    const query = draftText.trim();
-    if (editing !== 'place' || format !== 'inPerson' || addressChosen || query.length < 3) {
-      setSuggestions([]);
-      return;
-    }
-    let cancelled = false; // ignore une réponse arrivée après une nouvelle frappe
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchAddresses(query);
-        if (!cancelled) setSuggestions(results);
-      } catch {
-        if (!cancelled) setSuggestions([]); // pas de suggestions si le service ne répond pas
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [draftText, editing, format, addressChosen]);
+  const { suggestions } = useAddressSuggestions(
+    draftText, editing === 'place' && format === 'inPerson' && !addressChosen,
+  );
 
   // Après une création : pas de geste de balayage (iPhone) ni de bouton retour (Android),
   // qui ramèneraient au formulaire de création. On quitte par la flèche retour (→ page de l'event).
@@ -416,7 +398,6 @@ export default function MyEventScreen() {
   const chooseAddress = (suggestion: AddressSuggestion) => {
     setDraftText(suggestion.label);
     setAddressChosen(true);
-    setSuggestions([]);
   };
 
   // Chip « Autre » ou chip du type créé : ouvre la fenêtre, pré-remplie avec le type créé

@@ -126,7 +126,7 @@ export default function NotificationsScreen() {
       // Accepter : statut « participe ». Refuser = quitter l'event (on n'en fait plus partie du tout).
       if (status === 'declined') await request(token, path, { method: 'DELETE' });
       else {
-        await request(token, path, { method: 'PUT', body: JSON.stringify({ status }) });
+        await request(token, path, { method: 'PUT', body: { status } });
         if (status === 'accepted') setCelebrate(true);
       }
       updateItems((current) =>
@@ -148,7 +148,7 @@ export default function NotificationsScreen() {
         status: Notification['participationStatus'];
       }>(token, `/events/${encodeURIComponent(eventId)}/coorganiser-request`, {
         method: 'PUT',
-        body: JSON.stringify({ choice }),
+        body: { choice },
       });
       updateItems((current) =>
         current.map((item) => {
@@ -172,7 +172,7 @@ export default function NotificationsScreen() {
       const data = await request<{ role: Notification['participantRole'] }>(
         token,
         `/events/${encodeURIComponent(eventId)}/organiser-request`,
-        { method: 'PUT', body: JSON.stringify({ accept }) },
+        { method: 'PUT', body: { accept } },
       );
       updateItems((current) =>
         current.map((item) =>

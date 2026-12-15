@@ -44,15 +44,17 @@ jest.mock('react-native-modal-datetime-picker', () => {
   const { Pressable, Text } = require('react-native');
   return ({
     isVisible,
+    date,
     mode,
     onConfirm,
   }: {
     isVisible: boolean;
+    date: Date;
     mode: string;
     onConfirm: Function;
   }) =>
     isVisible ? (
-      <Pressable onPress={() => onConfirm(new Date(2030, 0, 15, 19, 30))}>
+      <Pressable testID="picker" accessibilityHint={date.toISOString()} onPress={() => onConfirm(new Date(2030, 0, 15, 19, 30))}>
         <Text>{`Valider ${mode}`}</Text>
       </Pressable>
     ) : null;
@@ -198,6 +200,17 @@ test('date ou heure manquante → erreur', async () => {
   await submit();
 
   expect(await screen.findByText('Choisis une date et une heure.')).toBeOnTheScreen();
+});
+
+test('rouvrir les sélecteurs conserve la date et l’heure choisies', async () => {
+  await renderScreen();
+  await chooseDateAndTime();
+  const chosen = new Date(2030, 0, 15, 19, 30);
+  await fireEvent.press(screen.getByText(chosen.toLocaleDateString('fr-FR')));
+  expect(screen.getByTestId('picker').props.accessibilityHint).toBe(chosen.toISOString());
+  await fireEvent.press(screen.getByText('Valider date'));
+  await fireEvent.press(screen.getByText(chosen.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })));
+  expect(screen.getByTestId('picker').props.accessibilityHint).toBe(chosen.toISOString());
 });
 
 test('date passée → erreur', async () => {

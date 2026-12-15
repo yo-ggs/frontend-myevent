@@ -30,7 +30,7 @@ import {
 import type { UserState } from '../reducers/user';
 import { colors, radius, space } from '../styles/theme';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL?.trim().replace(/\/+$/, '');
+import { apiRequest, BACKEND_URL } from '../utils/api';
 
 type MyEvent = {
   _id: string;
@@ -195,16 +195,11 @@ export default function HomeScreen() {
           if (!BACKEND_URL) throw new Error('Adresse du backend manquante.');
           if (!token) throw new Error('Connecte-toi pour voir tes événements.');
 
-          const response = await fetch(`${BACKEND_URL}/events/me`, {
-            headers: { Authorization: `Bearer ${token}` },
+          const data = await apiRequest<{ events: MyEvent[] }>('/events/me', {
+            token,
             signal: controller.signal,
           });
-          const data = await response.json().catch(() => null);
-          if (!response.ok || !data?.result || !Array.isArray(data.events)) {
-            throw new Error(
-              data?.error ?? `Impossible de charger tes événements (HTTP ${response.status}).`,
-            );
-          }
+          if (!Array.isArray(data.events)) throw new Error('Impossible de charger tes événements.');
           if (!controller.signal.aborted) setEvents(data.events);
         } catch (error) {
           if (!controller.signal.aborted) {

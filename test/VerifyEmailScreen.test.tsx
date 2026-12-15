@@ -21,6 +21,7 @@ const explosionProps = () =>
 // Simule GET /users/me : le compte est validé ou pas encore
 const mockBackend = (isVerified: boolean) =>
   jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
     json: async () => ({ result: true, user: { isVerified } }),
   } as Response);
 
