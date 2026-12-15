@@ -18,6 +18,9 @@ const NotificationsContext = createContext<{
   error: string;
   refresh: () => Promise<void>;
   updateItems: (update: UpdateItems) => void;
+  // Dernière notif arrivée pendant que l'app est ouverte (bandeau en haut de l'écran)
+  fresh: Notification | null;
+  dismissFresh: () => void;
 } | null>(null);
 
 export function NotificationsProvider({
@@ -31,6 +34,10 @@ export function NotificationsProvider({
     error: '',
   });
   const pending = useRef<{ token: string; controller: AbortController } | null>(null);
+  // Notifs déjà connues : au premier chargement on les retient toutes sans bandeau,
+  // ensuite une notif non lue qu'on ne connaissait pas encore devient « fresh »
+  const known = useRef<{ token: string; ids: Set<string> } | null>(null);
+  const [fresh, setFresh] = useState<Notification | null>(null);
 
   const refresh = useCallback(async () => {
     if (!token || pending.current?.token === token) return;
@@ -43,6 +50,13 @@ export function NotificationsProvider({
       });
       if (!controller.signal.aborted) {
         setState({ token, items: data.notifications, loading: false, error: '' });
+        if (known.current?.token === token) {
+          const seen = known.current.ids;
+          // La liste arrive de la plus récente à la plus ancienne : la première nouvelle est la dernière arrivée
+          const newest = data.notifications.find((item) => !item.isRead && !seen.has(item._id));
+          if (newest) setFresh(newest);
+        }
+        known.current = { token, ids: new Set(data.notifications.map((item) => item._id)) };
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -59,6 +73,7 @@ export function NotificationsProvider({
   }, [token]);
 
   useEffect(() => {
+    setFresh(null);
     setState((current) =>
       current.token === token ? current : { token, items: [], loading: !!token, error: '' },
     );
@@ -96,7 +111,9 @@ export function NotificationsProvider({
 
   const current = state.token === token ? state : { items: [], loading: !!token, error: '' };
   return (
-    <NotificationsContext.Provider value={{ ...current, refresh, updateItems }}>
+    <NotificationsContext.Provider
+      value={{ ...current, refresh, updateItems, fresh, dismissFresh: () => setFresh(null) }}
+    >
       {children}
     </NotificationsContext.Provider>
   );
