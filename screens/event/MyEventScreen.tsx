@@ -76,7 +76,7 @@ function EditableRow({
       {/* case de largeur fixe : icônes et textes alignés d'une ligne à l'autre */}
       {icon && (
         <View style={{ width: 22, alignItems: 'center' }}>
-          <Icon name={icon} size={18} />
+          <Icon name={icon} size={18} color={colors.textSecondary} />
         </View>
       )}
       <View style={{ flex: 1 }}>{children}</View>
@@ -594,7 +594,9 @@ export default function MyEventScreen() {
             </View>
           ) : (
             <EditableRow icon='clock' label='Modifier la date' onPress={() => open('date')}>
-              <AppText variant='body'>{formatLongDate(event.date)}</AppText>
+              <AppText variant='body' style={{ color: colors.textSecondary }}>
+                {formatLongDate(event.date)}
+              </AppText>
             </EditableRow>
           )}
           <EditableRow
@@ -602,7 +604,9 @@ export default function MyEventScreen() {
             label='Modifier le lieu'
             onPress={() => open('place')}
           >
-            <AppText variant='body'>{place}</AppText>
+            <AppText variant='body' style={{ color: colors.textSecondary }}>
+              {place}
+            </AppText>
           </EditableRow>
           {/* Description : un paragraphe, séparé des infos par un trait fin (comme sur la page de l'event).
               Longue : repliée sur 4 lignes, « Voir plus » pour tout lire */}

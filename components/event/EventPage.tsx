@@ -160,7 +160,8 @@ export default function EventPage() {
   const { event, myRole, participants, participantsCount } = detail;
   const isFinished = detail.isFinished || Date.parse(event.date) <= Date.now();
   // Event terminé : icônes de la description en gris (sinon couleur par défaut, avec le rose)
-  const infoColor = isFinished ? colors.textMuted : undefined;
+  // Date, lieu, organisateur : gris secondaire, pour laisser le titre et la description ressortir
+  const infoColor = isFinished ? colors.textMuted : colors.textSecondary;
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
@@ -479,7 +480,9 @@ export default function EventPage() {
             <View style={infoIcon}>
               <Icon name='clock' size={18} color={infoColor} />
             </View>
-            <AppText variant='body'>{formatLongDate(event.date)}</AppText>
+            <AppText variant='body' style={infoText}>
+              {formatLongDate(event.date)}
+            </AppText>
           </View>
           <View style={infoRow}>
             <View style={infoIcon}>
@@ -489,7 +492,7 @@ export default function EventPage() {
                 color={infoColor}
               />
             </View>
-            <AppText variant='body' style={{ flex: 1 }}>
+            <AppText variant='body' style={[infoText, { flex: 1 }]}>
               {place}
             </AppText>
           </View>
@@ -499,7 +502,7 @@ export default function EventPage() {
               <View style={infoIcon}>
                 <Icon name='user' size={18} color={infoColor} />
               </View>
-              <AppText variant='body' style={{ flex: 1 }}>
+              <AppText variant='body' style={[infoText, { flex: 1 }]}>
                 {/* Si c'est moi l'organisateur : « Organisé par moi » au lieu de mon nom */}
                 Organisé par{' '}
                 {event.organiser._id === myId
@@ -660,6 +663,8 @@ export default function EventPage() {
     </Screen>
   );
 }
+
+const infoText = { color: colors.textSecondary };
 
 // Lignes date / lieu / organisateur : icône dans une case de largeur fixe
 // (les icônes n'ont pas toutes la même largeur) → icônes et textes alignés
