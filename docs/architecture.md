@@ -134,7 +134,7 @@ const [celebrate, setCelebrate] = useState(false);
 | Moment | Écran | Fond | Après |
 |---|---|---|---|
 | Compte créé | [SignUpScreen](../screens/auth/SignUpScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `VerifyEmail` |
-| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) et [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
+| Event créé | [CreateEventScreen](../screens/event/CreateEventScreen.tsx) | Plein écran prune (`withBackground`) | Navigation vers `MyEvent` (`fromCreation: true`) |
 | Invitations envoyées (au moins 1 nouvelle) | [InviteScreen](../screens/event/InviteScreen.tsx) | Aucun : le logo apparaît sur l'écran | Retour sur `MyEvent` (page de modif) |
 | « Je participe » | [EventPage](../components/event/EventPage.tsx) (écran 5a) | Aucun | On reste sur l'écran |
 | Invitation acceptée | [NotificationsScreen](../screens/NotificationsScreen.tsx) | Aucun | On reste sur l'écran |
@@ -173,23 +173,25 @@ NavigationContainer
     └── TabNavigator          (une fois connecté)
         ├── Explorer
         ├── Accueil
-        ├── Créer           choix : formulaire (CreateEvent) ou assistant IA (EventAssistant)
+        ├── Créer
         ├── Notifications
         └── Profil
 ```
 
 Les écrans de détail (détail d'un event, messagerie…) s'ajoutent dans le Stack, au-dessus des onglets : la barre d'onglets n'y est donc pas visible.
 
-### Créer un event : formulaire ou assistant IA
+### Créer un event avec l'assistant vocal (bouton « IA »)
 
-L'onglet « Créer » (et le bouton « Créer nouvel event » de l'accueil) ouvre [CreateChoiceScreen](../screens/event/CreateChoiceScreen.tsx), qui propose deux chemins, ouverts dans le Stack :
+Sur le formulaire « Nouvel event » ([CreateEventScreen](../screens/event/CreateEventScreen.tsx), onglet « Créer »), le bouton rose **IA** en haut à droite ouvre le panneau [EventAssistantPanel](../components/event/EventAssistantPanel.tsx), posé sous le formulaire, au-dessus de la barre d'onglets. On parle, l'IA répond à voix haute et **les champs du formulaire se remplissent au fur et à mesure**.
 
-- **Manuellement** → `CreateEvent` : le formulaire [CreateEventScreen](../screens/event/CreateEventScreen.tsx) ;
-- **Avec l'assistant IA** → `EventAssistant` : [EventAssistantScreen](../screens/event/EventAssistantScreen.tsx), une discussion avec l'IA.
+1. **Micro** (`expo-audio`) : un appui lance l'enregistrement, un second l'arrête. Le fichier `.m4a` part dans `POST /ai/transcribe` (champ `audio`), qui renvoie le texte entendu. On peut aussi écrire dans le champ « Ou écris ici… ».
+2. **Assistant** : `POST /ai/event-assistant` reçoit **toute la conversation** (`messages`, 30 au maximum) et **le formulaire actuel** (`form`, mêmes noms de champs que `POST /events`). Il renvoie `{ reply, draft, missing }`.
+3. **Remplissage** : `draft` est le brouillon complet, vérifié par le serveur MCP (outil `update_draft`). `applyDraft` le copie dans les champs : `date` donne le jour et l'heure, un type hors liste (« Baptême ») devient « Autre » avec ce texte, `address` est une adresse vérifiée (l'event sera sur la carte) et `place` un lieu libre. Un champ absent du brouillon ne change pas.
+4. **Voix** (`expo-speech`, `fr-FR`) : `reply` est lue à voix haute. Le bouton haut-parleur coupe la voix ; elle s'arrête aussi quand on parle ou qu'on ferme le panneau.
 
-L'assistant appelle `POST /ai/event-assistant` avec **toute la conversation** à chaque message (texte seulement, 30 messages et 2000 caractères par message au maximum). Le message d'accueil n'est pas envoyé : la conversation commence par l'utilisateur. Le backend répond `{ reply, draft, onMap }`. Quand `draft` arrive, l'écran affiche une **carte récapitulative** (avec un avertissement si `onMap` vaut `false` : lieu libre, pas sur la carte) et un bouton « Créer l'événement ».
+**L'IA ne crée jamais l'event** : on vérifie le formulaire, on choisit la photo de couverture soi-même, puis on appuie sur « Créer un événement » comme d'habitude. En cas d'erreur, le panneau affiche le message du backend, qui dit d'où vient la panne (OpenRouter, serveur MCP… voir `reason` dans la doc de l'API du backend), ou « Backend injoignable » si la requête n'arrive pas au backend. Le message écrit est alors remis dans le champ.
 
-**L'IA ne crée jamais l'event elle-même** : c'est le bouton qui appelle `POST /events` avec `draft` tel quel (JSON, sans couverture), puis l'explosion et `MyEvent` (`fromCreation: true`), comme le formulaire. En cas d'erreur, l'écran affiche le message du backend, qui dit d'où vient la panne (serveur MCP injoignable, trop de requêtes à Mistral, clé ou modèle Mistral refusé… voir `reason` dans la doc de l'API du backend). Si la requête n'arrive même pas au backend, il affiche « Backend injoignable ». Le message de l'utilisateur est remis dans le champ et un bouton « Remplir le formulaire » ouvre `CreateEvent`.
+Dans les tests, `expo-audio` et `expo-speech` sont remplacés par des faux dans [jest.setup.js](../jest.setup.js) (modules natifs absents de Jest).
 
 Les écrans et leurs paramètres sont déclarés dans [types/navigation.ts](../types/navigation.ts). Cas particulier : `Invite` reçoit `title`, `visibility` et `inviteToken` en paramètres, passés par MyEventScreen qui a déjà chargé l'event. Chaque event a un `inviteToken`, généré à sa création.
 

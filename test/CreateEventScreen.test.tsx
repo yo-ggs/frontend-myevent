@@ -542,3 +542,88 @@ test('« Annuler » → aucun type choisi', async () => {
 
   expect(await screen.findByText('Choisis un type d’event.')).toBeOnTheScreen();
 });
+
+// ---------- Assistant IA (bouton « IA » en haut à droite) ----------
+
+// Faux backend : l'assistant (POST /ai/event-assistant) renvoie ce brouillon, le service d'adresses ne trouve rien
+const mockAssistantDraft = (draft: object) =>
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const assistant = String(url).endsWith('/ai/event-assistant');
+    const body = assistant ? { result: true, reply: 'C’est rempli !', draft, missing: [] } : {};
+    return { ok: true, status: 200, json: async () => body } as Response;
+  });
+
+const askAssistant = async (text: string) => {
+  await fireEvent.press(screen.getByRole('button', { name: 'Remplir avec l’IA' }));
+  await fireEvent.changeText(screen.getByPlaceholderText('Ou écris ici…'), text);
+  await fireEvent.press(screen.getByRole('button', { name: 'Envoyer le message' }));
+  await screen.findByText('C’est rempli !');
+};
+
+test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit les champs, « Créer » envoie l’adresse', async () => {
+  const spy = mockAssistantDraft({
+    title: 'Apéro de Noël',
+    type: 'apero',
+    date: new Date(2030, 11, 20, 19, 0).toISOString(),
+    format: 'inPerson',
+    address: '10 Rue de Rivoli 75004 Paris',
+    visibility: 'public',
+  });
+  mockBackend({
+    status: 201,
+    body: { result: true, event: { _id: 'evt9', title: 'Apéro de Noël' } },
+  });
+  await renderScreen();
+
+  await typeTitle('Apéro');
+  await askAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli, public');
+
+  // Ce qui était déjà rempli part avec le message
+  const call = spy.mock.calls.find(([url]) => String(url).endsWith('/ai/event-assistant'));
+  expect(JSON.parse(call?.[1]?.body as string).form).toEqual({
+    title: 'Apéro',
+    format: 'inPerson',
+    visibility: 'private',
+  });
+
+  // Les champs sont remplis
+  expect(screen.getByPlaceholderText('Nom de l’event…').props.value).toBe('Apéro de Noël');
+  expect(screen.getByText('20/12/2030')).toBeOnTheScreen();
+  expect(screen.getByText('19:00')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('10 Rue de Rivoli 75004 Paris')).toBeOnTheScreen();
+
+  // L'IA ne crée rien : c'est l'utilisateur qui appuie sur « Créer »
+  expect(sentFieldsCalls()).toBe(0);
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields).toMatchObject({
+    title: 'Apéro de Noël',
+    type: 'apero',
+    format: 'inPerson',
+    address: '10 Rue de Rivoli 75004 Paris', // adresse vérifiée par l'IA → sur la carte
+    visibility: 'public',
+  });
+  expect(new Date(sentFields().fields.date)).toEqual(new Date(2030, 11, 20, 19, 0));
+});
+
+test('assistant IA → un type hors liste devient « Autre » avec ce texte, un lieu libre part dans « place »', async () => {
+  mockAssistantDraft({ type: 'Baptême', format: 'inPerson', place: 'Chez Tati' });
+  mockBackend({ status: 201, body: { result: true, event: { _id: 'evt9', title: 'Baptême' } } });
+  await renderScreen();
+
+  await askAssistant('Un baptême chez Tati');
+
+  expect(screen.getByText('Baptême')).toBeOnTheScreen(); // la chip « Autre » affiche le type
+  expect(screen.getByText(/sinon « Chez Tati » sera affiché tel quel/)).toBeOnTheScreen();
+
+  await typeTitle('Baptême de Léo');
+  await chooseDateAndTime();
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields).toMatchObject({ type: 'Baptême', place: 'Chez Tati' });
+  expect(sentFields().fields.address).toBeUndefined();
+});
+
+// Nombre d'appels à POST /events
+const sentFieldsCalls = () =>
+  mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/events')).length;

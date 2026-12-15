@@ -31,6 +31,7 @@ import {
   Screen,
   Segmented,
 } from '../../components/ui';
+import EventAssistantPanel, { EventDraft } from '../../components/event/EventAssistantPanel';
 import { UserState } from '../../reducers/user';
 import { TITLE_MAX } from '../../utils/eventFormat';
 import { colors, fonts, radius, COVER_RATIO } from '../../styles/theme';
@@ -45,6 +46,18 @@ const TYPES = [
   { value: 'concert', label: 'Concert' },
   { value: 'autre', label: 'Autre' },
 ];
+const CUSTOM_TYPE_MAX = 30; // longueur max d'un type « Autre » (fenêtre « Nouveau type »)
+
+// La date de l'event : le jour choisi + l'heure choisie
+function combineDayTime(day: Date, time: Date) {
+  return new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    time.getHours(),
+    time.getMinutes(),
+  );
+}
 
 type Format = 'inPerson' | 'virtual';
 // Une adresse proposée pendant la saisie
@@ -70,7 +83,7 @@ async function searchAddresses(query: string): Promise<AddressSuggestion[]> {
 }
 type Visibility = 'public' | 'private';
 
-// Écran 04a « Nouvel event » (formulaire), ouvert depuis l'onglet « Créer » → « Manuellement »
+// Écran 04a « Nouvel event »
 export default function CreateEventScreen() {
   const navigation = useNavigation();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -95,6 +108,10 @@ export default function CreateEventScreen() {
   const [freePlaceChosen, setFreePlaceChosen] = useState(false); // « Utiliser ce texte » choisi (lieu libre)
   const [createdId, setCreatedId] = useState(''); // event créé : explosion, puis sa page
   const [createdTitle, setCreatedTitle] = useState(''); // son nom, affiché sous le logo
+  const [customType, setCustomType] = useState(''); // précision quand le type est « Autre »
+  const [typeModalOpen, setTypeModalOpen] = useState(false); // fenêtre « Nouveau type » ouverte
+  const [draftType, setDraftType] = useState(''); // texte tapé dans la fenêtre
+  const [assistantOpen, setAssistantOpen] = useState(false); // panneau de l'assistant IA ouvert
 
   // Suggestions d'adresses pendant la saisie (300 ms après la dernière lettre)
   useEffect(() => {
@@ -166,6 +183,56 @@ export default function CreateEventScreen() {
     setPicker(null);
   };
 
+  // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
+  const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
+
+  // Ce qui est déjà rempli, envoyé à l'assistant IA (mêmes noms de champs que POST /events)
+  const assistantForm: EventDraft = {
+    format,
+    visibility,
+    ...(title.trim() && { title: title.trim() }),
+    ...(type &&
+      (type !== 'autre' || customType.trim()) && {
+        type: type === 'autre' ? customType.trim() : type,
+      }),
+    ...(day && time && { date: combineDayTime(day, time).toISOString() }),
+    ...(place.trim() && { [placeField]: place.trim() }),
+  };
+
+  // L'assistant IA renvoie le brouillon complet (draft) : on remplit les champs avec.
+  // Les champs absents du brouillon ne changent pas.
+  const applyDraft = (draft: EventDraft) => {
+    if (draft.title) setTitle(draft.title.slice(0, TITLE_MAX));
+    if (draft.date && !Number.isNaN(Date.parse(draft.date))) {
+      setDay(new Date(draft.date));
+      setTime(new Date(draft.date));
+    }
+    if (draft.type) {
+      // Un type hors de la liste (« Baptême ») devient « Autre », avec ce texte
+      const known = TYPES.some((t) => t.value === draft.type && t.value !== 'autre');
+      setType(known ? draft.type : 'autre');
+      if (!known) setCustomType(draft.type.slice(0, CUSTOM_TYPE_MAX));
+    }
+    const nextFormat = draft.format ?? format;
+    setFormat(nextFormat);
+    if (nextFormat === 'virtual' && draft.onlineUrl) {
+      setPlace(draft.onlineUrl);
+    } else if (nextFormat === 'inPerson' && draft.address) {
+      setPlace(draft.address); // adresse vérifiée par l'IA (search_address) → sur la carte
+      setAddressChosen(true);
+      setFreePlaceChosen(false);
+    } else if (nextFormat === 'inPerson' && draft.place) {
+      setPlace(draft.place); // lieu libre, affiché tel quel
+      setAddressChosen(false);
+      setFreePlaceChosen(true);
+    } else if (nextFormat !== format) {
+      setPlace(''); // une adresse n'est pas un lien, et inversement
+      setAddressChosen(false);
+      setFreePlaceChosen(false);
+    }
+    if (draft.visibility) setVisibility(draft.visibility);
+  };
+
   const handleCreate = async () => {
     setError('');
     setSubmitted(true); // à partir de là, les champs obligatoires vides ont une bordure prune
@@ -173,13 +240,7 @@ export default function CreateEventScreen() {
     // 1. Vérifier les champs (dans l'ordre de l'écran)
     if (!title.trim()) return setError('Donne un nom à ton event.');
     if (!day || !time) return setError('Choisis une date et une heure.');
-    const date = new Date(
-      day.getFullYear(),
-      day.getMonth(),
-      day.getDate(),
-      time.getHours(),
-      time.getMinutes(),
-    );
+    const date = combineDayTime(day, time);
     if (date.getTime() <= Date.now()) return setError('La date doit être dans le futur.');
     if (!type) return setError('Choisis un type d’event.');
     if (type === 'autre' && !customType.trim()) return setError('Précise le type d’event.');
@@ -202,8 +263,6 @@ export default function CreateEventScreen() {
       formData.append('visibility', visibility);
       // liste des invités visible par défaut (réglable ensuite dans « Modifier l'event »)
       formData.append('showGuestList', 'true');
-      // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
-      const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
       formData.append(placeField, place.trim());
 
       if (photo) {
@@ -221,7 +280,7 @@ export default function CreateEventScreen() {
         return setError(data?.error ?? `Création impossible (HTTP ${response.status}).`);
       }
 
-      // 5. Formulaire vidé, puis page de l'event créé.
+      // 5. Formulaire vidé (un retour sur l'onglet « Créer » repart de zéro), puis page de l'event créé.
       //    On affiche d'abord l'explosion de confettis : la navigation se fait à la fin (voir <Explosion />).
       resetForm();
       setCreatedTitle(data.event.title);
@@ -232,10 +291,6 @@ export default function CreateEventScreen() {
       setLoading(false);
     }
   };
-
-  const [customType, setCustomType] = useState(''); // précision quand le type est « Autre »
-  const [typeModalOpen, setTypeModalOpen] = useState(false); // fenêtre « Nouveau type » ouverte
-  const [draftType, setDraftType] = useState(''); // texte tapé dans la fenêtre
 
   // « Autre » : ouvre la fenêtre, pré-remplie avec le type déjà créé
   const openTypeModal = () => {
@@ -270,6 +325,8 @@ export default function CreateEventScreen() {
     setError('');
     setSuggestions([]);
     setAddressChosen(false);
+    setFreePlaceChosen(false);
+    setAssistantOpen(false);
   }
 
   // Champs obligatoires encore vides après un appui sur « Créer » : bordure rouge
@@ -283,8 +340,36 @@ export default function CreateEventScreen() {
   };
 
   return (
-    <Screen>
-      <Header title='Nouvel event' />
+    <Screen
+      // Panneau ouvert : il est sous le formulaire, et le formulaire défile au-dessus
+      withTabBar={!assistantOpen}
+      footer={
+        assistantOpen ? (
+          <EventAssistantPanel
+            form={assistantForm}
+            onDraft={applyDraft}
+            onClose={() => setAssistantOpen(false)}
+          />
+        ) : undefined
+      }
+    >
+      <Header
+        title='Nouvel event'
+        right={
+          // Assistant IA : on parle, et les champs se remplissent
+          <Pressable
+            onPress={() => setAssistantOpen(!assistantOpen)}
+            accessibilityRole='button'
+            accessibilityLabel={assistantOpen ? 'Fermer l’assistant IA' : 'Remplir avec l’IA'}
+            style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.8 }]}
+          >
+            <Icon name='sparkle' size={20} color={colors.onRose} />
+            <AppText variant='button' style={{ color: colors.onRose }}>
+              IA
+            </AppText>
+          </Pressable>
+        }
+      />
 
       {/* Photo de couverture : même format que sur la page de l'event */}
       <Pressable
@@ -389,7 +474,7 @@ export default function CreateEventScreen() {
                 placeholderTextColor={colors.textMuted}
                 value={draftType}
                 onChangeText={setDraftType}
-                maxLength={30}
+                maxLength={CUSTOM_TYPE_MAX}
                 autoFocus
                 returnKeyType='done'
                 onSubmitEditing={confirmType}
@@ -430,7 +515,10 @@ export default function CreateEventScreen() {
           }}
           autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
           keyboardType={format === 'virtual' ? 'url' : 'default'}
-          containerStyle={[showList && styles.fieldWithSuggestions, missing.place && styles.missing]}
+          containerStyle={[
+            showList && styles.fieldWithSuggestions,
+            missing.place && styles.missing,
+          ]}
         />
         {showList && (
           <Glass rounded={radius.l} style={styles.suggestions}>
@@ -491,15 +579,12 @@ export default function CreateEventScreen() {
       </View>
 
       {/* Texte libre (aucune adresse choisie) : il sera affiché tel quel, sans carte */}
-      {format === 'inPerson' &&
-        place.trim() !== '' &&
-        !addressChosen &&
-        !showList && (
-          <AppText variant='micro' style={styles.placeHint}>
-            Choisis une adresse proposée pour que l’event apparaisse sur la carte, sinon «{' '}
-            {place.trim()} » sera affiché tel quel.
-          </AppText>
-        )}
+      {format === 'inPerson' && place.trim() !== '' && !addressChosen && !showList && (
+        <AppText variant='micro' style={styles.placeHint}>
+          Choisis une adresse proposée pour que l’event apparaisse sur la carte, sinon «{' '}
+          {place.trim()} » sera affiché tel quel.
+        </AppText>
+      )}
 
       {/* Public / Privé */}
       <View style={styles.row}>
@@ -576,6 +661,15 @@ export default function CreateEventScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  aiButton: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    backgroundColor: colors.rose,
+  },
   half: { flex: 1 },
   cover: {
     aspectRatio: COVER_RATIO,

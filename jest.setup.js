@@ -48,3 +48,25 @@ jest.mock('./components/ui/Explosion', () => {
 jest.mock('expo-linking', () => ({
   createURL: (path) => `exp://test/--/${path.replace(/^\//, '')}`,
 }));
+
+// expo-audio (micro de l'assistant IA) : module natif absent dans Jest.
+// Faux enregistreur : record() / stop() ne font rien, et l'enregistrement est toujours file:///voix.m4a.
+// Un test peut lire mockRecorder (require('expo-audio').mockRecorder) ou changer la permission.
+jest.mock('expo-audio', () => {
+  const mockRecorder = {
+    uri: 'file:///voix.m4a',
+    prepareToRecordAsync: jest.fn(async () => {}),
+    record: jest.fn(),
+    stop: jest.fn(async () => {}),
+  };
+  return {
+    mockRecorder,
+    RecordingPresets: { HIGH_QUALITY: {} },
+    useAudioRecorder: () => mockRecorder,
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+    setAudioModeAsync: jest.fn(async () => {}),
+  };
+});
+
+// expo-speech (voix de l'assistant IA) : on vérifie seulement ce qui serait dit
+jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(async () => {}) }));

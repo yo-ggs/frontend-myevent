@@ -23,9 +23,6 @@ export type RootStackParams = {
   Onboarding: undefined; // les 3 pages défilent dans un seul écran
   // Connecté
   TabNavigator: NavigatorScreenParams<TabParams> | undefined;
-  // Onglet « Créer » = choix : formulaire (CreateEvent) ou assistant IA (EventAssistant)
-  CreateEvent: undefined;
-  EventAssistant: undefined;
   EventDetail: { eventId: string };
   Chat: { eventId: string };
   CreatePost: { eventId: string; eventTitle?: string; publication?: Publication }; // formulaire de post (publication : mode modification)
