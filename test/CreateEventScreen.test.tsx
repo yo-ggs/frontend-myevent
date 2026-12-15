@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -676,7 +676,11 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
   expect(new Date(sentFields().fields.date)).toEqual(new Date(2030, 11, 20, 19, 0));
 });
 
-test('assistant IA → un type hors liste va dans « Personnaliser », un lieu libre part dans « place »', async () => {
+// Les appels à POST /ai/event-assistant (à la voix, puis en texte pour un choix dans la liste)
+const assistantCalls = () =>
+  mockFetch.mock.calls.filter(([url]) => url.endsWith('/ai/event-assistant'));
+
+test('assistant IA → type hors liste dans « Personnaliser » ; lieu à choisir : la liste s’ouvre, le choix part à l’IA', async () => {
   mockAssistant('Un baptême chez Tati', {
     type: 'Baptême',
     format: 'inPerson',
@@ -687,6 +691,22 @@ test('assistant IA → un type hors liste va dans « Personnaliser », un lieu l
   await speakToAssistant();
 
   expect(screen.getByText('Baptême')).toBeOnTheScreen(); // la chip « Personnaliser » affiche le type
+  // Le lieu dit n'est pas une adresse sûre : la liste s'ouvre et le micro attend le choix
+  expect(await screen.findByText('Utiliser « Chez Tati »')).toBeOnTheScreen();
+  expect(
+    screen.getByText('Touche ton choix dans la liste, ou appuie sur le micro.'),
+  ).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByLabelText('Utiliser « Chez Tati » comme lieu'));
+
+  // Le choix part à l'IA en texte, avec le lieu maintenant choisi dans le formulaire
+  await waitFor(() => expect(assistantCalls()).toHaveLength(2));
+  const sentText = JSON.parse(assistantCalls()[1][1].body);
+  expect(sentText.messages.at(-1)).toEqual({
+    role: 'user',
+    content: 'Je garde « Chez Tati » comme lieu.',
+  });
+  expect(sentText.form).toMatchObject({ place: 'Chez Tati' });
   expect(screen.getByText(/sinon « Chez Tati » sera affiché tel quel/)).toBeOnTheScreen();
 
   await typeTitle('Baptême de Léo');

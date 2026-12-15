@@ -36,7 +36,10 @@ import {
   Wave,
 } from '../../components/ui';
 import { StaticTabBar } from '../../components/TabBar';
-import EventAssistantPanel, { EventDraft } from '../../components/event/EventAssistantPanel';
+import EventAssistantPanel, {
+  EventDraft,
+  PlaceChoice,
+} from '../../components/event/EventAssistantPanel';
 import { UserState } from '../../reducers/user';
 import { TITLE_MAX } from '../../utils/eventFormat';
 import { colors, fonts, radius, COVER_RATIO } from '../../styles/theme';
@@ -122,6 +125,8 @@ export default function CreateEventScreen() {
   const [typeModalOpen, setTypeModalOpen] = useState(false); // fenêtre « Nouveau type » ouverte
   const [draftType, setDraftType] = useState(''); // texte tapé dans la fenêtre
   const [assistantOpen, setAssistantOpen] = useState(false); // panneau de l'assistant IA ouvert
+  // Dernier lieu choisi dans la liste : l'assistant IA, s'il attend ce choix, reprend la conversation
+  const [placeChoice, setPlaceChoice] = useState<PlaceChoice | null>(null);
   // Champs remplis par l'IA → numéro de son passage (un nouveau numéro rejoue la vague)
   const [aiFilled, setAiFilled] = useState<Partial<Record<AiField, number>>>({});
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
@@ -152,7 +157,11 @@ export default function CreateEventScreen() {
       e.preventDefault();
       Alert.alert('Quitter la création ?', 'Ce que tu as rempli sera effacé.', [
         { text: 'Continuer', style: 'cancel' },
-        { text: 'Quitter', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
+        {
+          text: 'Quitter',
+          style: 'destructive',
+          onPress: () => navigation.dispatch(e.data.action),
+        },
       ]);
     });
   }, [navigation, started]);
@@ -212,6 +221,7 @@ export default function CreateEventScreen() {
     setAddressChosen(true);
     setFreePlaceChosen(false);
     setSuggestions([]);
+    setPlaceChoice({ text: suggestion.label, free: false, at: Date.now() });
   };
 
   // « Utiliser ce texte » : on garde le texte tapé comme lieu libre (« Chez Tati ») et on ferme la liste
@@ -219,6 +229,7 @@ export default function CreateEventScreen() {
     unmarkAi('place');
     setFreePlaceChosen(true);
     setSuggestions([]);
+    setPlaceChoice({ text: place.trim(), free: true, at: Date.now() });
   };
 
   // Choisir la photo de couverture dans la galerie (sans recadrage forcé)
@@ -248,6 +259,10 @@ export default function CreateEventScreen() {
   // Sur place : adresse choisie dans les suggestions (→ carte) ou lieu en texte libre (« Chez moi »)
   const placeField = format === 'virtual' ? 'onlineUrl' : addressChosen ? 'address' : 'place';
 
+  // Sur place, un lieu compte seulement une fois choisi (adresse de la liste ou « Utiliser … ») :
+  // un texte encore à choisir n'est pas envoyé à l'IA
+  const placeReady = format === 'virtual' || addressChosen || freePlaceChosen;
+
   // Ce qui est déjà rempli, envoyé à l'assistant IA (mêmes noms de champs que POST /events)
   const assistantForm: EventDraft = {
     format,
@@ -258,11 +273,12 @@ export default function CreateEventScreen() {
         type: type === 'autre' ? customType.trim() : type,
       }),
     ...(day && time && { date: combineDayTime(day, time).toISOString() }),
-    ...(place.trim() && { [placeField]: place.trim() }),
+    ...(placeReady && place.trim() && { [placeField]: place.trim() }),
   };
 
   // L'assistant IA renvoie le brouillon complet (draft) : on remplit les champs avec.
   // Les champs absents du brouillon ne changent pas. Ceux qui changent sont marqués « rempli par l'IA ».
+  // Renvoie true quand le lieu est à choisir dans la liste : l'assistant attend ce choix.
   const applyDraft = (draft: EventDraft) => {
     const filled: AiField[] = [];
 
@@ -297,18 +313,30 @@ export default function CreateEventScreen() {
       setFormat(nextFormat);
       filled.push('format');
     }
-    // Le lieu : lien (en ligne), adresse vérifiée par l'IA (→ carte) ou lieu libre (« Chez moi »)
+    // Le lieu : lien (en ligne), adresse trouvée (→ carte), ou ce que l'utilisateur a dit
+    // (« Le Perchoir Paris », « Chez moi ») : la liste des adresses s'ouvre et il choisit.
+    // Moins de 3 lettres : pas de recherche possible, le texte est gardé comme lieu libre.
     const nextPlace =
       nextFormat === 'virtual'
-        ? draft.onlineUrl && { text: draft.onlineUrl, address: false, free: false }
+        ? draft.onlineUrl && { text: draft.onlineUrl, address: false, choose: false }
         : draft.address
-          ? { text: draft.address, address: true, free: false }
-          : draft.place && { text: draft.place, address: false, free: true };
+          ? { text: draft.address, address: true, choose: false }
+          : draft.place && {
+              text: draft.place,
+              address: false,
+              choose: draft.place.trim().length >= 3,
+            };
+    let chooseInList = false;
     if (nextPlace) {
-      if (nextPlace.text !== place || nextPlace.address !== addressChosen) filled.push('place');
-      setPlace(nextPlace.text);
-      setAddressChosen(nextPlace.address);
-      setFreePlaceChosen(nextPlace.free);
+      const changed = nextPlace.text !== place || nextPlace.address !== addressChosen;
+      if (changed) {
+        filled.push('place');
+        setPlace(nextPlace.text);
+        setAddressChosen(nextPlace.address);
+        setFreePlaceChosen(!nextPlace.address && !nextPlace.choose && nextFormat !== 'virtual');
+      }
+      // Le même texte, pas encore choisi : la liste reste ouverte et on attend toujours le choix
+      chooseInList = nextPlace.choose && (changed || !freePlaceChosen);
     } else if (nextFormat !== format) {
       setPlace(''); // une adresse n'est pas un lien, et inversement
       setAddressChosen(false);
@@ -324,6 +352,7 @@ export default function CreateEventScreen() {
       ...current,
       ...Object.fromEntries(filled.map((field) => [field, round])),
     }));
+    return chooseInList;
   };
 
   const handleCreate = async () => {
@@ -422,6 +451,7 @@ export default function CreateEventScreen() {
     setFreePlaceChosen(false);
     setAssistantOpen(false);
     setAiFilled({});
+    setPlaceChoice(null);
   }
 
   // Champs obligatoires encore vides après un appui sur « Créer » : bordure rouge
@@ -444,6 +474,7 @@ export default function CreateEventScreen() {
             <EventAssistantPanel
               form={assistantForm}
               onDraft={applyDraft}
+              placeChoice={placeChoice}
               onClose={() => setAssistantOpen(false)}
             />
           )}
@@ -521,17 +552,17 @@ export default function CreateEventScreen() {
         </Pressable>
         <Pressable style={styles.half} onPress={() => setPicker('time')} accessibilityRole='button'>
           <AiHighlight on={!!aiFilled.time} waveKey={aiFilled.time}>
-          <Glass rounded={radius.l} style={[styles.pickerField, missing.time && styles.missing]}>
-            <Icon name='clock' size={18} color={colors.textSecondary} />
-            <AppText style={{ color: time ? colors.text : colors.textMuted }}>
-              {time
-                ? time.toLocaleTimeString('fr-FR', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : 'Heure…'}
-            </AppText>
-          </Glass>
+            <Glass rounded={radius.l} style={[styles.pickerField, missing.time && styles.missing]}>
+              <Icon name='clock' size={18} color={colors.textSecondary} />
+              <AppText style={{ color: time ? colors.text : colors.textMuted }}>
+                {time
+                  ? time.toLocaleTimeString('fr-FR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Heure…'}
+              </AppText>
+            </Glass>
           </AiHighlight>
         </Pressable>
       </View>
@@ -557,26 +588,26 @@ export default function CreateEventScreen() {
       {/* Type : une ligne qu'on fait glisser */}
       <AppText variant='label'>Type d’event</AppText>
       <AiHighlight on={!!aiFilled.type} waveKey={aiFilled.type}>
-      <Glass rounded={radius.l} style={[styles.chipsBox, missing.type && styles.missing]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          {TYPES.map((t) => (
-            <Chip
-              key={t.value}
-              label={t.value === 'autre' && customType.trim() ? customType.trim() : t.label}
-              active={type === t.value}
-              onPress={() => {
-                if (t.value === 'autre') return openTypeModal();
-                setType(t.value);
-                unmarkAi('type');
-              }}
-            />
-          ))}
-        </ScrollView>
-      </Glass>
+        <Glass rounded={radius.l} style={[styles.chipsBox, missing.type && styles.missing]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            {TYPES.map((t) => (
+              <Chip
+                key={t.value}
+                label={t.value === 'autre' && customType.trim() ? customType.trim() : t.label}
+                active={type === t.value}
+                onPress={() => {
+                  if (t.value === 'autre') return openTypeModal();
+                  setType(t.value);
+                  unmarkAi('type');
+                }}
+              />
+            ))}
+          </ScrollView>
+        </Glass>
       </AiHighlight>
       {/* Fenêtre « Nouveau type d'event » (ouverte par la chip « Personnaliser ») */}
       <Modal visible={typeModalOpen} transparent animationType='fade' onRequestClose={cancelType}>
@@ -624,25 +655,27 @@ export default function CreateEventScreen() {
       {/* Champ + suggestions dans un même bloc : pas d'espace entre les deux */}
       <View>
         <AiHighlight on={!!aiFilled.place} waveKey={aiFilled.place}>
-        <Field
-          icon={format === 'inPerson' ? 'pin' : 'link'}
-          placeholder={
-            format === 'inPerson' ? 'Adresse ou lieu (ex. Chez moi)' : 'Lien de l’event (https://…)'
-          }
-          value={place}
-          onChangeText={(text) => {
-            setPlace(text);
-            setAddressChosen(false); // on retape : on propose à nouveau
-            setFreePlaceChosen(false);
-            unmarkAi('place');
-          }}
-          autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
-          keyboardType={format === 'virtual' ? 'url' : 'default'}
-          containerStyle={[
-            showList && styles.fieldWithSuggestions,
-            missing.place && styles.missing,
-          ]}
-        />
+          <Field
+            icon={format === 'inPerson' ? 'pin' : 'link'}
+            placeholder={
+              format === 'inPerson'
+                ? 'Adresse ou lieu (ex. Chez moi)'
+                : 'Lien de l’event (https://…)'
+            }
+            value={place}
+            onChangeText={(text) => {
+              setPlace(text);
+              setAddressChosen(false); // on retape : on propose à nouveau
+              setFreePlaceChosen(false);
+              unmarkAi('place');
+            }}
+            autoCapitalize={format === 'virtual' ? 'none' : 'sentences'}
+            keyboardType={format === 'virtual' ? 'url' : 'default'}
+            containerStyle={[
+              showList && styles.fieldWithSuggestions,
+              missing.place && styles.missing,
+            ]}
+          />
         </AiHighlight>
         {showList && (
           <Glass rounded={radius.l} style={styles.suggestions}>
@@ -741,23 +774,23 @@ export default function CreateEventScreen() {
               accessibilityState={{ selected: active }}
             >
               <AiHighlight on={active && !!aiFilled.visibility} waveKey={aiFilled.visibility}>
-              <Glass
-                rounded={radius.l}
-                style={[styles.visibility, active && styles.visibilityActive]}
-              >
-                <Icon name={v.icon} size={20} color={active ? colors.rose : colors.text} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant='cardTitle' style={styles.visibilityTitle}>
-                    {v.label}
-                  </AppText>
-                  {/* Texte trop long pour la case : il défile */}
-                  <View style={{ flexDirection: 'row' }}>
-                    <MarqueeText variant='small' align='left' style={styles.visibilityHint}>
-                      {v.hint}
-                    </MarqueeText>
+                <Glass
+                  rounded={radius.l}
+                  style={[styles.visibility, active && styles.visibilityActive]}
+                >
+                  <Icon name={v.icon} size={20} color={active ? colors.rose : colors.text} />
+                  <View style={{ flex: 1 }}>
+                    <AppText variant='cardTitle' style={styles.visibilityTitle}>
+                      {v.label}
+                    </AppText>
+                    {/* Texte trop long pour la case : il défile */}
+                    <View style={{ flexDirection: 'row' }}>
+                      <MarqueeText variant='small' align='left' style={styles.visibilityHint}>
+                        {v.hint}
+                      </MarqueeText>
+                    </View>
                   </View>
-                </View>
-              </Glass>
+                </Glass>
               </AiHighlight>
             </Pressable>
           );

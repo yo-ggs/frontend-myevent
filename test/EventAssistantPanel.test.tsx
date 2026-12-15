@@ -3,7 +3,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import * as Speech from 'expo-speech';
 import user from '../reducers/user';
-import EventAssistantPanel from '../components/event/EventAssistantPanel';
+import EventAssistantPanel, { PlaceChoice } from '../components/event/EventAssistantPanel';
 
 // expo-audio et expo-speech sont remplacés par des faux dans jest.setup.js
 const ExpoAudio = require('expo-audio');
@@ -59,7 +59,8 @@ const READY = 'C’est prêt ! Ajoute une photo si tu veux, puis appuie sur Cré
 const onDraft = jest.fn();
 const onClose = jest.fn();
 
-// Le panneau s'ouvre : il écoute tout de suite
+// Le panneau s'ouvre : il écoute tout de suite.
+// choose(…) : l'utilisateur touche un lieu dans la liste du formulaire.
 const renderPanel = async (form = {}) => {
   const store = configureStore({
     reducer: { user },
@@ -67,11 +68,18 @@ const renderPanel = async (form = {}) => {
       user: { value: { token: 'token-alice', email: 'alice@test.fr', photos: [], profile: null } },
     },
   });
-  await render(
+  const panel = (placeChoice: PlaceChoice | null = null) => (
     <Provider store={store}>
-      <EventAssistantPanel form={form} onDraft={onDraft} onClose={onClose} />
-    </Provider>,
+      <EventAssistantPanel
+        form={form}
+        onDraft={onDraft}
+        placeChoice={placeChoice}
+        onClose={onClose}
+      />
+    </Provider>
   );
+  const view = await render(panel());
+  return { choose: (choice: PlaceChoice) => view.rerender(panel(choice)) };
 };
 
 // Volume du micro pendant l'enregistrement (en dB) : -20 = on parle, -60 = silence
@@ -211,17 +219,73 @@ test('plus rien ne manque → carillon, et le micro ne se relance pas', async ()
   expect(mockRecorder.record).toHaveBeenCalledTimes(1);
 });
 
-test('tout est rempli mais l’IA pose une question (vraie adresse ?) → pas de carillon, le micro réécoute', async () => {
+// ---------- Lieu à choisir dans la liste ----------
+
+const CHOOSE = 'Choisis ton adresse dans la liste ?';
+const TO_CHOOSE = { ...DRAFT, address: undefined, place: 'Le Perchoir Paris' };
+const CHOOSING = 'Touche ton choix dans la liste, ou appuie sur le micro.';
+
+// Ce qui part dans le n-ième envoi en texte (JSON)
+const sentText = (n: number) => {
+  const [url, options] = mockUploadFetch.mock.calls[n];
+  expect(url).toBe('http://backend.test/ai/event-assistant');
+  expect(options.headers['Content-Type']).toBe('application/json');
+  return JSON.parse(options.body);
+};
+
+test('lieu à choisir → le micro attend le choix ; l’adresse choisie part en texte, l’IA continue', async () => {
   (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
-  const ASK_ADDRESS = 'Tu veux mettre une vraie adresse pour qu’il apparaisse sur la carte ?';
-  mockReply(ASK_ADDRESS, { ...DRAFT, address: undefined, place: 'Chez moi' }, []);
-  await renderPanel();
+  onDraft.mockReturnValueOnce(true); // le formulaire a ouvert la liste des adresses
+  mockReply(CHOOSE, TO_CHOOSE, []);
+  const { choose } = await renderPanel();
 
   await sayThenStop();
 
-  expect(await screen.findByText(ASK_ADDRESS)).toBeOnTheScreen();
+  expect(await screen.findByText(CHOOSE)).toBeOnTheScreen();
+  expect(screen.getByText(CHOOSING)).toBeOnTheScreen();
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalled()); // la question est lue…
+  expect(mockRecorder.record).toHaveBeenCalledTimes(1); // … mais le micro ne se relance pas
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1); // le ding, pas de carillon
+
+  mockAssistant(200, { result: true, heard: null, reply: READY, draft: DRAFT, missing: [] });
+  await choose({ text: '14 Rue Crespin du Gast 75011 Paris', free: false, at: 1 });
+
+  expect(await screen.findByText(READY)).toBeOnTheScreen();
+  expect(sentText(1).messages).toEqual([
+    { role: 'user', content: HEARD },
+    { role: 'assistant', content: CHOOSE },
+    { role: 'user', content: 'J’ai choisi l’adresse 14 Rue Crespin du Gast 75011 Paris.' },
+  ]);
+  expect(sentText(1).form).toEqual({});
+  expect(onDraft).toHaveBeenLastCalledWith(DRAFT);
+});
+
+test('lieu gardé tel quel (« Utiliser … ») → « Je garde … comme lieu », puis le micro réécoute', async () => {
+  (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
+  onDraft.mockReturnValueOnce(true);
+  mockReply(CHOOSE, TO_CHOOSE, []);
+  const { choose } = await renderPanel();
+  await sayThenStop();
+  await screen.findByText(CHOOSING);
+
+  mockAssistant(200, { result: true, heard: null, reply: QUESTION, draft: DRAFT, missing: [] });
+  await choose({ text: 'Le Perchoir Paris', free: true, at: 1 });
+
+  expect(await screen.findByText(QUESTION)).toBeOnTheScreen();
+  expect(sentText(1).messages.at(-1)).toEqual({
+    role: 'user',
+    content: 'Je garde « Le Perchoir Paris » comme lieu.',
+  });
   await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
-  expect(mockPlayer.play).toHaveBeenCalledTimes(2); // deux dings, pas de carillon
+});
+
+test('un choix dans la liste quand l’IA ne l’attend pas → rien n’est envoyé', async () => {
+  const { choose } = await renderPanel();
+  await screen.findByText('Je t’écoute…');
+
+  await choose({ text: 'Chez moi', free: true, at: 1 });
+
+  expect(mockUploadFetch).not.toHaveBeenCalled();
 });
 
 test('voix coupée → la question s’affiche sans être lue, et le micro réécoute', async () => {

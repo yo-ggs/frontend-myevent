@@ -32,6 +32,9 @@ export type EventDraft = {
   showGuestList?: boolean;
 };
 
+// Un lieu choisi dans la liste du formulaire : une adresse, ou le texte gardé tel quel (free)
+export type PlaceChoice = { text: string; free: boolean; at: number };
+
 // Un message de la conversation, envoyé tel quel au backend
 type Message = { role: 'user' | 'assistant'; content: string };
 type AssistantResponse = {
@@ -54,15 +57,17 @@ const MAX_RECORDING_MS = 30000; // au plus 30 s par message
 const DING_MS = 350; // le ding joue avant d'ouvrir le micro (sinon il serait enregistré)
 
 // Ce que fait l'assistant en ce moment (affiché sous la question)
-type Status = 'idle' | 'recording' | 'thinking';
+type Status = 'idle' | 'recording' | 'thinking' | 'choosing';
 const STATUS_TEXT: Record<Status, string> = {
   idle: '',
   recording: 'Je t’écoute…',
   thinking: 'Je réfléchis…',
+  choosing: 'Touche ton choix dans la liste, ou appuie sur le micro.',
 };
 
 const GREETING = 'Décris-nous ton event !';
 const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessayer.';
+const LOST_REPLY = 'Je me suis un peu perdu. Peux-tu me redire ce que tu veux ?';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -90,18 +95,16 @@ export function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'L’assistant est indisponible pour le moment.';
 }
 
-// Un seul envoi au backend (POST /ai/event-assistant, multipart) : l'enregistrement,
-// la conversation d'avant et le formulaire. Le backend transcrit, puis l'IA répond.
-async function askByVoice(uri: string, token: string, messages: Message[], form: EventDraft) {
+// Un envoi au backend (POST /ai/event-assistant) : en multipart pour la voix, en JSON pour du texte
+async function askAssistant(token: string, body: FormData | string) {
   if (!BACKEND_URL) throw new Error('Adresse du backend manquante (EXPO_PUBLIC_BACKEND_URL).');
-  const formData = new FormData();
-  formData.append('audio', new File(uri));
-  formData.append('messages', JSON.stringify(messages));
-  formData.append('form', JSON.stringify(form));
   const response = await fetch(`${BACKEND_URL}/ai/event-assistant`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(typeof body === 'string' && { 'Content-Type': 'application/json' }),
+    },
+    body,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.result) {
@@ -110,17 +113,37 @@ async function askByVoice(uri: string, token: string, messages: Message[], form:
   return data as AssistantResponse;
 }
 
+// À la voix : l'enregistrement, la conversation d'avant et le formulaire.
+// Le backend transcrit, puis l'IA répond.
+function askByVoice(uri: string, token: string, messages: Message[], form: EventDraft) {
+  const formData = new FormData();
+  formData.append('audio', new File(uri));
+  formData.append('messages', JSON.stringify(messages));
+  formData.append('form', JSON.stringify(form));
+  return askAssistant(token, formData);
+}
+
+// En texte : le choix fait dans la liste des adresses (« J'ai choisi l'adresse … »)
+function askByText(text: string, token: string, messages: Message[], form: EventDraft) {
+  const conversation = [...messages, { role: 'user', content: text }];
+  return askAssistant(token, JSON.stringify({ messages: conversation, form }));
+}
+
 // Panneau de l'assistant vocal, posé en bas du formulaire « Nouvel event ».
 // Il écoute dès l'ouverture, s'arrête quand on se tait, envoie, remplit les champs (onDraft),
 // lit la question suivante à voix haute et réécoute… jusqu'à ce que plus rien ne manque.
+// Lieu à choisir : le formulaire ouvre la liste des adresses (onDraft renvoie true), le micro attend,
+// et le choix (placeChoice) est envoyé à l'IA en texte.
 // L'IA ne crée jamais l'event : c'est toujours le bouton « Créer un événement » du formulaire.
 export default function EventAssistantPanel({
   form,
   onDraft,
+  placeChoice,
   onClose,
 }: {
   form: EventDraft; // ce qui est déjà rempli dans le formulaire
-  onDraft: (draft: EventDraft) => void;
+  onDraft: (draft: EventDraft) => boolean | void; // true : lieu à choisir dans la liste
+  placeChoice?: PlaceChoice | null; // dernier lieu choisi dans la liste
   onClose: () => void;
 }) {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -144,6 +167,8 @@ export default function EventAssistantPanel({
   const closed = useRef(false); // panneau fermé : on ne relance plus rien
   const stopping = useRef(false); // arrêt de l'enregistrement en cours
   const heard = useRef({ spoke: false, lastLoudMs: 0 }); // a-t-on parlé, et quand pour la dernière fois
+  const waitingChoice = useRef(false); // l'IA attend un choix dans la liste des adresses
+  const turn = useRef(0); // numéro de la réponse : une ancienne réponse ne relance plus le micro
 
   // Ouverture : on écoute tout de suite. Fermeture : micro et voix coupés.
   useEffect(() => {
@@ -193,6 +218,11 @@ export default function EventAssistantPanel({
     }
   }, [recorderState, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Lieu choisi dans la liste pendant que l'IA l'attend : on lui envoie le choix en texte
+  useEffect(() => {
+    if (placeChoice && waitingChoice.current) sendChoice(placeChoice);
+  }, [placeChoice]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Joue un son. Dans Expo Go, le fichier est téléchargé depuis l'ordinateur :
   // on attend qu'il soit chargé (2 s au plus), sinon play() ne fait rien.
   const playSound = async (player: typeof micSound, name: string) => {
@@ -207,6 +237,7 @@ export default function EventAssistantPanel({
   // Ding, puis le micro s'ouvre
   const listen = async () => {
     if (closed.current) return;
+    waitingChoice.current = false; // on répond à la voix plutôt que dans la liste
     setError('');
     Speech.stop(); // on coupe l'IA quand on parle
     const { granted } = await requestRecordingPermissionsAsync();
@@ -246,7 +277,7 @@ export default function EventAssistantPanel({
         setStatus('idle');
         return setError(NOTHING_HEARD);
       }
-      answer(before, data);
+      answer(before, data.heard, data);
     } catch (e) {
       setError(errorMessage(e));
       setStatus('idle');
@@ -255,25 +286,51 @@ export default function EventAssistantPanel({
     }
   };
 
+  // Le choix fait dans la liste, envoyé en texte : l'IA continue (ce qui manque, ou « C'est prêt ! »)
+  const sendChoice = async (choice: PlaceChoice) => {
+    waitingChoice.current = false;
+    turn.current++; // la question « Choisis… » en cours de lecture ne relancera pas le micro
+    Speech.stop();
+    setError('');
+    setStatus('thinking');
+    const said = choice.free
+      ? `Je garde « ${choice.text} » comme lieu.`
+      : `J’ai choisi l’adresse ${choice.text}.`;
+    try {
+      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      const before = messages.current.slice(-MAX_HISTORY);
+      const data = await askByText(said, token, before, latest.current.form);
+      if (closed.current) return;
+      answer(before, said, data);
+    } catch (e) {
+      setError(errorMessage(e));
+      setStatus('idle');
+    }
+  };
+
   // La réponse de l'IA : champs remplis, question affichée et lue, puis on réécoute
-  const answer = (before: Message[], data: AssistantResponse) => {
-    const reply = data.reply ?? '';
+  // (said : ce que l'utilisateur a dit, ou le choix fait dans la liste)
+  const answer = (before: Message[], said: string, data: AssistantResponse) => {
+    const reply = data.reply || LOST_REPLY;
     messages.current = [
       ...before,
-      { role: 'user', content: data.heard },
+      { role: 'user', content: said },
       { role: 'assistant', content: reply },
     ];
     setQuestion(reply);
-    if (data.draft) latest.current.onDraft(data.draft);
-    setStatus('idle');
+    const choosing = data.draft ? latest.current.onDraft(data.draft) === true : false;
+    waitingChoice.current = choosing;
+    const current = ++turn.current;
+    setStatus(choosing ? 'choosing' : 'idle');
 
+    // Lieu à choisir : après la question, le micro attend le choix dans la liste (ou un appui).
     // L'IA pose une question (« … ? ») ou il manque encore un champ : on réécoute après la question.
     // Sinon c'est fini (« C'est prêt ! … ») : carillon, et on n'écoute plus.
     const asking = reply.trim().endsWith('?') || (data.missing?.length ?? 0) > 0;
-    const finished = !asking;
+    const finished = !choosing && !asking;
     if (finished) playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
     const next = () => {
-      if (!finished) listen();
+      if (current === turn.current && !choosing && !finished) listen();
     };
     if (latest.current.muted) return next();
     const speak = () => {

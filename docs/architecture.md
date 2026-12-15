@@ -205,10 +205,17 @@ Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en bouc
 5. **Remplissage** : `draft` est le brouillon complet, vérifié par le serveur MCP (outil `update_draft`). `applyDraft` le copie dans les champs :
    - `date` donne le jour et l'heure ;
    - un type hors liste (« Baptême ») va dans la chip « Personnaliser » ;
-   - `address` est une adresse vérifiée (l'event sera sur la carte), `place` un lieu libre.
+   - `address` est une adresse trouvée par le backend sans doute possible (une ville seule comme « Lyon », ou « 10 rue de la Paix Paris ») : elle est choisie directement, et l'event sera sur la carte ;
+   - `place` est ce que l'utilisateur a dit quand ce n'est pas sûr (« Le Perchoir Paris », « Chez moi ») : voir l'étape 7.
 
    Les champs qui changent reçoivent une bordure rose et une vague ([AiHighlight](../components/ui/AiHighlight.tsx), [Wave](../components/ui/Wave.tsx)). La bordure disparaît dès qu'on modifie le champ à la main.
-6. **Voix** (`expo-speech`, `fr-FR`) : `reply` (la question sur ce qui manque) est lue, puis le micro **se relance tout seul** tant que l'IA pose une question (réponse terminée par « ? ») ou qu'il manque un champ (`missing`). Par exemple, après un lieu libre (« chez moi »), l'IA demande s'il faut mettre une vraie adresse pour la carte. Quand c'est fini (« C'est prêt ! … »), un carillon joue ([assets/sounds/done.wav](../assets/sounds/done.wav)) et le micro ne se relance plus. Le bouton haut-parleur coupe la voix ; la voix s'arrête aussi quand on parle ou qu'on ferme le panneau.
+6. **Voix** (`expo-speech`, `fr-FR`) : `reply` (la question sur ce qui manque) est lue, puis le micro **se relance tout seul** tant que l'IA pose une question (réponse terminée par « ? ») ou qu'il manque un champ (`missing`). Quand c'est fini (« C'est prêt ! … »), un carillon joue ([assets/sounds/done.wav](../assets/sounds/done.wav)) et le micro ne se relance plus. Le bouton haut-parleur coupe la voix ; la voix s'arrête aussi quand on parle ou qu'on ferme le panneau.
+7. **Lieu à choisir** : quand le brouillon contient un nouveau `place` (3 lettres au moins), `applyDraft` ne le garde pas comme lieu libre. Il ouvre la liste d'adresses du champ, comme quand on tape à la main : « Utiliser « … » » en haut, puis toutes les adresses trouvées. `applyDraft` renvoie alors `true` :
+   - l'IA dit seulement « Choisis ton adresse dans la liste ? » ;
+   - le micro ne se relance pas, et le panneau affiche « Touche ton choix dans la liste, ou appuie sur le micro. » ;
+   - le choix (`placeChoice`, donné au panneau par le formulaire) part à l'IA **en texte** (`POST /ai/event-assistant` en JSON) : « J'ai choisi l'adresse … » ou « Je garde « … » comme lieu ». L'IA continue avec ce qui manque, ou « C'est prêt ! ».
+
+   Un lieu pas encore choisi n'est pas envoyé dans `form` : pour l'IA, un lieu présent dans le formulaire est un lieu choisi. Un appui sur le micro répond à la voix à la place de la liste.
 
 Les consignes de l'IA (pas de reformulation, titre inventé s'il manque, une courte question sur ce qui manque) sont dans `modules/eventAssistant.js` du backend.
 
