@@ -24,15 +24,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      "expo-font",
-      "@react-native-community/datetimepicker",
-      "expo-status-bar"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "fbbbf6e7-d21b-46bd-9965-277821a94bcf"
-      }
-    }
+    "plugins": ["expo-font", "@react-native-community/datetimepicker", "expo-status-bar"]
   }
 }
