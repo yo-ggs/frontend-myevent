@@ -859,7 +859,12 @@ export default function MyEventScreen() {
                         : {}),
                     }}
                   >
-                    <Icon name='pin' size={14} color={colors.textSecondary} />
+                    {/* Un lieu (bar, resto…) ou une adresse */}
+                    <Icon
+                      name={s.kind === 'place' ? 'venue' : 'pin'}
+                      size={14}
+                      color={colors.textSecondary}
+                    />
                     <View style={{ flex: 1 }}>
                       <AppText variant='small' style={{ fontFamily: fonts.bodyMedium }}>
                         {s.name}
@@ -868,6 +873,15 @@ export default function MyEventScreen() {
                     </View>
                   </Pressable>
                 ))}
+                {/* Lieux trouvés dans OpenStreetMap : la mention est obligatoire */}
+                {suggestions.some((s) => s.kind === 'place') && (
+                  <AppText
+                    variant='micro'
+                    style={{ paddingHorizontal: 14, paddingVertical: 6, color: colors.textSecondary }}
+                  >
+                    Lieux : © OpenStreetMap
+                  </AppText>
+                )}
               </Glass>
             )}
           </View>

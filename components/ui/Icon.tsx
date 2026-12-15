@@ -3,7 +3,7 @@ import { colors } from '../../styles/theme';
 
 // Noms des icônes du UI kit Figma → icônes Phosphor (phosphor-react-native), style « duotone » :
 // un trait + une partie remplie en couleur légère (rose sur les icônes de couleur texte).
-// Une icône = un fichier : l'app n'embarque que ces 51 icônes, pas les 1 500 de la librairie
+// Une icône = un fichier : l'app n'embarque que ces 52 icônes, pas les 1 500 de la librairie
 // (13 Mo). require plutôt qu'import : TypeScript ne revérifie pas le code source de la librairie,
 // qui ne passe pas notre vérification stricte.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -18,6 +18,7 @@ const ICONS = {
   plus: require('phosphor-react-native/src/icons/Plus').PlusIcon,
   back: require('phosphor-react-native/src/icons/CaretLeft').CaretLeftIcon,
   pin: require('phosphor-react-native/src/icons/MapPin').MapPinIcon,
+  venue: require('phosphor-react-native/src/icons/Storefront').StorefrontIcon, // un lieu (bar, resto…)
   clock: require('phosphor-react-native/src/icons/Clock').ClockIcon,
   heart: require('phosphor-react-native/src/icons/Heart').HeartIcon,
   heartFull: require('phosphor-react-native/src/icons/Heart').HeartIcon, // même cœur, en style « fill »
