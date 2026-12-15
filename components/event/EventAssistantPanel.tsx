@@ -14,7 +14,7 @@ import * as Speech from 'expo-speech';
 import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 
-import { AppText, Icon, IconButton, Wave } from '../ui';
+import { AppText, Icon, IconButton, RotatingBorder, Wave } from '../ui';
 import MicButton from './MicButton';
 import { UserState } from '../../reducers/user';
 import { BACKEND_URL } from '../../utils/api';
@@ -99,7 +99,7 @@ export function errorMessage(e: unknown) {
   if (e instanceof TypeError) {
     return 'Backend injoignable. Vérifie ta connexion, ou réessaie dans une minute (serveur en veille).';
   }
-  return e instanceof Error ? e.message : 'L’assistant est indisponible pour le moment.';
+  return e instanceof Error ? e.message : 'L’organisateur IA est indisponible pour le moment.';
 }
 
 // Un envoi au backend (POST /ai/…) : en multipart pour la voix, en JSON pour du texte
@@ -115,7 +115,7 @@ async function postAi(path: string, token: string, body: FormData | string) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.result) {
-    throw new Error(data?.error ?? `L’assistant ne répond pas (HTTP ${response.status}).`);
+    throw new Error(data?.error ?? `L’organisateur IA ne répond pas (HTTP ${response.status}).`);
   }
   return data;
 }
@@ -292,7 +292,7 @@ export default function EventAssistantPanel({
       await recorder.stop();
       debug(send ? 'envoi' : 'rien entendu');
       if (!send) return setError(NOTHING_HEARD);
-      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
       if (!recorder.uri) throw new Error('Enregistrement introuvable. Réessaie.');
 
       const before = messages.current.slice(-MAX_HISTORY);
@@ -323,7 +323,7 @@ export default function EventAssistantPanel({
       ? `Je garde « ${choice.text} » comme lieu.`
       : `J’ai choisi l’adresse ${choice.text}.`;
     try {
-      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
       const before = messages.current.slice(-MAX_HISTORY);
       const data = await askByText(said, token, before, latest.current.form);
       if (closed.current) return;
@@ -392,7 +392,7 @@ export default function EventAssistantPanel({
     say(DRAWING_TEXT, () => {});
     let next = COVER_DONE;
     try {
-      if (!token) throw new Error('Connecte-toi pour utiliser l’assistant.');
+      if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
       const uri = await drawCover(token, description, latest.current.form);
       if (closed.current) return;
       latest.current.onCover?.(uri);
@@ -422,73 +422,83 @@ export default function EventAssistantPanel({
   return (
     <View
       style={[
-        styles.panel,
-        busy && styles.panelBusy,
+        styles.frame,
         // Au-dessus de la barre d'onglets (64 px, posée à max(inset, 12) du bas)
         { marginBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 12) + 64 + 10 },
       ]}
     >
-      {/* L'IA réfléchit : fond rose, une vague passe en boucle */}
-      {busy && <Wave loop rounded={radius.xl} color="rgba(255,255,255,0.75)" />}
+      {/* Bordure dont les couleurs tournent en boucle : l'organisateur IA est actif */}
+      <RotatingBorder rounded={radius.xl} innerStyle={[styles.panel, busy && styles.panelBusy]}>
+        {/* L'IA réfléchit : fond rose, une vague passe en boucle */}
+        {busy && <Wave loop rounded={radius.xl} color="rgba(255,255,255,0.75)" />}
 
-      <View style={styles.top}>
-        <Icon name="sparkle" size={18} color={colors.rose} />
-        <AppText variant="label" style={{ flex: 1 }}>
-          Assistant IA
-        </AppText>
-        <IconButton
-          icon={muted ? 'soundOff' : 'soundOn'}
-          label={muted ? 'Réactiver la voix' : 'Couper la voix'}
-          size={36}
-          iconSize={18}
-          onPress={toggleMute}
-        />
-        <IconButton icon="x" label="Fermer l’assistant" size={36} iconSize={18} onPress={onClose} />
-      </View>
-
-      <View style={styles.middle}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <AppText style={styles.question}>{question}</AppText>
-          {status !== 'idle' && (
-            <View style={styles.statusRow}>
-              {busy && <ActivityIndicator size="small" color={colors.rose} />}
-              <AppText variant="small" style={styles.statusText}>
-                {STATUS_TEXT[status]}
-              </AppText>
-            </View>
-          )}
-          {error !== '' && (
-            <AppText variant="small" style={styles.error}>
-              {error}
-            </AppText>
-          )}
+        <View style={styles.top}>
+          <Icon name="sparkle" size={18} color={colors.rose} />
+          <AppText variant="label" style={{ flex: 1 }}>
+            Organisateur IA
+          </AppText>
+          <IconButton
+            icon={muted ? 'soundOff' : 'soundOn'}
+            label={muted ? 'Réactiver la voix' : 'Couper la voix'}
+            size={36}
+            iconSize={18}
+            onPress={toggleMute}
+          />
+          <IconButton
+            icon="x"
+            label="Fermer l’organisateur IA"
+            size={36}
+            iconSize={18}
+            onPress={onClose}
+          />
         </View>
-        {/* Micro : un appui lance l'écoute, ou envoie tout de suite si on écoute déjà */}
-        <MicButton
-          on={recording}
-          disabled={busy}
-          onPress={() => (recording ? stopListening(true) : listen())}
-        />
-      </View>
+
+        <View style={styles.middle}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <AppText style={styles.question}>{question}</AppText>
+            {status !== 'idle' && (
+              <View style={styles.statusRow}>
+                {busy && <ActivityIndicator size="small" color={colors.rose} />}
+                <AppText variant="small" style={styles.statusText}>
+                  {STATUS_TEXT[status]}
+                </AppText>
+              </View>
+            )}
+            {error !== '' && (
+              <AppText variant="small" style={styles.error}>
+                {error}
+              </AppText>
+            )}
+          </View>
+          {/* Micro : un appui lance l'écoute, ou envoie tout de suite si on écoute déjà */}
+          <MicButton
+            on={recording}
+            disabled={busy}
+            onPress={() => (recording ? stopListening(true) : listen())}
+          />
+        </View>
+      </RotatingBorder>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: {
+  // Le cadre : place et ombre (la bordure qui tourne est dans RotatingBorder)
+  frame: {
     marginHorizontal: 12,
     marginTop: 8,
-    padding: 14,
-    gap: 10,
-    backgroundColor: colors.page,
     borderRadius: radius.xl,
-    borderWidth: 1.5,
-    borderColor: colors.rose,
+    backgroundColor: colors.page,
     shadowColor: colors.text,
     shadowOpacity: 0.15,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
+  },
+  panel: {
+    padding: 12,
+    gap: 10,
+    backgroundColor: colors.page,
   },
   panelBusy: { backgroundColor: colors.roseLight },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },

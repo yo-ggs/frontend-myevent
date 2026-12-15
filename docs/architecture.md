@@ -189,9 +189,11 @@ L'onglet « Créer » n'affiche rien lui-même : son `tabPress` (dans [App.tsx](
 - **Le balayage iPhone est coupé** (`gestureEnabled: false`) tant que le formulaire est commencé, car React Navigation 6 ne peut pas afficher la fenêtre pendant ce geste natif.
 - **Après la création**, le formulaire est vidé avant d'ouvrir `MyEvent` : aucune fenêtre ne s'affiche.
 
-### Assistant vocal (bouton « IA »)
+### Organisateur IA (bouton « IA »)
 
-Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en boucle) ouvre le panneau [EventAssistantPanel](../components/event/EventAssistantPanel.tsx), posé sous le formulaire, au-dessus de la barre d'onglets. On parle, et **les champs se remplissent**.
+Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en boucle) ouvre le panneau « Organisateur IA » [EventAssistantPanel](../components/event/EventAssistantPanel.tsx), posé sous le formulaire, au-dessus de la barre d'onglets. On parle, et **les champs se remplissent**.
+
+La bordure du panneau tourne en boucle ([RotatingBorder](../components/ui/RotatingBorder.tsx)) : un grand carré en dégradé (rose, rose clair, prune), de la taille de la diagonale du panneau (mesurée avec `onLayout`), tourne derrière le contenu en 3 s. Le contenu le cache, sauf sur une bande de 2 px tout autour. Le cadre a `overflow: 'hidden'` pour couper le carré.
 
 1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro. Le bouton micro ([MicButton](../components/event/MicButton.tsx)) montre d'un coup d'œil si l'app écoute : ouvert, un micro rose qui rebondit, entouré de deux halos roses qui grandissent et s'effacent en vague (`Animated`, en boucle) ; éteint, un micro barré, prune.
 2. **Fin de la phrase** : l'enregistreur mesure le volume (`isMeteringEnabled`, `useAudioRecorderState`). Les réglages sont en haut du fichier :

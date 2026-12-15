@@ -504,7 +504,7 @@ export default function CreateEventScreen() {
           <Pressable
             onPress={() => setAssistantOpen(!assistantOpen)}
             accessibilityRole='button'
-            accessibilityLabel={assistantOpen ? 'Fermer l’assistant IA' : 'Remplir avec l’IA'}
+            accessibilityLabel={assistantOpen ? 'Fermer l’organisateur IA' : 'Remplir avec l’IA'}
             style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.8 }]}
           >
             {/* Fermé : une vague passe en boucle pour attirer l'œil */}

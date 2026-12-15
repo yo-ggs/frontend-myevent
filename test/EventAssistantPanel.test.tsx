@@ -465,7 +465,7 @@ test('fermer → onClose, et la voix se tait', async () => {
   await renderPanel();
   await screen.findByText('Je t’écoute…');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Fermer l’assistant' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Fermer l’organisateur IA' }));
   expect(onClose).toHaveBeenCalled();
 
   screen.unmount();
