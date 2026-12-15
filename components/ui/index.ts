@@ -18,6 +18,7 @@ export { default as Header } from './Header';
 export { default as SearchBar } from './SearchBar';
 export { default as PasswordField } from './PasswordField';
 export { default as MarqueeText } from './MarqueeText';
+export { default as ExpandableText } from './ExpandableText';
 export { default as Wave } from './Wave';
 export { default as AiHighlight } from './AiHighlight';
 export { default as RotatingBorder } from './RotatingBorder';

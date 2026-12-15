@@ -85,14 +85,15 @@ test('affiche la conversation, charge la page précédente et envoie un texte av
   await render(<Provider store={store}><ChatScreen /></Provider>);
 
   expect(await screen.findByText('Rooftop')).toBeOnTheScreen();
-  expect(screen.getByText('Barre de navigation')).toBeOnTheScreen();
+  // Pas de barre d'onglets dans une conversation, clavier ouvert ou fermé
+  expect(screen.queryByText('Barre de navigation')).toBeNull();
   const keyboardEvent = { endCoordinates: { screenY: 400, height: 300 }, duration: 0 };
   await act(() => { DeviceEventEmitter.emit('keyboardDidShow', keyboardEvent); });
   expect(screen.queryByText('Barre de navigation')).toBeNull();
   expect(screen.getByLabelText('Écrire un message')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Envoyer' })).toBeOnTheScreen();
   await act(() => { DeviceEventEmitter.emit('keyboardDidHide', keyboardEvent); });
-  expect(screen.getByText('Barre de navigation')).toBeOnTheScreen();
+  expect(screen.queryByText('Barre de navigation')).toBeNull();
   expect(await screen.findByText('Salut MyEvent')).toBeOnTheScreen();
   expect(screen.getByText('Lou Martin')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Charger les anciens messages' }));

@@ -20,6 +20,7 @@ import {
   AppText,
   Button,
   Chip,
+  ExpandableText,
   Field,
   Glass,
   Icon,
@@ -32,6 +33,7 @@ import {
 import { IconName } from '../../components/ui/Icon';
 import Pill from '../../components/event/Pill';
 import EditModal from '../../components/event/EditModal';
+import VisibilityOption from '../../components/event/VisibilityOption';
 import { EventDetailResponse, EventItem, EventType } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
@@ -139,49 +141,6 @@ function ManageRow({
             <Icon name='plus' size={16} color={colors.onRose} />
           </Pressable>
         )}
-      </Glass>
-    </Pressable>
-  );
-}
-
-// Choix Public / Privé
-function VisibilityOption({
-  active,
-  icon,
-  title,
-  hint,
-  onPress,
-}: {
-  active: boolean;
-  icon: IconName;
-  title: string;
-  hint: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={{ flex: 1 }}
-      accessibilityRole='radio'
-      accessibilityState={{ checked: active }}
-      accessibilityLabel={title}
-    >
-      <Glass
-        rounded={radius.m}
-        style={{
-          padding: 12,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          borderWidth: active ? 1.5 : 1,
-          borderColor: active ? colors.rose : colors.glassBorder,
-        }}
-      >
-        <Icon name={icon} size={18} color={active ? colors.rose : colors.text} />
-        <View>
-          <AppText variant='cardTitle'>{title}</AppText>
-          <AppText variant='micro'>{hint}</AppText>
-        </View>
       </Glass>
     </Pressable>
   );
@@ -638,12 +597,16 @@ export default function MyEventScreen() {
             <AppText variant='body'>{place}</AppText>
           </EditableRow>
           <EditableRow label='Modifier la description' onPress={() => open('description')}>
-            <AppText
-              variant='cardTitle'
-              style={{ lineHeight: 22, color: event.description ? colors.text : colors.textMuted }}
-            >
-              {event.description || 'Ajoute une description pour tes invités'}
-            </AppText>
+            {/* Longue description : repliée sur 4 lignes, « Voir plus » pour tout lire */}
+            {event.description ? (
+              <ExpandableText variant='cardTitle' style={{ lineHeight: 22 }}>
+                {event.description}
+              </ExpandableText>
+            ) : (
+              <AppText variant='cardTitle' style={{ lineHeight: 22, color: colors.textMuted }}>
+                Ajoute une description pour tes invités
+              </AppText>
+            )}
           </EditableRow>
         </View>
       </Glass>
