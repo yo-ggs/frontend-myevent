@@ -42,7 +42,7 @@ const MAX_LENGTH = 2000;
 
 // Détection de la fin de la phrase (volume du micro en dB : 0 = très fort, -160 = silence total).
 // À régler à l'essai si le micro coupe trop tôt ou trop tard.
-const SPEECH_LEVEL = -40; // au-dessus : on parle
+const SPEECH_LEVEL = -33; // au-dessus : on parle (mesuré sur iPhone : voix -13 à -31, pièce calme -37 à -52)
 const SILENCE_MS = 1500; // silence après avoir parlé → on envoie
 const NOTHING_SAID_MS = 8000; // rien dit du tout → on arrête sans rien envoyer
 const MAX_RECORDING_MS = 30000; // au plus 30 s par message

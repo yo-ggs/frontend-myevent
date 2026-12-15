@@ -195,7 +195,7 @@ Le bouton rose **IA** en haut à droite du formulaire (une vague y passe en bouc
 
 1. **Écoute** (`expo-audio`) : le panneau affiche « Décris-nous ton event ! », joue un ding ([assets/sounds/mic-on.wav](../assets/sounds/mic-on.wav)) puis ouvre le micro.
 2. **Fin de la phrase** : l'enregistreur mesure le volume (`isMeteringEnabled`, `useAudioRecorderState`). Les réglages sont en haut du fichier :
-   - après avoir parlé (au-dessus de -40 dB), 1,5 s de silence envoie l'enregistrement ;
+   - après avoir parlé (au-dessus de -33 dB), 1,5 s de silence envoie l'enregistrement ;
    - rien dit pendant 8 s arrête sans rien envoyer ;
    - au bout de 30 s, l'enregistrement part dans tous les cas.
 
