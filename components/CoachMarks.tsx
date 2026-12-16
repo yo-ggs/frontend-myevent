@@ -1,4 +1,5 @@
-import { ComponentRef, ReactNode, useEffect, useState } from 'react';
+import { ComponentRef, ReactNode, useContext, useEffect, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { Modal, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppState, markTipsSeen } from '../reducers/app';
@@ -6,7 +7,7 @@ import { AppText, Button } from './ui';
 import { colors, radius } from '../styles/theme';
 
 // Bulles d'aide de la première utilisation : à la 1re visite d'un écran, le fond s'assombrit,
-// l'élément expliqué est entouré de rose et une bulle dit quoi faire. Vu une seule fois par écran.
+// l'élément expliqué reste éclairé et une bulle dit quoi faire. Vu une seule fois par écran.
 
 // Les éléments que les bulles peuvent montrer : id → les Views qui les entourent (voir CoachTarget).
 // Une liste, car un même id peut être affiché deux fois (ex. la barre d'onglets) : on prend le dernier.
@@ -48,13 +49,16 @@ export type CoachStep = {
   target?: string; // id d'un CoachTarget ; sans target, la bulle est au milieu de l'écran
   title: string;
   text: string;
+  rounded?: number; // arrondi de l'élément montré (radius.m par défaut, comme les boutons)
 };
 
 type Box = { x: number; y: number; w: number; h: number };
 
 const SHADE = 'rgba(28,16,34,0.72)'; // fond assombri
-const PAD = 6; // marge entre l'élément et le cadre rose
+const PAD = 3; // marge entre l'élément et le bord du trou
 const DELAY = 600; // ms : l'écran a fini d'arriver (animation) et de se placer
+// Mode test (.env) : les bulles reviennent à chaque visite d'un écran, même déjà vu
+const ALWAYS = process.env.EXPO_PUBLIC_COACH_MARKS_ALWAYS === 'true';
 
 export default function CoachMarks({
   screen,
@@ -67,12 +71,24 @@ export default function CoachMarks({
 }) {
   const dispatch = useDispatch();
   const seen = useSelector((state: { app: AppState }) =>
-    (state.app.value.tipsSeen ?? []).includes(screen),
+    !ALWAYS && (state.app.value.tipsSeen ?? []).includes(screen),
   );
+  // Navigation de l'écran (absente dans les tests du composant seul)
+  const navigation = useContext(NavigationContext);
+  const [visit, setVisit] = useState(0); // mode test : +1 à chaque arrivée sur l'écran
   const { width, height } = useWindowDimensions();
   const [shown, setShown] = useState<CoachStep[] | null>(null); // étapes retenues, null : caché
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null); // cadre de l'élément montré
+
+  // Mode test : chaque arrivée sur l'écran (ex. retour sur un onglet) rouvre les bulles au début
+  useEffect(() => {
+    if (!ALWAYS || !navigation) return;
+    return navigation.addListener('focus', () => {
+      setIndex(0);
+      setVisit((n) => n + 1);
+    });
+  }, [navigation]);
 
   // Ouverture, une fois l'écran prêt : on saute les étapes dont l'élément n'est pas affiché
   // (ex. « Je participe » quand on est l'organisateur)
@@ -83,7 +99,7 @@ export default function CoachMarks({
       if (kept.length > 0) setShown(kept);
     }, DELAY);
     return () => clearTimeout(timer);
-  }, [seen, ready]);
+  }, [seen, ready, visit]);
 
   // Position de l'élément de l'étape. Hors de l'écran (il faudrait défiler) : bulle au milieu
   const step = shown?.[index];
@@ -111,6 +127,13 @@ export default function CoachMarks({
     w: box.w + PAD * 2,
     h: box.h + PAD * 2,
   };
+  // Arrondi du trou : celui de l'élément + la marge, jamais plus qu'une pilule
+  const holeRadius = hole
+    ? Math.min((step.rounded ?? radius.m) + PAD, hole.h / 2, hole.w / 2)
+    : 0;
+  // Le fond sombre est la bordure très épaisse d'une seule View : l'intérieur de cette
+  // bordure est le trou arrondi qui laisse voir l'élément (pas de coins clairs)
+  const thick = Math.max(width, height);
   // La bulle se met sous l'élément s'il est dans la moitié haute, sinon au-dessus
   const bubblePlace: ViewStyle = !hole
     ? { top: height / 2 - 100 }
@@ -129,19 +152,19 @@ export default function CoachMarks({
     >
       {hole ? (
         <>
-          {/* 4 rectangles sombres autour de l'élément, qui reste visible au milieu */}
-          <View style={[styles.shade, { top: 0, left: 0, right: 0, height: hole.y }]} />
-          <View style={[styles.shade, { top: hole.y + hole.h, left: 0, right: 0, bottom: 0 }]} />
-          <View style={[styles.shade, { top: hole.y, left: 0, width: hole.x, height: hole.h }]} />
-          <View
-            style={[
-              styles.shade,
-              { top: hole.y, left: hole.x + hole.w, width: width - hole.x - hole.w, height: hole.h },
-            ]}
-          />
+          {/* Fond sombre avec un trou arrondi : l'élément reste visible au milieu */}
           <View
             pointerEvents='none'
-            style={[styles.frame, { top: hole.y, left: hole.x, width: hole.w, height: hole.h }]}
+            style={{
+              position: 'absolute',
+              left: hole.x - thick,
+              top: hole.y - thick,
+              width: hole.w + thick * 2,
+              height: hole.h + thick * 2,
+              borderWidth: thick,
+              borderColor: SHADE,
+              borderRadius: holeRadius + thick,
+            }}
           />
         </>
       ) : (
@@ -175,12 +198,6 @@ export default function CoachMarks({
 
 const styles = StyleSheet.create({
   shade: { position: 'absolute', backgroundColor: SHADE },
-  frame: {
-    position: 'absolute',
-    borderRadius: radius.m,
-    borderWidth: 2,
-    borderColor: colors.rose,
-  },
   bubble: {
     position: 'absolute',
     left: 20,

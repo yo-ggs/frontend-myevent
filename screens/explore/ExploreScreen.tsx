@@ -43,6 +43,7 @@ const exploreTips: CoachStep[] = [
     target: 'explore.view',
     title: 'Liste ou carte',
     text: 'Vois les events publics en liste, ou sur la carte autour de toi.',
+    rounded: radius.pill,
   },
   {
     target: 'explore.search',
@@ -57,6 +58,11 @@ const exploreTips: CoachStep[] = [
   {
     title: 'Ouvre un event',
     text: 'Appuie sur un event pour voir sa page et y participer.',
+  },
+  {
+    target: 'explore.login',
+    title: 'Connecte-toi',
+    text: 'Pour créer tes events, participer et discuter, appuie sur « Se connecter » en bas de l’écran.',
   },
 ];
 
@@ -183,7 +189,9 @@ export default function ExploreScreen() {
       footer={
         !token && (
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
-            <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />
+            <CoachTarget id='explore.login'>
+              <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />
+            </CoachTarget>
           </View>
         )
       }

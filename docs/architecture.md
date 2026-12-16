@@ -148,7 +148,7 @@ const [celebrate, setCelebrate] = useState(false);
 
 ### Bulles d'aide de la première utilisation : `CoachMarks` (dans `components/`)
 
-La première fois qu'on ouvre un écran, le fond s'assombrit, l'élément expliqué est entouré de rose et une bulle dit quoi faire (« 1 / 3 », **Passer**, **Précédent** (absent sur la 1re bulle), **Suivant**, puis **C'est compris**). Chaque écran n'est expliqué qu'**une fois** : son nom est ajouté à `app.tipsSeen` (Redux, sauvegardé par redux-persist, gardé à la déconnexion comme l'onboarding).
+La première fois qu'on ouvre un écran, le fond s'assombrit, l'élément expliqué reste éclairé et une bulle dit quoi faire (« 1 / 3 », **Passer**, **Précédent** (absent sur la 1re bulle), **Suivant**, puis **C'est compris**). Chaque écran n'est expliqué qu'**une fois** : son nom est ajouté à `app.tipsSeen` (Redux, sauvegardé par redux-persist, gardé à la déconnexion comme l'onboarding).
 
 ```tsx
 import CoachMarks, { CoachStep, CoachTarget } from '../components/CoachMarks';

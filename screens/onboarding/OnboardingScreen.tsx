@@ -8,31 +8,37 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { finishOnboarding } from '../../reducers/app';
+import type { UserState } from '../../reducers/user';
 import { AppText, Button, Logo } from '../../components/ui';
 import { colors } from '../../styles/theme';
+import OnBoardingIA from './OnBoardingIA';
 import OnBoarding1 from './OnBoarding1';
 import OnBoarding2 from './OnBoarding2';
 import OnBoarding3 from './OnBoarding3';
 
-// Les 3 pages, dans l'ordre
-const SLIDES = [OnBoarding1, OnBoarding2, OnBoarding3];
+// Les 4 pages, dans l'ordre : créer avec l'IA, inviter, trouver, vivre l'event
+const SLIDES = [OnBoardingIA, OnBoarding1, OnBoarding2, OnBoarding3];
 
 // Onboarding : affiché uniquement à la toute première ouverture de l'app (voir App.tsx).
 // On passe d'une page à l'autre en glissant le doigt OU avec le bouton Continuer.
 export default function OnboardingScreen() {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  // Connecté (possible en mode test, voir App.tsx) : on finit sur l'Accueil plutôt qu'Explorer
+  const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const { width } = useWindowDimensions();
   const listRef = useRef<FlatList>(null);
   const [index, setIndex] = useState(0); // page affichée
+  const [pageHeight, setPageHeight] = useState(0); // hauteur de la zone des pages (mesurée)
   const isLast = index === SLIDES.length - 1;
 
-  // Passer / Commencer : l'onboarding est marqué comme vu (sauvegardé par redux-persist), puis Explore
+  // Passer / Commencer : l'onboarding est marqué comme vu (sauvegardé par redux-persist),
+  // puis Explore (pas connecté) ou l'Accueil (connecté)
   const finish = () => {
     dispatch(finishOnboarding());
-    navigation.reset({ index: 0, routes: [{ name: 'Explore' }] });
+    navigation.reset({ index: 0, routes: [{ name: token ? 'TabNavigator' : 'Explore' }] });
   };
 
   // Bouton : page suivante, ou fin sur la dernière page
@@ -74,7 +80,13 @@ export default function OnboardingScreen() {
         ref={listRef}
         data={SLIDES}
         keyExtractor={(_, i) => String(i)}
-        renderItem={({ item: Slide }) => <Slide width={width} />}
+        // Chaque page prend toute la hauteur disponible : au-delà, elle défile (OnboardingSlide)
+        renderItem={({ item: Slide }) => (
+          <View style={{ width, height: pageHeight }}>
+            <Slide width={width} />
+          </View>
+        )}
+        onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
         horizontal
         pagingEnabled
         bounces={false}
