@@ -865,7 +865,11 @@ test('assistant IA → photo demandée : vague sur la couverture pendant le dess
   );
 
   // La photo est en couverture, entourée de rose comme les champs remplis par l'IA
-  expect(await screen.findByText('Voilà ta photo ! Tu en veux une autre ?')).toBeOnTheScreen();
+  expect(
+    await screen.findByText(
+      'Voilà ta photo ! C’est prêt, appuie sur Créer un événement pour envoyer tes invitations.',
+    ),
+  ).toBeOnTheScreen();
   expect(screen.queryByText('L’IA dessine ta photo…')).toBeNull();
   expect(screen.getAllByTestId('ai-highlight')).toHaveLength(6); // nom, date, heure, type, lieu, photo
 

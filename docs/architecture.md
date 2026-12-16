@@ -249,7 +249,8 @@ La bordure du panneau tourne en boucle ([RotatingBorder](../components/ui/Rotati
    - dit « Je dessine ta photo… » ; le panneau devient rose avec la vague, et la couverture du formulaire affiche « L'IA dessine ta photo… » avec une vague (`onDrawing`) ;
    - appelle `POST /ai/cover-image` (`{ description, title, type }`, environ 10 s), et écrit l'image reçue (base64) dans un fichier du cache (`new File(Paths.cache, …)`, `expo-file-system`) ;
    - donne ce fichier au formulaire (`onCover`) : il devient la photo, entourée de rose comme un champ rempli par l'IA, et part avec `POST /events` comme une photo de la galerie ;
-   - dit « Voilà ta photo ! Tu en veux une autre ? » et réécoute. Dans la conversation renvoyée au backend, cette question remplace « Je dessine ta photo… ».
+   - si plus rien ne manque, dit « Voilà ta photo ! C'est prêt, appuie sur Créer un événement pour envoyer tes invitations. » avec le carillon, et n'écoute plus ;
+   - sinon, dit « Voilà ta photo ! Tu en veux une autre ? » et réécoute. Dans la conversation renvoyée au backend, cette phrase remplace « Je dessine ta photo… ».
 
    Choisir une photo à la main enlève la bordure rose. En cas de panne, le message du backend s'affiche et l'IA demande « Tu veux que je réessaie ? ».
 
