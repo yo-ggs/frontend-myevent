@@ -153,7 +153,17 @@ export default function ExploreScreen() {
   }
 
   return (
-    <Screen withTabBar={isTab}>
+    <Screen
+      withTabBar={isTab}
+      // pas connecté : « Se connecter » reste fixe en bas, la liste défile au-dessus
+      footer={
+        !token && (
+          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
+            <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />
+          </View>
+        )
+      }
+    >
       {/* paddingTop : le titre arrive à la même hauteur que sur l'Accueil (30 px, moins 2 px car
           le sélecteur Liste/Carte fait 40 px de haut et le titre 36 : il est centré dessus) */}
       <View style={[styles.heading, { paddingTop: 28 }]}>
@@ -295,8 +305,6 @@ export default function ExploreScreen() {
           </Pressable>
         ))}
 
-      {!token && <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />}
-
       {/* Nouvelle plage de dates : calendrier « début » puis, à sa fermeture, calendrier « fin ».
           Annuler la fin → la plage est le seul jour de début */}
       <DateTimePickerModal
@@ -435,4 +443,5 @@ const styles = StyleSheet.create({
     gap: space.m,
   },
   options: { gap: space.s },
+  footer: { paddingHorizontal: 20, paddingTop: space.s },
 });
