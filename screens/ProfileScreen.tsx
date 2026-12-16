@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppText, Avatar, Button, Field, Prune, Screen, PasswordField } from '../components/ui';
 import EditModal from '../components/event/EditModal';
 import { logout, updateProfile, type UserState } from '../reducers/user';
+import { resetTips } from '../reducers/app';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
@@ -372,6 +373,16 @@ export default function ProfileScreen() {
           variant="verre"
           icon="lock"
           onPress={() => navigation.navigate('Privacy')}
+        />
+        {/* Les bulles d'aide de chaque écran reviendront à la prochaine visite */}
+        <Button
+          label="Revoir les explications"
+          variant="verre"
+          icon="sparkle"
+          onPress={() => {
+            dispatch(resetTips());
+            Alert.alert('C’est noté', 'Les explications s’afficheront à nouveau sur chaque écran.');
+          }}
         />
         <Button
           label="Supprimer mon compte"

@@ -35,6 +35,7 @@ import {
   Wave,
 } from '../../components/ui';
 import VisibilityOption from '../../components/event/VisibilityOption';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import EventAssistantPanel, {
   AskedField,
   EventDraft,
@@ -88,6 +89,24 @@ type Visibility = 'public' | 'private';
 
 // Écran 04a « Nouvel event ». Ouvert par-dessus les onglets (onglet « Créer », bouton de l'accueil) :
 // il repart vide à chaque ouverture, et quitter un formulaire commencé demande confirmation.
+// Bulles d'aide de la 1re visite du formulaire de création (components/CoachMarks)
+const createTips: CoachStep[] = [
+  {
+    target: 'create.ai',
+    title: 'Laisse l’IA remplir',
+    text: 'Appuie sur IA et décris ton event à voix haute : les champs se remplissent tout seuls.',
+  },
+  {
+    target: 'create.cover',
+    title: 'Ajoute une couverture',
+    text: 'Choisis une photo pour ton event.',
+  },
+  {
+    title: 'Remplis les infos',
+    text: 'Nom, type, date, lieu, puis public ou privé. Enfin, appuie sur « Créer un événement » en bas.',
+  },
+];
+
 export default function CreateEventScreen() {
   const navigation = useNavigation();
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -474,51 +493,55 @@ export default function CreateEventScreen() {
         title='Nouvel event'
         right={
           // Assistant IA : on parle, et les champs se remplissent
-          <Pressable
-            onPress={() => setAssistantOpen(!assistantOpen)}
-            accessibilityRole='button'
-            accessibilityLabel={assistantOpen ? 'Fermer l’organisateur IA' : 'Remplir avec l’IA'}
-            style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.8 }]}
-          >
-            {/* Fermé : une vague passe en boucle pour attirer l'œil */}
-            {!assistantOpen && (
-              <Wave loop rounded={radius.pill} color='rgba(255,255,255,0.6)' duration={1600} />
-            )}
-            <Icon name='sparkle' size={20} color={colors.onRose} />
-            <AppText variant='button' style={{ color: colors.onRose }}>
-              IA
-            </AppText>
-          </Pressable>
+          <CoachTarget id='create.ai'>
+            <Pressable
+              onPress={() => setAssistantOpen(!assistantOpen)}
+              accessibilityRole='button'
+              accessibilityLabel={assistantOpen ? 'Fermer l’organisateur IA' : 'Remplir avec l’IA'}
+              style={({ pressed }) => [styles.aiButton, pressed && { opacity: 0.8 }]}
+            >
+              {/* Fermé : une vague passe en boucle pour attirer l'œil */}
+              {!assistantOpen && (
+                <Wave loop rounded={radius.pill} color='rgba(255,255,255,0.6)' duration={1600} />
+              )}
+              <Icon name='sparkle' size={20} color={colors.onRose} />
+              <AppText variant='button' style={{ color: colors.onRose }}>
+                IA
+              </AppText>
+            </Pressable>
+          </CoachTarget>
         }
       />
 
       {/* Photo de couverture : même format que sur la page de l'event.
           L'IA peut la dessiner : une vague passe pendant le dessin, puis bordure rose. */}
-      <AiHighlight on={!!aiFilled.photo} waveKey={aiFilled.photo}>
-        <Pressable
-          onPress={choosePhoto}
-          disabled={drawingCover}
-          accessibilityRole='button'
-          accessibilityLabel='Photo de couverture'
-          style={[styles.cover, photo ? styles.coverWithPhoto : styles.coverEmpty]}
-        >
-          {photo ? (
-            <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
-          ) : (
-            <View style={styles.row}>
-              <Icon
-                name={drawingCover ? 'sparkle' : 'image'}
-                size={18}
-                color={colors.textSecondary}
-              />
-              <AppText variant='small' style={{ color: colors.textSecondary }}>
-                {drawingCover ? 'L’IA dessine ta photo…' : 'Photo de couverture'}
-              </AppText>
-            </View>
-          )}
-          {drawingCover && <Wave loop />}
-        </Pressable>
-      </AiHighlight>
+      <CoachTarget id='create.cover'>
+        <AiHighlight on={!!aiFilled.photo} waveKey={aiFilled.photo}>
+          <Pressable
+            onPress={choosePhoto}
+            disabled={drawingCover}
+            accessibilityRole='button'
+            accessibilityLabel='Photo de couverture'
+            style={[styles.cover, photo ? styles.coverWithPhoto : styles.coverEmpty]}
+          >
+            {photo ? (
+              <Image source={{ uri: photo.uri }} style={styles.coverImage} resizeMode='cover' />
+            ) : (
+              <View style={styles.row}>
+                <Icon
+                  name={drawingCover ? 'sparkle' : 'image'}
+                  size={18}
+                  color={colors.textSecondary}
+                />
+                <AppText variant='small' style={{ color: colors.textSecondary }}>
+                  {drawingCover ? 'L’IA dessine ta photo…' : 'Photo de couverture'}
+                </AppText>
+              </View>
+            )}
+            {drawingCover && <Wave loop />}
+          </Pressable>
+        </AiHighlight>
+      </CoachTarget>
 
       {/* Nom */}
       <View onLayout={remember('title')}>
@@ -827,6 +850,9 @@ export default function CreateEventScreen() {
           setCreatedId('');
         }}
       />
+
+      {/* 1re visite : bulles d'aide */}
+      <CoachMarks screen='createEvent' steps={createTips} />
     </Screen>
   );
 }

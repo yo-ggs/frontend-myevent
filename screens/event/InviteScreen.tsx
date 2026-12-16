@@ -17,6 +17,7 @@ import {
   SearchBar,
 } from '../../components/ui';
 import UserRow, { USER_ROW_HEIGHT } from '../../components/UserRow';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import { UserState } from '../../reducers/user';
 import { RootStackParams } from '../../types/navigation';
 import { useLeaveGuard } from '../../utils/useLeaveGuard';
@@ -38,6 +39,25 @@ type FoundUser = {
 };
 
 // Écran 04c « Inviter des participants »
+// Bulles d'aide de la 1re visite de l'écran Inviter (components/CoachMarks)
+const inviteTips: CoachStep[] = [
+  {
+    target: 'invite.share',
+    title: 'Partage le lien',
+    text: 'Envoie-le par SMS ou WhatsApp, même à ceux qui n’ont pas l’app.',
+  },
+  {
+    target: 'invite.search',
+    title: 'Cherche un nom',
+    text: 'Trouve quelqu’un dans l’app et appuie sur Ajouter.',
+  },
+  {
+    target: 'invite.send',
+    title: 'Envoie',
+    text: 'Appuie sur « Envoyer les invitations » pour prévenir les personnes ajoutées.',
+  },
+];
+
 export default function InviteScreen() {
   const navigation = useNavigation();
   const { eventId, title, visibility, inviteToken } =
@@ -228,12 +248,16 @@ export default function InviteScreen() {
           />
         </View>
       </Pressable>
-      <Button label="Partager le lien d’invitation" icon="share" onPress={shareLink} />
+      <CoachTarget id="invite.share">
+        <Button label="Partager le lien d’invitation" icon="share" onPress={shareLink} />
+      </CoachTarget>
 
       {/* Recherche */}
       <AppText variant="label">Ajouter à la liste d’invitation</AppText>
       <Glass rounded={radius.l}>
-        <SearchBar placeholder="Chercher un nom…" value={query} onChangeText={setQuery} />
+        <CoachTarget id="invite.search">
+          <SearchBar placeholder="Chercher un nom…" value={query} onChangeText={setQuery} />
+        </CoachTarget>
         {/* 5 lignes visibles, les suivantes en faisant défiler */}
         <ScrollView
           style={{
@@ -299,13 +323,15 @@ export default function InviteScreen() {
         </AppText>
       )}
 
-      <Button
-        label="Envoyer les invitations"
-        icon="send"
-        onPress={sendInvitations}
-        loading={loading}
-        disabled={toInvite.length === 0}
-      />
+      <CoachTarget id="invite.send">
+        <Button
+          label="Envoyer les invitations"
+          icon="send"
+          onPress={sendInvitations}
+          loading={loading}
+          disabled={toInvite.length === 0}
+        />
+      </CoachTarget>
 
       {/* Invitations envoyées : le logo explose par-dessus l'écran, sans fond,
           puis retour sur la page de modif de l'event */}
@@ -316,6 +342,9 @@ export default function InviteScreen() {
           navigation.navigate('MyEvent', { eventId });
         }}
       />
+
+      {/* 1re visite : bulles d'aide */}
+      <CoachMarks screen="invite" steps={inviteTips} />
     </Screen>
   );
 }

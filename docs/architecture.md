@@ -146,6 +146,33 @@ const [celebrate, setCelebrate] = useState(false);
 
 > **Tests** : [jest.setup.js](../jest.setup.js) remplace `Explosion` par un faux (`jest.fn`). Ce faux appelle `onFinish` dès qu'il est visible et n'affiche rien, pour que la suite du parcours continue. Pour vérifier qu'elle a été affichée, chaque fichier de test a un petit outil `explosionShown(withBackground)` qui lit `(Explosion as jest.Mock).mock.calls`. Le vrai logo animé est testé dans [test/Logo.test.tsx](../test/Logo.test.tsx), avec de fausses horloges (`jest.useFakeTimers`).
 
+### Bulles d'aide de la première utilisation : `CoachMarks` (dans `components/`)
+
+La première fois qu'on ouvre un écran, le fond s'assombrit, l'élément expliqué est entouré de rose et une bulle dit quoi faire (« 1 / 3 », **Passer**, **Précédent** (absent sur la 1re bulle), **Suivant**, puis **C'est compris**). Chaque écran n'est expliqué qu'**une fois** : son nom est ajouté à `app.tipsSeen` (Redux, sauvegardé par redux-persist, gardé à la déconnexion comme l'onboarding).
+
+```tsx
+import CoachMarks, { CoachStep, CoachTarget } from '../components/CoachMarks';
+
+const tips: CoachStep[] = [
+  { target: 'home.create', title: 'Crée ton premier event', text: 'Appuie ici…' },
+  { title: 'Sans target', text: 'Bulle au milieu de l’écran.' },
+];
+
+<CoachTarget id='home.create'>
+  <Button label='Créer nouvel event' … />
+</CoachTarget>
+…
+<CoachMarks screen='home' steps={tips} ready={!loading} />   // à la fin de l'écran
+```
+
+- `CoachTarget` entoure l'élément d'une `View` (avec `style` si la mise en page en a besoin, ex. une ligne). Les onglets de la barre du bas sont déjà entourés : `tab.Home`, `tab.Notifications`…
+- Une étape dont l'élément n'est pas affiché est **sautée** (ex. « Je participe » pour l'organisateur). Un élément hors de l'écran (il faudrait défiler) : la bulle s'affiche au milieu.
+- `ready` : les bulles attendent que l'écran ait chargé, puis 0,6 s (fin de l'animation d'arrivée).
+- Écrans concernés : `home`, `explore`, `createEvent`, `event.guest`, `event.manager`, `myEvent`, `invite`, `chat`, `notifications`.
+- **Revoir les bulles** : bouton « Revoir les explications » du Profil (`resetTips`).
+
+> **Tests** : [jest.setup.js](../jest.setup.js) remplace `CoachMarks` par un faux qui n'affiche rien (sinon les bulles recouvrent les écrans testés). Le vrai composant est testé dans [test/CoachMarks.test.tsx](../test/CoachMarks.test.tsx), avec `jest.requireActual`.
+
 ### Icônes de l'app
 
 Les icônes iOS et Android (`assets/icon.png`, `android-icon-*.png`), `splash-icon.png` et `favicon.png` sont générées à partir du même SVG. Le fond de l'icône adaptative Android est prune (`#2A1338`, dans [app.json](../app.json)). Pour les refaire après un changement de logo : exporter chaque fichier depuis Figma, aux mêmes tailles et avec le même nom.

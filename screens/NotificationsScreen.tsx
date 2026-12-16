@@ -17,6 +17,7 @@ import { colors, radius, space } from '../styles/theme';
 import type { UserState } from '../reducers/user';
 
 import { useNotifications } from '../utils/NotificationsProvider';
+import CoachMarks, { CoachStep, CoachTarget } from '../components/CoachMarks';
 import { request } from '../utils/notifications';
 import type { CoorganiserChoice, Notification, Reply } from '../utils/notifications';
 
@@ -73,6 +74,19 @@ export function notificationTitle(item: Notification) {
       return `${name || 'Le coorganisateur'} a refusé de devenir organisateur de ${event}`;
   }
 }
+
+// Bulles d'aide de la 1re visite des notifications (components/CoachMarks)
+const notificationsTips: CoachStep[] = [
+  {
+    target: 'notifications.filters',
+    title: 'Trie tes notifs',
+    text: 'Filtre tes notifications.',
+  },
+  {
+    title: 'Réponds ici',
+    text: 'Accepte ou refuse les invitations et les demandes de coorganisation. Appuie sur une notif pour ouvrir l’event.',
+  },
+];
 
 export default function NotificationsScreen() {
   const navigation = useNavigation();
@@ -204,7 +218,7 @@ export default function NotificationsScreen() {
         </AppText>
       )}
 
-      <View style={styles.filters}>
+      <CoachTarget id="notifications.filters" style={styles.filters}>
         {filters.map(({ value, label }) => (
           <Chip
             key={value}
@@ -215,7 +229,7 @@ export default function NotificationsScreen() {
             count={value === 'new' && unreadCount > 0 ? unreadCount : undefined}
           />
         ))}
-      </View>
+      </CoachTarget>
 
       {!loading && !error && visibleItems.length === 0 && (
         <AppText style={styles.empty}>
@@ -456,6 +470,9 @@ export default function NotificationsScreen() {
 
       {/* Invitation acceptée : le logo explose par-dessus l'écran, sans fond */}
       <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
+
+      {/* 1re visite : bulles d'aide, une fois les notifications chargées */}
+      <CoachMarks screen="notifications" steps={notificationsTips} ready={!loading} />
     </Screen>
   );
 }

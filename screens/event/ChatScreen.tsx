@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { AppText, Avatar, Button, Field, Glass, Icon, IconButton, Screen } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoViewer from '../../components/publications/PhotoViewer';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import type { EventDetailResponse, Media, UserLite } from '../../types/event';
@@ -70,6 +71,15 @@ function MessageBubble({ message, mine, onOpenPhoto }: {
     </View>
   );
 }
+
+// Bulle d'aide de la 1re visite de la messagerie (components/CoachMarks)
+const chatTips: CoachStep[] = [
+  {
+    target: 'chat.composer',
+    title: 'Écris à tout le monde',
+    text: 'Ton message est vu par tous les invités. Le + ajoute une photo.',
+  },
+];
 
 export default function ChatScreen() {
   const navigation = useNavigation();
@@ -370,7 +380,7 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
         <PhotoViewer media={[viewedPhoto]} index={0} onClose={() => setViewedPhoto(null)} />
       )}
 
-      <View style={styles.composer}>
+      <CoachTarget id="chat.composer" style={styles.composer}>
         <IconButton icon="plus" size={40} label="Ajouter une photo" onPress={sending ? undefined : choosePhoto} />
         <Field accessibilityLabel="Écrire un message" placeholder="Écrire un message…"
           value={content} onChangeText={setContent} maxLength={2000}
@@ -384,7 +394,10 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
         >
           <Icon name="send" size={18} color={colors.onSolid} />
         </Pressable>
-      </View>
+      </CoachTarget>
+
+      {/* 1re visite : bulle d'aide */}
+      <CoachMarks screen="chat" steps={chatTips} />
     </Screen>
   );
 }

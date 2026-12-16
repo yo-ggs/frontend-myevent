@@ -5,11 +5,14 @@ export type AppState = {
   value: {
     onboardingDone: boolean;
     pendingInviteToken: string | null; // lien d'invitation ouvert sans être connecté
+    // Écrans dont les bulles d'aide ont été vues (première utilisation).
+    // Facultatif : absent de l'état déjà sauvegardé sur les téléphones avant cet ajout.
+    tipsSeen?: string[];
   };
 };
 
 const initialState: AppState = {
-  value: { onboardingDone: false, pendingInviteToken: null },
+  value: { onboardingDone: false, pendingInviteToken: null, tipsSeen: [] },
 };
 
 export const appSlice = createSlice({
@@ -31,9 +34,24 @@ export const appSlice = createSlice({
     clearPendingInvite: (state) => {
       state.value.pendingInviteToken = null;
     },
+    // Bulles d'aide d'un écran vues (C'est compris ou Passer) : elles ne reviennent plus
+    markTipsSeen: (state, action: PayloadAction<string>) => {
+      const seen = state.value.tipsSeen ?? [];
+      if (!seen.includes(action.payload)) state.value.tipsSeen = [...seen, action.payload];
+    },
+    // Revoir toutes les bulles d'aide
+    resetTips: (state) => {
+      state.value.tipsSeen = [];
+    },
   },
 });
 
-export const { finishOnboarding, resetOnboarding, setPendingInvite, clearPendingInvite } =
-  appSlice.actions;
+export const {
+  finishOnboarding,
+  resetOnboarding,
+  setPendingInvite,
+  clearPendingInvite,
+  markTipsSeen,
+  resetTips,
+} = appSlice.actions;
 export default appSlice.reducer;
