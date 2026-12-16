@@ -68,7 +68,6 @@ type AiField =
   | 'type'
   | 'format'
   | 'place'
-  | 'visibility'
   | 'photo';
 const CUSTOM_TYPE_MAX = 30; // longueur max d'un type « Autre » (fenêtre « Nouveau type »)
 const DESCRIPTION_MAX = 1000; // comme le backend
@@ -343,10 +342,6 @@ export default function CreateEventScreen() {
       setPlace(''); // une adresse n'est pas un lien, et inversement
       setAddressChosen(false);
       setFreePlaceChosen(false);
-    }
-    if (draft.visibility && draft.visibility !== visibility) {
-      setVisibility(draft.visibility);
-      filled.push('visibility');
     }
 
     const round = Date.now(); // même numéro pour tous les champs de ce passage
@@ -802,31 +797,22 @@ export default function CreateEventScreen() {
       </View>
 
       {/* Public / Privé : les mêmes boutons que dans « Modifier l'event » */}
-      <View onLayout={remember('visibility')} style={styles.visibilityRow}>
+      <View style={styles.visibilityRow}>
         {(
           [
             { value: 'public', icon: 'unlock', title: 'Public', hint: 'Visible dans Explorer' },
             { value: 'private', icon: 'lock', title: 'Privé', hint: 'Sur invitation' },
           ] as const
         ).map((v) => (
-          <AiHighlight
-            key={v.value}
-            on={visibility === v.value && !!aiFilled.visibility}
-            waveKey={aiFilled.visibility}
-            rounded={radius.m}
-            style={styles.visibilityChoice}
-          >
+          <View key={v.value} style={styles.visibilityChoice}>
             <VisibilityOption
               active={visibility === v.value}
               icon={v.icon}
               title={v.title}
               hint={v.hint}
-              onPress={() => {
-                setVisibility(v.value);
-                unmarkAi('visibility');
-              }}
+              onPress={() => setVisibility(v.value)}
             />
-          </AiHighlight>
+          </View>
         ))}
       </View>
 

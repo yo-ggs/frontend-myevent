@@ -1,3 +1,4 @@
+import { useUserSearch } from '../../utils/useUserSearch';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -23,20 +24,13 @@ import { RootStackParams } from '../../types/navigation';
 import { useLeaveGuard } from '../../utils/useLeaveGuard';
 import { colors, radius } from '../../styles/theme';
 
+import type { UserLite } from '../../types/event';
 import { apiRequest, ApiError, BACKEND_URL } from '../../utils/api';
 
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
-const MAX_RESULTS = 10;
 const VISIBLE_RESULTS = 5;
 const LIST_PADDING = 6; // marge en haut et en bas des listes
 
-// Un user renvoyé par GET /users/search
-type FoundUser = {
-  _id: string;
-  firstname: string;
-  lastname: string;
-  avatar?: { url: string };
-};
 
 // Écran 04c « Inviter des participants »
 // Bulles d'aide de la 1re visite de l'écran Inviter (components/CoachMarks)
@@ -65,12 +59,17 @@ export default function InviteScreen() {
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<FoundUser[]>([]); // résultats de la recherche en cours
-  const [toInvite, setToInvite] = useState<FoundUser[]>([]); // « Liste d'invitation à envoyer »
+  const { results, searchError } = useUserSearch(query, token);
+  const [toInvite, setToInvite] = useState<UserLite[]>([]); // « Liste d'invitation à envoyer »
   const [sentIds, setSentIds] = useState<string[]>([]); // déjà invités (envoyés pendant cette visite)
   const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const error = searchError
+    ? searchError instanceof ApiError
+      ? searchError.message
+      : 'Recherche impossible. Vérifie ta connexion.'
+    : actionError;
   const [loading, setLoading] = useState(false);
   const [celebrate, setCelebrate] = useState(false); // explosion de confettis après l'envoi
 
@@ -79,36 +78,6 @@ export default function InviteScreen() {
   const appLink = Linking.createURL(`event/${inviteToken}`);
   const inviteLink = `${BACKEND_URL}/join/${inviteToken}?app=${encodeURIComponent(appLink)}`;
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
-
-  // Recherche dès la 1re lettre : on attend 300 ms après la dernière lettre tapée avant d'appeler le backend
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults([]);
-      return;
-    }
-
-    let cancelled = false; // ignore la réponse si l'utilisateur a retapé entre-temps
-    const timer = setTimeout(async () => {
-      try {
-        const data = await apiRequest<{ users: FoundUser[] }>(
-          `/users/search?q=${encodeURIComponent(q)}`, { token, fallback: 'Recherche impossible.' },
-        );
-        if (cancelled) return;
-        setResults(data.users.slice(0, MAX_RESULTS));
-        setError('');
-      } catch (error) {
-        if (!cancelled) {
-          setError(error instanceof ApiError ? error.message : 'Recherche impossible. Vérifie ta connexion.');
-        }
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, token]);
 
   // À l'ouverture : les personnes déjà invitées (en base) s'affichent en « Invité »
   useEffect(() => {
@@ -146,13 +115,13 @@ export default function InviteScreen() {
         message: `Rejoins « ${title} » sur myEvent : ${inviteLink}`,
       });
     } catch {
-      setError('Partage impossible.');
+      setActionError('Partage impossible.');
     }
   };
 
   // ---------- Liste d'invitation ----------
 
-  const add = (user: FoundUser) => {
+  const add = (user: UserLite) => {
     setMessage('');
     setToInvite((list) => (list.some((u) => u._id === user._id) ? list : [...list, user]));
   };
@@ -162,7 +131,7 @@ export default function InviteScreen() {
   };
 
   const sendInvitations = async () => {
-    setError('');
+    setActionError('');
     setMessage('');
     setLoading(true);
     try {
@@ -184,7 +153,7 @@ export default function InviteScreen() {
       setMessage(text);
       if (count > 0) setCelebrate(true); // pas de fête si tout le monde était déjà invité
     } catch (error) {
-      setError(error instanceof ApiError ? error.message : 'Invitations impossibles. Vérifie ta connexion.');
+      setActionError(error instanceof ApiError ? error.message : 'Invitations impossibles. Vérifie ta connexion.');
     } finally {
       setLoading(false);
     }
@@ -199,7 +168,7 @@ export default function InviteScreen() {
   const handleDone = () => navigation.goBack();
 
   // Bouton à droite d'un résultat de recherche : Invité (déjà envoyé) / Ajouté (dans la liste) / Ajouter
-  const resultAction = (user: FoundUser) => {
+  const resultAction = (user: UserLite) => {
     if (sentIds.includes(user._id)) {
       // opacity: 1 → garde le rose plein de la maquette malgré disabled
       return <Button size="S" icon="check" label="Invité" disabled style={{ opacity: 1 }} />;

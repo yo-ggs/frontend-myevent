@@ -680,7 +680,7 @@ const ExpoAudio = require('expo-audio');
 const mockAssistant = (heard: string, draft: object) =>
   mockFetch.mockImplementation(async (url: string) => {
     const body = url.endsWith('/ai/event-assistant')
-      ? { result: true, heard, reply: 'Public ou privé ?', draft, missing: ['visibility'] }
+      ? { result: true, heard, reply: 'Tu veux une photo ?', draft, missing: ['photo'] }
       : { result: true, event: { _id: 'evt9', title: 'Event' } };
     return { ok: true, status: 200, json: async () => body };
   });
@@ -702,8 +702,26 @@ const speakToAssistant = async () => {
   expect(await screen.findByText('Je t’écoute…')).toBeOnTheScreen();
   await act(() => ExpoAudio.mockRecorderState({ metering: -20, durationMillis: 1000 })); // on parle
   await act(() => ExpoAudio.mockRecorderState({ metering: -60, durationMillis: 3000 })); // silence
-  await screen.findByText('Public ou privé ?');
+  await screen.findByText('Tu veux une photo ?');
 };
+
+test('assistant IA → un événement passé en public manuellement reste public', async () => {
+  mockAssistant('Un apéro à Paris', {
+    title: 'Apéro à Paris',
+    type: 'apero',
+    date: new Date(2030, 11, 20, 19, 0).toISOString(),
+    format: 'inPerson',
+    address: '10 Rue de Rivoli 75004 Paris',
+    visibility: 'private',
+  });
+  await renderScreen();
+  await fireEvent.press(screen.getByText('Public'));
+  await speakToAssistant();
+  expect(JSON.parse(assistantFields().form).visibility).toBe('public');
+  await submit();
+  await screen.findByPlaceholderText('Nom de l’event…');
+  expect(sentFields().fields.visibility).toBe('public');
+});
 
 test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit les champs (bordure rose), « Créer » envoie l’adresse', async () => {
   mockAssistant('Un apéro de Noël le 20 décembre à 19h au 10 rue de Rivoli', {
@@ -712,7 +730,7 @@ test('assistant IA → le formulaire actuel est envoyé, le brouillon remplit le
     date: new Date(2030, 11, 20, 19, 0).toISOString(),
     format: 'inPerson',
     address: '10 Rue de Rivoli 75004 Paris',
-    visibility: 'private',
+    visibility: 'public', // Une suggestion de l’IA ne doit pas rendre cet événement public.
     description: 'Vin chaud et chocolat chaud.',
   });
   await renderScreen();

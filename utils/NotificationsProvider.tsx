@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 import { request } from './notifications';
 import type { Notification } from './notifications';
 
+const NOTIFICATIONS_REFRESH_INTERVAL_MS = 5_000;
+
 type UpdateItems = (items: Notification[]) => Notification[];
 type NotificationsState = {
   token: string | null;
@@ -81,7 +83,7 @@ export function NotificationsProvider({
     void refresh();
     const interval = setInterval(() => {
       if (AppState.currentState === 'active') void refresh();
-    }, 5_000);
+    }, NOTIFICATIONS_REFRESH_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (status) => {
       if (status === 'active') void refresh();
     });
