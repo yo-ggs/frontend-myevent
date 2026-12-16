@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  BackHandler,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -161,8 +160,6 @@ export default function MyEventScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, 'MyEvent'>>();
   const eventId = params.eventId;
-  // Ouvert juste après la création : pas de retour possible vers le formulaire (04a)
-  const fromCreation = !!params.fromCreation;
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
   const myId = useSelector((state: { user: UserState }) => state.user.value.profile?.id);
 
@@ -204,27 +201,7 @@ export default function MyEventScreen() {
     draftText, editing === 'place' && format === 'inPerson' && !addressChosen,
   );
 
-  // Après une création : pas de geste de balayage (iPhone) ni de bouton retour (Android),
-  // qui ramèneraient au formulaire de création. On quitte par la flèche retour (→ page de l'event).
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !fromCreation });
-  }, [navigation, fromCreation]);
-  useFocusEffect(
-    useCallback(() => {
-      if (!fromCreation) return;
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => true); // true = retour ignoré
-      return () => sub.remove();
-    }, [fromCreation]),
-  );
-
   const goBack = () => {
-    // Juste après une création : page de l'event, avec l'accueil derrière (pas le formulaire)
-    if (fromCreation) {
-      return navigation.reset({
-        index: 1,
-        routes: [{ name: 'TabNavigator' }, { name: 'EventDetail', params: { eventId } }],
-      });
-    }
     if (navigation.canGoBack()) return navigation.goBack();
     navigation.reset({ index: 0, routes: [{ name: 'TabNavigator' }] });
   };

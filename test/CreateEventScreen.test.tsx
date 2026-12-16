@@ -20,6 +20,7 @@ const explosionShown = (withBackground: boolean) =>
 const mockListeners: Record<string, Function> = {};
 const mockNavigation = {
   navigate: jest.fn(),
+  reset: jest.fn(),
   goBack: jest.fn(),
   dispatch: jest.fn(),
   setOptions: jest.fn(),
@@ -325,9 +326,14 @@ test("création en personne → bons champs, token envoyé, redirection vers l'e
   expect(new Date(fields.date)).toEqual(new Date(2030, 0, 15, 19, 30));
   expect(fields.address).toBeUndefined(); // pas d'adresse proposée choisie
   expect(fields.onlineUrl).toBeUndefined();
-  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
-    eventId: 'evt123',
-    fromCreation: true, // 04b sans retour arrière vers le formulaire
+  // Le formulaire sort de la pile : Modifier (04b), avec la page de l'event puis l'accueil derrière
+  expect(mockNavigation.reset).toHaveBeenCalledWith({
+    index: 2,
+    routes: [
+      { name: 'TabNavigator' },
+      { name: 'EventDetail', params: { eventId: 'evt123' } },
+      { name: 'MyEvent', params: { eventId: 'evt123' } },
+    ],
   });
   // la page de l'event s'ouvre à la fin de l'explosion plein écran, avec le nom de l'event
   expect(explosionShown(true)).toBe(true);
@@ -412,9 +418,14 @@ test("création virtuelle → onlineUrl envoyé, pas d'adresse", async () => {
     visibility: 'public',
   });
   expect(fields.address).toBeUndefined();
-  expect(mockNavigation.navigate).toHaveBeenCalledWith('MyEvent', {
-    eventId: 'evt456',
-    fromCreation: true,
+  // Le formulaire sort de la pile : Modifier (04b), avec la page de l'event puis l'accueil derrière
+  expect(mockNavigation.reset).toHaveBeenCalledWith({
+    index: 2,
+    routes: [
+      { name: 'TabNavigator' },
+      { name: 'EventDetail', params: { eventId: 'evt456' } },
+      { name: 'MyEvent', params: { eventId: 'evt456' } },
+    ],
   });
 });
 
