@@ -269,10 +269,11 @@ test('« Gérer les coorganisateurs » : visible aussi pour l’organisateur', a
   expect(await screen.findByLabelText('Gérer les coorganisateurs')).toBeOnTheScreen();
 });
 
-test('modifier la date et l’heure → champs Date / Heure comme à la création, puis PUT { date }', async () => {
+test('modifier la date et l’heure → modale avec champs Date / Heure comme à la création, puis PUT { date }', async () => {
   const spy = fetchMock('organiser');
   await renderAs('u-createur');
   await fireEvent.press(await screen.findByLabelText('Modifier la date'));
+  expect(screen.getByText('Date et heure')).toBeOnTheScreen(); // fenêtre, comme les autres champs
 
   await fireEvent.press(screen.getByLabelText('Choisir la date'));
   await fireEvent.press(screen.getByText('Valider date'));

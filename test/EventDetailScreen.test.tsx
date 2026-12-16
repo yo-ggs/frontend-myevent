@@ -40,6 +40,7 @@ let mockTitle = 'Rooftop d’hiver';
 let mockFinished = false;
 let mockVisibility = 'private';
 let mockOrganiser = user1; // organisateur de l'event (user1 = l'utilisateur connecté)
+let mockGuestsHidden = false;
 
 // Réponse de GET /events/:id, avec le rôle choisi pour le test
 const detailResponse = (myRole: string | null) => ({
@@ -59,10 +60,13 @@ const detailResponse = (myRole: string | null) => ({
   isFinished: mockFinished,
   myRole,
   myStatus: myRole ? (mockStatus ?? 'accepted') : null,
-  participants: [
-    { _id: 'p1', user: user1, role: 'organiser' },
-    { _id: 'p2', user: lou, role: 'coorganiser' },
-  ],
+  // null : le backend masque la liste (je ne participe pas encore)
+  participants: mockGuestsHidden
+    ? null
+    : [
+        { _id: 'p1', user: user1, role: 'organiser' },
+        { _id: 'p2', user: lou, role: 'coorganiser' },
+      ],
   participantsCount: 2,
   lastPublication: null,
 });
@@ -145,6 +149,7 @@ afterEach(() => {
   mockFinished = false;
   mockTitle = 'Rooftop d’hiver';
   mockOrganiser = user1;
+  mockGuestsHidden = false;
 });
 
 test('titre long (32 caractères) → affiché en entier sur une ligne, sans « … »', async () => {
@@ -242,11 +247,8 @@ test('auteur → le menu propose Modifier et Supprimer ; Modifier ouvre le formu
 
   const buttons = alertSpy.mock.calls.at(-1)![2]!;
   await buttons.find((b) => b.text === 'Modifier le post')!.onPress!();
-  expect(mockNavigate).toHaveBeenCalledWith('CreatePost', {
-    eventId: 'ev1',
-    eventTitle: 'Rooftop d’hiver',
-    publication: expect.objectContaining({ _id: 'pub1' }),
-  });
+  // La fenêtre « Modifier le post » s'ouvre sur la page, pré-remplie
+  expect(await screen.findByText('Modifier le post')).toBeOnTheScreen();
 });
 
 test("organisateur sur le post d'un autre → seulement Supprimer", async () => {
@@ -522,4 +524,42 @@ test('event public terminé, sans participation → pas d’interrupteur', async
   fetchMock();
   await renderScreen();
   expect(screen.queryByRole('switch')).toBeNull();
+});
+
+test('« Post + » → la fenêtre « Nouveau post » s’ouvre sur la page (comme Sondage)', async () => {
+  mockRole = 'organiser';
+  fetchMock();
+  await renderScreen();
+
+  await fireEvent.press(screen.getByLabelText('Ajouter : Post'));
+
+  expect(screen.getByText('Nouveau post')).toBeOnTheScreen();
+  expect(mockNavigate).not.toHaveBeenCalled();
+});
+
+test('je ne participe pas → messages pour voir les invités et la messagerie, messagerie fermée', async () => {
+  mockRole = null; // le rôle ne compte qu'une fois la participation acceptée
+  mockStatus = 'declined';
+  mockGuestsHidden = true;
+  fetchMock();
+  await renderScreen();
+
+  expect(
+    screen.getByText('Participe à l’événement pour voir la liste des invités.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('2 confirmés')).toBeOnTheScreen(); // le compteur reste visible
+  expect(screen.queryByLabelText('Voir la liste des invités')).toBeNull();
+  expect(screen.getByText('Participe à l’événement pour voir les messages.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Messagerie de l’event'));
+  expect(mockNavigate).not.toHaveBeenCalledWith('Chat', expect.anything());
+});
+
+test('je participe → pas de message, la messagerie s’ouvre', async () => {
+  mockRole = 'guest';
+  fetchMock();
+  await renderScreen();
+
+  expect(screen.queryByText('Participe à l’événement pour voir les messages.')).toBeNull();
+  await fireEvent.press(screen.getByText('Messagerie de l’event'));
+  expect(mockNavigate).toHaveBeenCalledWith('Chat', { eventId: 'ev1' });
 });

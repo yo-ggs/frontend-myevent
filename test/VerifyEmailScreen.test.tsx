@@ -1,4 +1,5 @@
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -95,4 +96,25 @@ test("lien d'invitation en attente → après les confettis, ouvre Join par-dess
     index: 1,
     routes: [{ name: 'TabNavigator' }, { name: 'Join', params: { inviteToken: 'tok123' } }],
   });
+});
+
+test('adresse corrigée → le lien part à la nouvelle adresse, affichée à l’écran', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ result: true, email: 'sam.l@test.fr', user: { isVerified: false } }),
+  } as Response);
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderScreen();
+
+  await fireEvent.changeText(screen.getByPlaceholderText('Adresse email'), ' sam.l@test.fr ');
+  await fireEvent.press(screen.getByText("Renvoyer l'e-mail"));
+
+  const [url, options] = fetchMock.mock.calls[0];
+  expect(url).toContain('/users/resend-email');
+  expect(JSON.parse(String(options?.body))).toEqual({ email: 'sam.l@test.fr' });
+  expect(screen.getByText(/envoyé à sam\.l@test\.fr/)).toBeTruthy();
+  expect(Alert.alert).toHaveBeenCalledWith(
+    'E-mail',
+    'Un nouveau lien a été envoyé à sam.l@test.fr.',
+  );
 });

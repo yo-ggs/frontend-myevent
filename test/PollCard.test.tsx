@@ -129,3 +129,11 @@ test('le sondage passe tout seul en « Clos » à l’heure de clôture', async 
     jest.useRealTimers();
   }
 });
+
+test('sans droit de vote (pas participant) → message « Participe à l’événement pour voter. »', async () => {
+  const { rerender } = await render(<PollCard publication={pollWith()} myId="u-autre" />);
+  expect(screen.getByText('Participe à l’événement pour voter.')).toBeOnTheScreen();
+
+  await rerender(<PollCard publication={pollWith()} myId="u-me" canVote onVote={jest.fn()} />);
+  expect(screen.queryByText('Participe à l’événement pour voter.')).toBeNull();
+});

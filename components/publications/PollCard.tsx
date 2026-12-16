@@ -183,6 +183,12 @@ export default function PollCard({
       })}
 
       <AppText variant="micro">{footer}</AppText>
+      {/* Pas encore participant : on explique pourquoi les options ne réagissent pas */}
+      {!canVote && !closed && (
+        <AppText variant="small" style={{ color: colors.textSecondary }}>
+          Participe à l’événement pour voter.
+        </AppText>
+      )}
     </Glass>
   );
 }
