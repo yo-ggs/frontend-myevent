@@ -12,8 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Explosion, Field, LogoMark } from '../../components/ui';
 import { colors, fonts, space } from '../../styles/theme';
-import { useSelector } from 'react-redux';
-import type { UserState } from '../../reducers/user';
+import { useDispatch, useSelector } from 'react-redux';
+import { updateEmail, updateProfile, type UserState } from '../../reducers/user';
 import type { AppState } from '../../reducers/app';
 
 import { apiRequest, ApiError } from '../../utils/api';
@@ -25,7 +25,10 @@ type VerifyEmailRoute = RouteProp<{ VerifyEmail: { email: string } }, 'VerifyEma
 export default function VerifyEmailScreen() {
   const navigation = useNavigation();
   const route = useRoute<VerifyEmailRoute>();
+  const dispatch = useDispatch();
   const [email, setEmail] = useState(route.params?.email ?? '');
+  // Adresse qui a reçu le dernier lien (change si on corrige l'adresse puis renvoie)
+  const [sentTo, setSentTo] = useState(route.params?.email ?? '');
 
   // Token de connexion enregistré au signup (reducers/user)
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
@@ -60,12 +63,20 @@ export default function VerifyEmailScreen() {
     return () => clearInterval(interval);
   }, [token]);
 
-  // Renvoie un nouvel e-mail (POST /users/resend-email) : l'ancien lien ne fonctionne plus
+  // Renvoie un nouvel e-mail (POST /users/resend-email) : l'ancien lien ne fonctionne plus.
+  // On envoie l'adresse du champ : si elle a été corrigée, le backend remplace celle du compte.
   const handleResend = async () => {
     setLoading(true);
     try {
-      await apiRequest('/users/resend-email', { method: 'POST', token });
-      Alert.alert('E-mail', "Un nouveau lien t'a été envoyé.");
+      const data = await apiRequest<{ email: string }>('/users/resend-email', {
+        method: 'POST',
+        token,
+        body: { email: email.trim() },
+      });
+      setSentTo(data.email);
+      dispatch(updateEmail(data.email));
+      dispatch(updateProfile({ email: data.email }));
+      Alert.alert('E-mail', `Un nouveau lien a été envoyé à ${data.email}.`);
     } catch (error) {
       if (error instanceof ApiError) Alert.alert('E-mail', error.message);
       else Alert.alert('Erreur', 'Impossible de joindre le serveur.');
@@ -106,8 +117,8 @@ export default function VerifyEmailScreen() {
             </AppText>
 
             <AppText style={styles.body}>
-              Un lien de validation vient d'être envoyé à {route.params?.email}. Cliquez dessus pour
-              activer votre compte.
+              Un lien de validation vient d'être envoyé à {sentTo}. Cliquez dessus pour activer
+              votre compte.
             </AppText>
 
             <AppText variant="small" style={styles.hint}>

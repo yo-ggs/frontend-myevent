@@ -1,5 +1,4 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { Publication } from './event';
 
 // Les 5 onglets de la barre du bas (une fois connecté)
 export type TabParams = {
@@ -26,7 +25,6 @@ export type RootStackParams = {
   CreateEvent: undefined; // formulaire « Nouvel event », ouvert par l'onglet « Créer » et l'accueil
   EventDetail: { eventId: string };
   Chat: { eventId: string };
-  CreatePost: { eventId: string; eventTitle?: string; publication?: Publication }; // formulaire de post (publication : mode modification)
   MyEvent: { eventId: string };
   // Écran « Les invités » (liste par statut). title / visibility : pour l'en-tête « Rooftop d'hiver · privé »
   Guests: { eventId: string; title?: string; visibility?: 'public' | 'private' };

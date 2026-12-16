@@ -92,6 +92,15 @@ const descriptionBlock = {
   borderTopColor: colors.divider,
 } as const;
 
+// Champs Date / Heure de la modale « Date et heure »
+const dateField = {
+  height: 48,
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 10,
+  paddingHorizontal: 14,
+} as const;
+
 // Bulle « Gérer … » : icône, texte, et « + » rose tout à droite (invitations, coorganisateurs)
 function ManageRow({
   icon,
@@ -198,7 +207,8 @@ export default function MyEventScreen() {
 
   const format = detail?.event.format;
   const { suggestions } = useAddressSuggestions(
-    draftText, editing === 'place' && format === 'inPerson' && !addressChosen,
+    draftText,
+    editing === 'place' && format === 'inPerson' && !addressChosen,
   );
 
   const goBack = () => {
@@ -416,7 +426,8 @@ export default function MyEventScreen() {
       {/* En-tête : retour · nom (crayon) · voir comme un invité */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {/* Pas de flèche retour après une création */}
-        <IconButton icon='back' label='Retour' onPress={goBack} />
+        {/* Même taille de boutons que sur la page de l'event (5a) */}
+        <IconButton icon='back' label='Retour' size={36} iconSize={17} onPress={goBack} />
         <Pressable
           onPress={() => open('title')}
           accessibilityRole='button'
@@ -442,6 +453,8 @@ export default function MyEventScreen() {
         <IconButton
           icon='eye'
           label='Voir comme un invité'
+          size={36}
+          iconSize={17}
           onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
         />
       </View>
@@ -502,80 +515,11 @@ export default function MyEventScreen() {
         </Pressable>
 
         <View style={{ padding: 16, gap: 12 }}>
-          {editing === 'date' ? (
-            // Champs Date + Heure, comme à la création (le sélecteur s'ouvre par-dessus l'écran)
-            <View style={{ gap: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Pressable
-                  style={{ flex: 1 }}
-                  onPress={() => setPicker('date')}
-                  accessibilityRole='button'
-                  accessibilityLabel='Choisir la date'
-                >
-                  <Glass
-                    rounded={radius.l}
-                    style={{
-                      height: 48,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                      paddingHorizontal: 14,
-                    }}
-                  >
-                    <Icon name='calendar' size={18} color={colors.textSecondary} />
-                    <AppText>{draftDate.toLocaleDateString('fr-FR')}</AppText>
-                  </Glass>
-                </Pressable>
-                <Pressable
-                  style={{ flex: 1 }}
-                  onPress={() => setPicker('time')}
-                  accessibilityRole='button'
-                  accessibilityLabel="Choisir l'heure"
-                >
-                  <Glass
-                    rounded={radius.l}
-                    style={{
-                      height: 48,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                      paddingHorizontal: 14,
-                    }}
-                  >
-                    <Icon name='clock' size={18} color={colors.textSecondary} />
-                    <AppText>
-                      {draftDate.toLocaleTimeString('fr-FR', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </AppText>
-                  </Glass>
-                </Pressable>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button
-                  label='Annuler'
-                  size='S'
-                  variant='verre'
-                  onPress={() => setEditing(null)}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  label='Enregistrer'
-                  size='S'
-                  loading={saving}
-                  onPress={saveCurrent}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </View>
-          ) : (
-            <EditableRow icon='clock' label='Modifier la date' onPress={() => open('date')}>
-              <AppText variant='body' style={{ color: colors.textSecondary }}>
-                {formatLongDate(event.date)}
-              </AppText>
-            </EditableRow>
-          )}
+          <EditableRow icon='clock' label='Modifier la date' onPress={() => open('date')}>
+            <AppText variant='body' style={{ color: colors.textSecondary }}>
+              {formatLongDate(event.date)}
+            </AppText>
+          </EditableRow>
           <EditableRow
             icon={event.format === 'virtual' ? 'link' : 'pin'}
             label='Modifier le lieu'
@@ -672,9 +616,7 @@ export default function MyEventScreen() {
       </Glass>
 
       {/* Supprimer l'event : créateur uniquement, à la fin du contenu (juste au-dessus de la barre) */}
-      {isCreator && (
-        <Button label='Supprimer mon événement' onPress={confirmDeleteEvent} />
-      )}
+      {isCreator && <Button label='Supprimer mon événement' onPress={confirmDeleteEvent} />}
 
       {/* Fenêtres d'édition */}
       <EditModal
@@ -846,9 +788,7 @@ export default function MyEventScreen() {
                       gap: 10,
                       paddingHorizontal: 14,
                       paddingVertical: 10,
-                      ...(index > 0
-                        ? { borderTopWidth: 1, borderTopColor: colors.divider }
-                        : {}),
+                      ...(index > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : {}),
                     }}
                   >
                     {/* Un lieu (bar, resto…) ou une adresse */}
@@ -869,7 +809,11 @@ export default function MyEventScreen() {
                 {suggestions.some((s) => s.kind === 'place') && (
                   <AppText
                     variant='micro'
-                    style={{ paddingHorizontal: 14, paddingVertical: 6, color: colors.textSecondary }}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 6,
+                      color: colors.textSecondary,
+                    }}
                   >
                     Lieux : © OpenStreetMap
                   </AppText>
@@ -880,23 +824,61 @@ export default function MyEventScreen() {
         )}
       </EditModal>
 
-      {/* Sélecteur de date / heure : le même que sur l'écran de création */}
-      <DateTimePickerModal
-        isVisible={picker !== null}
-        mode={picker ?? 'date'}
-        date={draftDate}
-        minimumDate={picker === 'date' ? new Date() : undefined}
-        display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
-        locale='fr-FR'
-        is24Hour
-        themeVariant='light'
-        isDarkModeEnabled={false}
-        accentColor={colors.rose}
-        confirmTextIOS='Valider'
-        cancelTextIOS='Annuler'
-        onConfirm={onConfirmPicker}
-        onCancel={() => setPicker(null)}
-      />
+      {/* Date et heure : champs Date + Heure, comme à la création */}
+      <EditModal
+        visible={editing === 'date'}
+        title='Date et heure'
+        onClose={() => setEditing(null)}
+        onSave={saveCurrent}
+        saving={saving}
+        overlay={
+          // Dans la fenêtre (et pas à côté) : sur iPhone, une fenêtre ne s'ouvre pas par-dessus
+          // une autre si elle n'est pas dedans (comme pour le sondage)
+          <DateTimePickerModal
+            isVisible={picker !== null}
+            mode={picker ?? 'date'}
+            date={draftDate}
+            minimumDate={picker === 'date' ? new Date() : undefined}
+            display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
+            locale='fr-FR'
+            is24Hour
+            themeVariant='light'
+            isDarkModeEnabled={false}
+            accentColor={colors.rose}
+            confirmTextIOS='Valider'
+            cancelTextIOS='Annuler'
+            onConfirm={onConfirmPicker}
+            onCancel={() => setPicker(null)}
+          />
+        }
+      >
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={() => setPicker('date')}
+            accessibilityRole='button'
+            accessibilityLabel='Choisir la date'
+          >
+            <Glass rounded={radius.l} style={dateField}>
+              <Icon name='calendar' size={18} color={colors.textSecondary} />
+              <AppText>{draftDate.toLocaleDateString('fr-FR')}</AppText>
+            </Glass>
+          </Pressable>
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={() => setPicker('time')}
+            accessibilityRole='button'
+            accessibilityLabel="Choisir l'heure"
+          >
+            <Glass rounded={radius.l} style={dateField}>
+              <Icon name='clock' size={18} color={colors.textSecondary} />
+              <AppText>
+                {draftDate.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </AppText>
+            </Glass>
+          </Pressable>
+        </View>
+      </EditModal>
     </Screen>
   );
 }

@@ -22,11 +22,8 @@ import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
 import CreateCountdownModal from '../publications/CreateCountdownModal';
 import CreatePollModal from '../publications/CreatePollModal';
-import {
-  EventDetailResponse,
-  ParticipationStatus,
-  Publication,
-} from '../../types/event';
+import CreatePostModal from '../publications/CreatePostModal';
+import { EventDetailResponse, ParticipationStatus, Publication } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
@@ -95,6 +92,8 @@ export default function EventPage() {
   const [detail, setDetail] = useState<EventDetailResponse | null>(null);
   const [showCountdownForm, setShowCountdownForm] = useState(false);
   const [showPollForm, setShowPollForm] = useState(false); // fenêtre « Nouveau sondage »
+  // Fenêtre « Nouveau post » (publication = post à modifier), null = fermée
+  const [postForm, setPostForm] = useState<{ publication?: Publication } | null>(null);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +165,7 @@ export default function EventPage() {
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
   const canVote = !!myRole; // sondages : tout participant qui a accepté l'invitation
+  const isParticipating = detail.myStatus === 'accepted'; // liste des invités et messagerie
 
   // Voter à un sondage (PUT /publications/:id/vote). L'écran change tout de suite (mes votes
   // remplacés par les options choisies), puis prend la réponse du backend ; revient en arrière en cas d'erreur.
@@ -365,9 +365,19 @@ export default function EventPage() {
             borderTopColor: colors.divider,
           }}
         >
+          {/* Pas encore participant : messagerie fermée, avec l'explication au-dessus */}
+          {!isParticipating && (
+            <AppText
+              variant='small'
+              style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 8 }}
+            >
+              Participe à l’événement pour voir les messages.
+            </AppText>
+          )}
           <Button
             label='Messagerie de l’event'
             icon='message'
+            disabled={!isParticipating}
             onPress={() => navigation.navigate('Chat', { eventId: event._id })}
           />
         </View>
@@ -388,11 +398,14 @@ export default function EventPage() {
         {/* Titre : une ligne, il défile s'il est trop long.
             Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
         <View style={{ flex: 1, marginHorizontal: -18 }}>
-          <MarqueeText variant='titleXL' style={[
+          <MarqueeText
+            variant='titleXL'
+            style={[
               // Event terminé : titre gris, sans halo néon
               isFinished ? { color: colors.textMuted } : neon,
               { paddingTop: 5 },
-            ]}>
+            ]}
+          >
             {event.title}
           </MarqueeText>
         </View>
@@ -420,7 +433,7 @@ export default function EventPage() {
             alignItems: 'center',
           }}
         >
-          <AppText variant="label" accessibilityRole="header" style={{ color: colors.onPrune }}>
+          <AppText variant='label' accessibilityRole='header' style={{ color: colors.onPrune }}>
             EVENT TERMINÉ
           </AppText>
         </View>
@@ -584,6 +597,18 @@ export default function EventPage() {
           </Glass>
         </Pressable>
       )}
+      {/* Liste visible pour les participants, mais je ne participe pas encore : compteur + explication */}
+      {!participants && event.showGuestList && !isParticipating && (
+        <Glass rounded={radius.l} style={{ padding: 16, gap: 2 }}>
+          <AppText variant='label'>Les invités</AppText>
+          <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
+            {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
+          </AppText>
+          <AppText variant='small' style={{ color: colors.textSecondary, marginTop: 4 }}>
+            Participe à l’événement pour voir la liste des invités.
+          </AppText>
+        </Glass>
+      )}
 
       {/* Publications de l'event (posts et sondages) : l'épinglé d'abord, puis de la plus récente à la plus ancienne.
           La page défile s'il y en a plusieurs. */}
@@ -605,13 +630,7 @@ export default function EventPage() {
             canPin={isManager}
             onTogglePin={() => togglePin(p)}
             canEdit={canEdit(p)}
-            onEdit={() =>
-              navigation.navigate('CreatePost', {
-                eventId: event._id,
-                eventTitle: event.title,
-                publication: p,
-              })
-            }
+            onEdit={() => setPostForm({ publication: p })}
             canDelete={canDelete(p)}
             onDelete={() => confirmDelete(p)}
           />
@@ -622,15 +641,23 @@ export default function EventPage() {
           Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <AddButton
-            label='Post'
-            onPress={() =>
-              navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
-            }
-          />
+          <AddButton label='Post' onPress={() => setPostForm({})} />
           <AddButton label='Sondage' onPress={() => setShowPollForm(true)} />
           <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
         </View>
+      )}
+
+      {postForm && (
+        <CreatePostModal
+          eventId={event._id}
+          token={token}
+          publication={postForm.publication}
+          onClose={() => setPostForm(null)}
+          onSaved={() => {
+            setPostForm(null);
+            load(); // affiche le nouveau post (ou le post modifié)
+          }}
+        />
       )}
 
       {isManager && showCountdownForm && (
