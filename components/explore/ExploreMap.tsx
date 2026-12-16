@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -109,6 +109,7 @@ export default function ExploreMap({
   onOpenEvent,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const mapRef = useRef<MapView>(null);
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
 
   const [deviceLocation, setDeviceLocation] = useState<ExploreOrigin | null>(null);
@@ -137,11 +138,24 @@ export default function ExploreMap({
       try {
         const { granted } = await Location.requestForegroundPermissionsAsync();
         if (!granted) return;
+        // Dernière position connue : immédiate
+        const last = await Location.getLastKnownPositionAsync();
+        if (last) {
+          const { latitude, longitude } = last.coords;
+          if (!cancelled) setDeviceLocation({ latitude, longitude });
+          return;
+        }
+        // Tout premier accord : le téléphone n'a encore aucune position et le premier relevé GPS
+        // peut être très long. La carte s'ouvre sans l'attendre (sur la France),
+        // puis se centre sur l'utilisateur quand la position arrive.
+        if (!cancelled) setLocationChecked(true);
         const { coords } = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         });
         if (!cancelled) {
-          setDeviceLocation({ latitude: coords.latitude, longitude: coords.longitude });
+          const { latitude, longitude } = coords;
+          setDeviceLocation({ latitude, longitude });
+          mapRef.current?.animateToRegion({ latitude, longitude, ...ZOOM });
         }
       } catch {
         // position indisponible : la carte montre toute la France
@@ -206,6 +220,7 @@ export default function ExploreMap({
     <View style={styles.screen}>
       {locationChecked ? (
         <MapView
+          ref={mapRef}
           testID='explore-map'
           style={StyleSheet.absoluteFill}
           initialRegion={region}
