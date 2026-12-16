@@ -13,8 +13,8 @@ const mockNavigation = {
   reset: jest.fn(),
   setOptions: jest.fn(),
 };
-// Paramètres reçus par l'écran (fromCreation : ouvert juste après la création)
-let mockParams: { eventId: string; fromCreation?: boolean } = { eventId: 'ev1' };
+// Paramètres reçus par l'écran
+let mockParams: { eventId: string } = { eventId: 'ev1' };
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
   return {
@@ -410,33 +410,12 @@ test("pas de barre d'onglets en bas (écran de réglage)", async () => {
   expect(screen.queryByLabelText('Accueil')).toBeNull();
 });
 
-describe('ouvert juste après la création (fromCreation)', () => {
-  afterEach(() => {
-    mockParams = { eventId: 'ev1' };
-  });
-
-  test('geste de retour désactivé ; la flèche retour mène à la page de l’event (accueil derrière)', async () => {
-    mockParams = { eventId: 'ev1', fromCreation: true };
-    fetchMock('organiser');
-    await renderAs('u-createur');
-    await screen.findByText(/Rooftop/);
-    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ gestureEnabled: false });
-
-    await fireEvent.press(screen.getByLabelText('Retour'));
-    expect(mockNavigation.reset).toHaveBeenCalledWith({
-      index: 1,
-      routes: [{ name: 'TabNavigator' }, { name: 'EventDetail', params: { eventId: 'ev1' } }],
-    });
-    expect(mockNavigation.goBack).not.toHaveBeenCalled(); // pas de retour au formulaire de création
-  });
-
-  test('ouvert depuis le détail (crayon) : la flèche retour est là', async () => {
-    fetchMock('organiser');
-    await renderAs('u-createur');
-    await screen.findByText(/Rooftop/);
-    expect(screen.getByLabelText('Retour')).toBeOnTheScreen();
-    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ gestureEnabled: true });
-  });
+test('la flèche retour revient à l’écran précédent', async () => {
+  fetchMock('organiser');
+  await renderAs('u-createur');
+  await screen.findByText(/Rooftop/);
+  await fireEvent.press(screen.getByLabelText('Retour'));
+  expect(mockNavigation.goBack).toHaveBeenCalled();
 });
 
 test('le nom est limité à 32 caractères dans la fenêtre d’édition', async () => {

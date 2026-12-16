@@ -838,15 +838,22 @@ export default function CreateEventScreen() {
 
       <Button label='Créer un événement' onPress={handleCreate} loading={loading} />
 
-      {/* Event créé : explosion plein écran, puis sa page.
-          fromCreation : 04b n'affiche pas de retour arrière vers ce formulaire. */}
+      {/* Event créé : explosion plein écran, puis sa page « Modifier » (04b).
+          Le formulaire sort de la pile : les retours mènent à la page de l'event, puis à l'accueil. */}
       <Explosion
         visible={!!createdId}
         withBackground
         title={createdTitle}
         message='Ton nouvel event est créé !'
         onFinish={() => {
-          navigation.navigate('MyEvent', { eventId: createdId, fromCreation: true });
+          navigation.reset({
+            index: 2,
+            routes: [
+              { name: 'TabNavigator' },
+              { name: 'EventDetail', params: { eventId: createdId } },
+              { name: 'MyEvent', params: { eventId: createdId } },
+            ],
+          } as never);
           setCreatedId('');
         }}
       />

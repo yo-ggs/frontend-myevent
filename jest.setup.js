@@ -14,9 +14,15 @@ jest.mock('react-native-maps', () => {
   const React = require('react');
   const { View } = require('react-native');
   const Mock = (props) => React.createElement(View, props, props.children);
+  // La carte expose animateToRegion (recentrage de la carte Explorer) ; le test peut le vérifier
+  const MapView = React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ animateToRegion: MapView.animateToRegion }));
+    return React.createElement(View, props, props.children);
+  });
+  MapView.animateToRegion = jest.fn();
   return {
     __esModule: true,
-    default: Mock,
+    default: MapView,
     Marker: Mock,
     Callout: Mock,
     Circle: Mock,
