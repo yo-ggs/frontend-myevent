@@ -76,7 +76,7 @@ function EditableRow({
       {/* case de largeur fixe : icônes et textes alignés d'une ligne à l'autre */}
       {icon && (
         <View style={{ width: 22, alignItems: 'center' }}>
-          <Icon name={icon} size={18} color={colors.textSecondary} />
+          <Icon name={icon} size={18} color={colors.textSecondary} duotoneColor={colors.rose} />
         </View>
       )}
       <View style={{ flex: 1 }}>{children}</View>
