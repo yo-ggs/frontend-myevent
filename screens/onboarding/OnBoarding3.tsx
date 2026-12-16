@@ -1,182 +1,132 @@
 import { Image, View } from 'react-native';
 import OnboardingSlide from '../../components/OnboardingSlide';
-import { AppText, Avatar, Icon, Prune } from '../../components/ui';
+import { AppText, Avatar, Field, Icon, IconButton, Prune } from '../../components/ui';
+import { ChatMessage, MessageBubble, chatStyles } from '../event/ChatScreen';
 import { colors, radius } from '../../styles/theme';
 
-// Conversation d'exemple affichée dans le faux téléphone (mine = message envoyé, en rose à droite)
-const MESSAGES = [
+// Largeur à laquelle la conversation est dessinée (comme sur un vrai téléphone), puis réduite
+// pour tenir dans le faux téléphone : on voit exactement la messagerie de l'app, en plus petit.
+const PHONE_CONTENT_WIDTH = 360;
+
+// Heure affichée sous une bulle
+const at = (hours: number, minutes: number) => new Date(2026, 5, 14, hours, minutes).toISOString();
+
+// Conversation d'exemple ; « moi » : messages envoyés (bulles roses, à droite)
+const ME = 'moi';
+const MESSAGES: ChatMessage[] = [
   {
-    id: 1,
-    author: 'Lou Martin',
-    text: 'Quelqu’un a une rallonge pour les enceintes ?',
-    avatar: 'rose' as const,
+    _id: '1',
+    sender: { _id: 'lou', firstname: 'Lou', lastname: 'Martin' },
+    content: 'Quelqu’un a une rallonge pour les enceintes ?',
+    createdAt: at(20, 38),
   },
-  { id: 2, text: 'Oui, j’en ramène une de 10 m', mine: true },
   {
-    id: 3,
-    author: 'Jade Dupont',
-    text: 'On se retrouve en bas à 20h45 ?',
-    avatar: 'prune' as const,
+    _id: '2',
+    sender: { _id: ME, firstname: 'Moi', lastname: '' },
+    content: 'Oui, j’en ramène une de 10 m',
+    createdAt: at(20, 40),
+  },
+  {
+    _id: '3',
+    sender: { _id: 'jade', firstname: 'Jade', lastname: 'Dupont' },
+    content: 'On se retrouve en bas à 20h45 ?',
+    createdAt: at(20, 41),
+  },
+  {
+    _id: '4',
+    sender: { _id: 'karim', firstname: 'Karim', lastname: 'Benali' },
+    attachment: {
+      url: Image.resolveAssetSource(require('../../assets/images/onboarding-lyon.jpg'))?.uri ?? '',
+      publicId: '',
+    },
+    content: 'la vue d’en haut',
+    createdAt: at(20, 43),
   },
 ];
 
-// Bulle reçue (fond clair, avatar à gauche)
-function Received({
-  author,
-  text,
-  avatar,
-}: {
-  author: string;
-  text: string;
-  avatar: 'rose' | 'prune';
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, maxWidth: '88%' }}>
-      <Avatar name={author} size={22} color={avatar} />
-      <View
-        style={{
-          backgroundColor: '#F3ECF4',
-          borderRadius: 12,
-          borderBottomLeftRadius: 4,
-          paddingHorizontal: 9,
-          paddingVertical: 6,
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
-        }}
-      >
-        <AppText variant="micro" style={{ fontSize: 9, lineHeight: 11 }}>
-          {author}
-        </AppText>
-        <AppText variant="small" style={{ fontSize: 11, lineHeight: 14 }}>
-          {text}
-        </AppText>
-      </View>
-    </View>
-  );
-}
-
-// Bulle envoyée (rose, à droite)
-function Sent({ text }: { text: string }) {
-  return (
-    <View
-      style={{
-        alignSelf: 'flex-end',
-        backgroundColor: colors.rose,
-        borderRadius: 12,
-        borderBottomRightRadius: 4,
-        paddingHorizontal: 9,
-        paddingVertical: 6,
-        maxWidth: '80%',
-      }}
-    >
-      <AppText variant="small" style={{ fontSize: 11, lineHeight: 14, color: colors.onRose }}>
-        {text}
-      </AppText>
-    </View>
-  );
-}
-
-// 02c · Vivre l'événement : un faux téléphone montrant la messagerie de l'event
+// Page 4 · Vivre l'événement (maquette 02c) : un faux téléphone montrant la messagerie de l'event,
+// dessinée avec les composants de la vraie messagerie (screens/event/ChatScreen)
 export default function OnBoarding3({ width }: { width: number }) {
+  // Taille du faux téléphone (72 % du visuel, sous 24 px de marge), même calcul que OnboardingSlide
+  const visualHeight = Math.round((width - 40) * 0.83);
+  const phoneWidth = Math.round((width - 40) * 0.72);
+  const phoneHeight = visualHeight - 24;
+  const scale = phoneWidth / PHONE_CONTENT_WIDTH;
+
   return (
     <OnboardingSlide
       width={width}
-      kicker="03 / Vivre l’événement"
+      kicker="04 / Vivre l’événement"
       title="Tout l’event au même endroit."
-      text="Discutez avec les invités, lancez un sondage et suivez le compte à rebours jusqu’au jour J."
+      text="Discute avec les invités, vote aux sondages, réagis aux posts et suis le compte à rebours jusqu’au jour J."
       visual={
-        <Prune rounded={radius.xl} style={{ flex: 1, alignItems: 'center', paddingTop: 24 }}>
-          {/* Téléphone : il dépasse en bas, coupé par l'arrondi du cadre */}
-          <View
-            style={{
-              width: '72%',
-              flex: 1,
-              backgroundColor: colors.white,
-              borderTopLeftRadius: 22,
-              borderTopRightRadius: 22,
-              padding: 12,
-              gap: 8,
-            }}
-          >
-            {/* En-tête de la conversation */}
+        // pointerEvents none : rien n'est touchable, le glissement du doigt va à l'onboarding
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <Prune rounded={radius.xl} style={{ flex: 1, alignItems: 'center', paddingTop: 24 }}>
+            {/* Téléphone : coupé en bas par l'arrondi du cadre */}
             <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingBottom: 8,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.divider,
+                width: phoneWidth,
+                height: phoneHeight,
+                backgroundColor: colors.page,
+                borderTopLeftRadius: 22,
+                borderTopRightRadius: 22,
+                overflow: 'hidden',
               }}
             >
+              {/* Conversation en taille réelle, réduite depuis le coin en haut à gauche */}
               <View
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 8,
-                  backgroundColor: '#F3ECF4',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  width: PHONE_CONTENT_WIDTH,
+                  height: phoneHeight / scale,
+                  padding: 14,
+                  gap: 8,
+                  transform: [{ scale }],
+                  transformOrigin: 'top left',
                 }}
               >
-                <Icon name="back" size={11} />
-              </View>
-              <Prune
-                rounded={8}
-                style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <AppText variant="micro" style={{ fontSize: 9, color: colors.rose }}>
-                  RH
-                </AppText>
-              </Prune>
-              <View>
-                <AppText variant="cardTitle" style={{ fontSize: 12, lineHeight: 15 }}>
-                  Rooftop d’hiver
-                </AppText>
-                <AppText variant="micro" style={{ fontSize: 9, lineHeight: 11 }}>
-                  18 membres · 5 en ligne
-                </AppText>
+                <View style={chatStyles.header}>
+                  <IconButton icon="back" label="Retour" />
+                  <Avatar name="Rooftop d’hiver" color="prune" size={38} />
+                  <View style={chatStyles.headerText}>
+                    <AppText variant="cardTitle" numberOfLines={1}>
+                      Rooftop d’hiver
+                    </AppText>
+                    <AppText variant="micro">18 membres</AppText>
+                  </View>
+                </View>
+
+                {/* Messages : collés en bas, au-dessus de la zone de saisie, comme dans l'app */}
+                <View style={{ flex: 1, overflow: 'hidden', justifyContent: 'flex-end', gap: 8 }}>
+                  <AppText variant="micro" style={chatStyles.day}>
+                    Aujourd’hui
+                  </AppText>
+                  {MESSAGES.map((message) => (
+                    <MessageBubble
+                      key={message._id}
+                      message={message}
+                      mine={message.sender?._id === ME}
+                      onOpenPhoto={() => {}}
+                    />
+                  ))}
+                </View>
+
+                {/* Zone de saisie (décorative) */}
+                <View style={chatStyles.composer}>
+                  <IconButton icon="plus" size={40} label="Ajouter une photo" />
+                  <Field
+                    placeholder="Écrire un message…"
+                    editable={false}
+                    containerStyle={chatStyles.input}
+                  />
+                  <View style={chatStyles.send}>
+                    <Icon name="send" size={18} color={colors.onSolid} />
+                  </View>
+                </View>
               </View>
             </View>
-            <AppText variant="micro" style={{ fontSize: 9, textAlign: 'center' }}>
-              Aujourd’hui
-            </AppText>
-
-            {MESSAGES.map((m) =>
-              m.mine ? (
-                <Sent key={m.id} text={m.text} />
-              ) : (
-                <Received key={m.id} author={m.author!} text={m.text} avatar={m.avatar!} />
-              ),
-            )}
-
-            {/* Message photo */}
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-              <Avatar name="Karim Benali" size={22} color="verre" />
-              <View
-                style={{
-                  backgroundColor: '#F3ECF4',
-                  borderRadius: 12,
-                  padding: 4,
-                  borderWidth: 1,
-                  borderColor: colors.glassBorder,
-                  width: '62%',
-                }}
-              >
-                <Image
-                  source={require('../../assets/images/onboarding-lyon.jpg')}
-                  style={{ width: '100%', height: 52, borderRadius: 9 }}
-                />
-                <AppText
-                  variant="micro"
-                  style={{ fontSize: 9, paddingHorizontal: 4, paddingTop: 3 }}
-                >
-                  Karim B. · la vue d’en haut
-                </AppText>
-              </View>
-            </View>
-          </View>
-        </Prune>
+          </Prune>
+        </View>
       }
     />
   );

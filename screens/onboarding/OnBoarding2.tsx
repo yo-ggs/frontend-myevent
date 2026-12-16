@@ -1,29 +1,30 @@
 import { View } from 'react-native';
 import MapView from 'react-native-maps';
 import OnboardingSlide from '../../components/OnboardingSlide';
-import { AppText, Chip, Icon } from '../../components/ui';
+import { MyPosition, PinDrop, darkPanel } from '../../components/explore/ExploreMap';
+import { AppText, Chip, DateBadge, Icon } from '../../components/ui';
 import { colors, radius } from '../../styles/theme';
 
 // Zone affichée par la carte : centre de Lyon (Presqu'île, Saône et Rhône visibles)
 const LYON = { latitude: 45.762, longitude: 4.84, latitudeDelta: 0.045, longitudeDelta: 0.045 };
 
-// Repères d'events posés sur la carte (position en % de la carte)
+// Repères d'events (position en % de la carte) ; le 3e est l'event choisi (prune), comme dans l'app
 const PINS = [
-  { top: '20%', left: '60%', color: colors.rose },
-  { top: '34%', left: '36%', color: colors.rose },
-  { top: '50%', left: '57%', color: colors.solid },
-  { top: '68%', left: '80%', color: colors.rose },
-  { top: '74%', left: '24%', color: colors.rose },
+  { top: '22%', left: '58%' },
+  { top: '34%', left: '30%' },
+  { top: '42%', left: '52%', selected: true },
+  { top: '56%', left: '76%' },
+  { top: '60%', left: '18%' },
 ] as const;
 
-// 02b · Trouver un événement
+// Page 3 · Trouver un événement (maquette 02b)
 export default function OnBoarding2({ width }: { width: number }) {
   return (
     <OnboardingSlide
       width={width}
-      kicker="02 / Trouver un événement"
-      title="Vos critères. Votre prochaine sortie."
-      text="Trouvez un événement public selon vos envies : filtrez par date, distance ou catégorie, ou explorez directement la carte."
+      kicker="03 / Trouver un événement"
+      title="Tes envies. Ta prochaine sortie."
+      text="Trouve un événement : filtre par date, type ou ville, ou explore la carte autour de toi."
       visual={
         <View
           style={{
@@ -46,69 +47,68 @@ export default function OnBoarding2({ width }: { width: number }) {
             pointerEvents="none"
           />
 
-          {/* Barre de recherche (décorative) */}
+          {/* Barre du haut, comme sur la carte Explorer : chevron + critères de recherche */}
           <View
-            style={{
-              position: 'absolute',
-              top: 10,
-              left: 10,
-              right: 10,
-              height: 40,
-              borderRadius: radius.pill,
-              backgroundColor: colors.white,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingHorizontal: 14,
-              borderWidth: 1,
-              borderColor: colors.glassBorder,
-            }}
+            style={[
+              darkPanel,
+              {
+                position: 'absolute',
+                top: 10,
+                left: 10,
+                right: 10,
+                height: 40,
+                borderRadius: radius.pill,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingHorizontal: 14,
+              },
+            ]}
           >
-            <Icon name="search" size={16} color={colors.textSecondary} />
-            <AppText variant="small" style={{ color: colors.textSecondary }}>
-              Rechercher à Lyon
+            <Icon name="back" size={16} color={colors.white} />
+            <AppText variant="small" style={{ color: colors.white }}>
+              Lyon · Concert · Ce soir
             </AppText>
           </View>
 
-          {/* Repères */}
+          {/* Repères : les mêmes gouttes que sur la carte Explorer */}
           {PINS.map((p, i) => (
-            <View
-              key={i}
-              style={{
-                position: 'absolute',
-                top: p.top,
-                left: p.left,
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                borderWidth: 2,
-                borderColor: colors.white,
-                backgroundColor: p.color,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="music" size={14} color={colors.white} />
+            <View key={i} style={{ position: 'absolute', top: p.top, left: p.left }}>
+              <PinDrop selected={'selected' in p} />
             </View>
           ))}
 
-          {/* Bouton "ma position" (décoratif) */}
+          {/* Ma position : la pilule « Moi » de la carte Explorer */}
+          <View style={{ position: 'absolute', top: '46%', left: '34%' }}>
+            <MyPosition />
+          </View>
+
+          {/* Fiche de l'event choisi, comme en bas de la carte Explorer */}
           <View
-            style={{
-              position: 'absolute',
-              right: 10,
-              bottom: 10,
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: colors.white,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderWidth: 1,
-              borderColor: colors.glassBorder,
-            }}
+            style={[
+              darkPanel,
+              {
+                position: 'absolute',
+                left: 10,
+                right: 10,
+                bottom: 10,
+                padding: 10,
+                borderRadius: radius.l,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              },
+            ]}
           >
-            <Icon name="locate" size={16} />
+            <DateBadge date="2026-06-14" variant="prune" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="cardTitle" numberOfLines={1} style={{ color: colors.white }}>
+                Rooftop d’hiver
+              </AppText>
+              <AppText variant="micro" numberOfLines={1} style={{ color: colors.onPruneSecondary }}>
+                Soirée · 1,2 km · 18 participants
+              </AppText>
+            </View>
           </View>
         </View>
       }
@@ -116,8 +116,8 @@ export default function OnBoarding2({ width }: { width: number }) {
       {/* Filtres, sous le texte comme sur la maquette */}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Chip label="Dates" active />
-        <Chip label="Distance" />
-        <Chip label="Catégories" active />
+        <Chip label="Ville" />
+        <Chip label="Type" active />
       </View>
     </OnboardingSlide>
   );

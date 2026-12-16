@@ -14,6 +14,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import CountdownDigits from '../components/publications/CountdownDigits';
 import EventCardCover from '../components/ui/EventCardCover';
+import CoachMarks, { CoachStep, CoachTarget } from '../components/CoachMarks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -56,6 +57,30 @@ const eventFilters = [
 ] as const;
 
 type EventFilter = (typeof eventFilters)[number];
+
+// Bulles d'aide de la 1re visite de l'Accueil (components/CoachMarks)
+const homeTips: CoachStep[] = [
+  {
+    target: 'home.create',
+    title: 'Crée ton premier event',
+    text: 'Anniversaire, apéro, mariage… Appuie ici pour créer un événement et inviter tes proches.',
+  },
+  {
+    target: 'home.search',
+    title: 'Trouve des events publics',
+    text: 'Découvre les événements publics autour de toi, en liste ou sur une carte.',
+  },
+  {
+    target: 'home.filters',
+    title: 'Tes events',
+    text: 'Ceux que tu organises et ceux où tu es invité s’affichent ici. Les filtres les trient, la boîte ouvre les archives.',
+  },
+  {
+    target: 'tab.Notifications',
+    title: 'Tes notifications',
+    text: 'Invitations, réponses et nouveaux messages arrivent ici. Une pastille te prévient.',
+  },
+];
 
 const todayFormat = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long',
@@ -274,17 +299,21 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <Button
-        label='Rechercher un event'
-        variant='verre'
-        icon='search'
-        onPress={() => navigation.navigate('TabNavigator', { screen: 'ExploreTab' })}
-      />
-      <Button
-        label='Créer nouvel event'
-        icon='plus'
-        onPress={() => navigation.navigate('CreateEvent')}
-      />
+      <CoachTarget id='home.search'>
+        <Button
+          label='Rechercher un event'
+          variant='verre'
+          icon='search'
+          onPress={() => navigation.navigate('TabNavigator', { screen: 'ExploreTab' })}
+        />
+      </CoachTarget>
+      <CoachTarget id='home.create'>
+        <Button
+          label='Créer nouvel event'
+          icon='plus'
+          onPress={() => navigation.navigate('CreateEvent')}
+        />
+      </CoachTarget>
 
       {loading && <AppText style={styles.muted}>Chargement de tes événements…</AppText>}
       {!!error && <AppText accessibilityRole='alert'>{error}</AppText>}
@@ -319,23 +348,25 @@ export default function HomeScreen() {
         </Pressable>
       )}
 
-      <ScrollView horizontal contentContainerStyle={styles.filters}>
-        {eventFilters.map((option) => (
-          <Chip
-            key={option.value}
-            compact
-            label={option.label}
-            active={option.value === filter.value}
-            onPress={() => setFilter(option)}
+      <CoachTarget id='home.filters'>
+        <ScrollView horizontal contentContainerStyle={styles.filters}>
+          {eventFilters.map((option) => (
+            <Chip
+              key={option.value}
+              compact
+              label={option.label}
+              active={option.value === filter.value}
+              onPress={() => setFilter(option)}
+            />
+          ))}
+          <IconButton
+            icon='archive'
+            size={34}
+            label='Ouvrir les archives'
+            onPress={() => setArchivesOpen(true)}
           />
-        ))}
-        <IconButton
-          icon='archive'
-          size={34}
-          label='Ouvrir les archives'
-          onPress={() => setArchivesOpen(true)}
-        />
-      </ScrollView>
+        </ScrollView>
+      </CoachTarget>
 
       {!loading && !error && visibleEvents.length === 0 && (
         <AppText style={styles.muted}>{filter.empty}</AppText>
@@ -415,6 +446,9 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* 1re visite : bulles d'aide, une fois les events chargés */}
+      <CoachMarks screen='home' steps={homeTips} ready={!loading} />
     </Screen>
   );
 }

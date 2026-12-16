@@ -33,6 +33,7 @@ import { IconName } from '../../components/ui/Icon';
 import Pill from '../../components/event/Pill';
 import EditModal from '../../components/event/EditModal';
 import VisibilityOption from '../../components/event/VisibilityOption';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import { EventDetailResponse, EventItem, EventType } from '../../types/event';
 import { RootStackParams } from '../../types/navigation';
 import { UserState } from '../../reducers/user';
@@ -156,6 +157,29 @@ function ManageRow({
 // 04b · Personnaliser mon event (organiser, coorganiser).
 // Chaque modification est enregistrée tout de suite avec PUT /events/:id.
 // Les publications ne sont pas ici : elles s'ajoutent depuis le détail (5a).
+// Bulles d'aide de la 1re visite de la page de modification (components/CoachMarks)
+const myEventTips: CoachStep[] = [
+  {
+    target: 'myEvent.invite',
+    title: 'Invite tes proches',
+    text: 'Ajoute des personnes de l’app ou partage le lien d’invitation.',
+  },
+  {
+    target: 'myEvent.coorganisers',
+    title: 'Fais-toi aider',
+    text: 'Les coorganisateurs gèrent l’event avec toi.',
+  },
+  {
+    target: 'myEvent.preview',
+    title: 'Vois ta page comme un invité',
+    text: 'Ta page, telle que tes invités la voient.',
+  },
+  {
+    title: 'Modifie',
+    text: 'Appuie sur une info (nom, date, lieu, description) pour la changer.',
+  },
+];
+
 export default function MyEventScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, 'MyEvent'>>();
@@ -439,11 +463,13 @@ export default function MyEventScreen() {
           </AppText>
           <Icon name='edit' size={14} />
         </Pressable>
-        <IconButton
-          icon='eye'
-          label='Voir comme un invité'
-          onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
-        />
+        <CoachTarget id='myEvent.preview'>
+          <IconButton
+            icon='eye'
+            label='Voir comme un invité'
+            onPress={() => navigation.navigate('EventDetail', { eventId: event._id })}
+          />
+        </CoachTarget>
       </View>
 
       {/* Couverture (appui → changer la photo) + type + Privé/Public, puis date / lieu / description */}
@@ -604,29 +630,33 @@ export default function MyEventScreen() {
       </Glass>
 
       {/* Invitations (→ 04c) */}
-      <ManageRow
-        icon='users'
-        label={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
-        plusLabel='Inviter'
-        onPress={() => goToInvite()}
-        showPlus={!isFinished}
-        disabled={isFinished}
-      />
+      <CoachTarget id='myEvent.invite'>
+        <ManageRow
+          icon='users'
+          label={isFinished ? 'Ils ont participé' : 'Gérer les invitations'}
+          plusLabel='Inviter'
+          onPress={() => goToInvite()}
+          showPlus={!isFinished}
+          disabled={isFinished}
+        />
+      </CoachTarget>
 
       {/* Coorganisateurs : juste sous les invitations (organisateur, coorganisateurs ; pas après l'event) */}
       {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
-        <ManageRow
-          icon='crown'
-          label='Gérer les coorganisateurs'
-          plusLabel='Ajouter un coorganisateur'
-          onPress={() =>
-            navigation.navigate('Coorganisers', {
-              eventId: event._id,
-              title: event.title,
-              visibility: event.visibility,
-            })
-          }
-        />
+        <CoachTarget id='myEvent.coorganisers'>
+          <ManageRow
+            icon='crown'
+            label='Gérer les coorganisateurs'
+            plusLabel='Ajouter un coorganisateur'
+            onPress={() =>
+              navigation.navigate('Coorganisers', {
+                eventId: event._id,
+                title: event.title,
+                visibility: event.visibility,
+              })
+            }
+          />
+        </CoachTarget>
       )}
 
       {/* En personne / Virtuel : affiché, pas encore modifiable (hors sprint) */}
@@ -897,6 +927,9 @@ export default function MyEventScreen() {
         onConfirm={onConfirmPicker}
         onCancel={() => setPicker(null)}
       />
+
+      {/* 1re visite : bulles d'aide (pas sur un event terminé : on ne peut plus inviter) */}
+      <CoachMarks screen='myEvent' steps={myEventTips} ready={!isFinished} />
     </Screen>
   );
 }

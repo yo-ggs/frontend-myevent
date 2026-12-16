@@ -126,6 +126,16 @@ test('Confidentialité → ouvre la page Confidentialité', async () => {
   expect(mockNavigation.navigate).toHaveBeenCalledWith('Privacy');
 });
 
+test('Revoir les explications → les bulles d’aide reviendront sur chaque écran', async () => {
+  const store = await renderProfile();
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+  await fireEvent.press(screen.getByRole('button', { name: /Revoir les explications/ }));
+
+  expect(store.getState().app.value.tipsSeen).toEqual([]);
+  expect(alertSpy).toHaveBeenCalledWith('C’est noté', expect.any(String));
+});
+
 // Se déconnecter ouvre une alerte de confirmation : on récupère ses boutons pour appuyer dessus
 async function pressLogoutAndGetAlertButtons() {
   const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

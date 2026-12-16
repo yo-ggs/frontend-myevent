@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { AppText, Avatar, Button, Field, Glass, Icon, IconButton, Screen } from '../../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoViewer from '../../components/publications/PhotoViewer';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import type { EventDetailResponse, Media, UserLite } from '../../types/event';
@@ -16,7 +17,7 @@ import type { RootStackParams } from '../../types/navigation';
 import { apiRequest } from '../../utils/api';
 import { uploadPhoto } from '../../utils/uploadPhoto';
 
-type Message = {
+export type ChatMessage = {
   _id: string;
   sender: UserLite | null;
   content?: string;
@@ -25,13 +26,13 @@ type Message = {
   readBy?: string[];
 };
 
-type ViewabilityCallback = NonNullable<FlatListProps<Message>['onViewableItemsChanged']>;
-type MessagePage = { messages: Message[]; nextCursor: string | null };
+type ViewabilityCallback = NonNullable<FlatListProps<ChatMessage>['onViewableItemsChanged']>;
+type MessagePage = { messages: ChatMessage[]; nextCursor: string | null };
 const REFRESH_MS = 5000;
 const READ_BATCH_SIZE = 30;
 const messageTimeFormat = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-function mergeMessages(current: Message[], incoming: Message[]) {
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   const byId = new Map(current.map((message) => [message._id, message]));
   for (const message of incoming) byId.set(message._id, message);
   return [...byId.values()].sort(
@@ -39,8 +40,9 @@ function mergeMessages(current: Message[], incoming: Message[]) {
   );
 }
 
-function MessageBubble({ message, mine, onOpenPhoto }: {
-  message: Message;
+// Exporté : l'onboarding montre une conversation avec les mêmes bulles (OnBoarding3)
+export function MessageBubble({ message, mine, onOpenPhoto }: {
+  message: ChatMessage;
   mine: boolean;
   onOpenPhoto: (photo: Media) => void;
 }) {
@@ -71,6 +73,15 @@ function MessageBubble({ message, mine, onOpenPhoto }: {
   );
 }
 
+// Bulle d'aide de la 1re visite de la messagerie (components/CoachMarks)
+const chatTips: CoachStep[] = [
+  {
+    target: 'chat.composer',
+    title: 'Écris à tout le monde',
+    text: 'Ton message est vu par tous les invités. Le + ajoute une photo.',
+  },
+];
+
 export default function ChatScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<RootStackParams, 'Chat'>>();
@@ -97,7 +108,7 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
   const path = eventPath + '/messages';
 
   const [detail, setDetail] = useState<EventDetailResponse | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -119,18 +130,18 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
     };
   }, []);
 
-  const list = useRef<FlatList<Message>>(null);
-  const loadedMessages = useRef<Message[]>([]);
+  const list = useRef<FlatList<ChatMessage>>(null);
+  const loadedMessages = useRef<ChatMessage[]>([]);
   const initialized = useRef(false);
   const paging = useRef(false);
   const sendingRef = useRef(false);
   const uploadedPhoto = useRef<{ uri: string; media: Media } | null>(null);
   const jumpToLatest = useRef(false);
-  const visibleMessages = useRef<Message[]>([]);
+  const visibleMessages = useRef<ChatMessage[]>([]);
   const acknowledged = useRef(new Set<string>());
   const marking = useRef(false);
 
-  const addMessages = useCallback((incoming: Message[]) => {
+  const addMessages = useCallback((incoming: ChatMessage[]) => {
     loadedMessages.current = mergeMessages(loadedMessages.current, incoming);
     setMessages(loadedMessages.current);
   }, []);
@@ -266,7 +277,7 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
       if (photo && uploadedPhoto.current?.uri !== photo.uri) {
         uploadedPhoto.current = { uri: photo.uri, media: await uploadPhoto(photo.uri, 'messages', token) };
       }
-      const { message } = await apiRequest<{ message: Message }>(path, {
+      const { message } = await apiRequest<{ message: ChatMessage }>(path, {
         token,
         method: 'POST',
         body: { content: text, attachment: photo ? uploadedPhoto.current?.media : undefined },
@@ -370,7 +381,7 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
         <PhotoViewer media={[viewedPhoto]} index={0} onClose={() => setViewedPhoto(null)} />
       )}
 
-      <View style={styles.composer}>
+      <CoachTarget id="chat.composer" style={styles.composer}>
         <IconButton icon="plus" size={40} label="Ajouter une photo" onPress={sending ? undefined : choosePhoto} />
         <Field accessibilityLabel="Écrire un message" placeholder="Écrire un message…"
           value={content} onChangeText={setContent} maxLength={2000}
@@ -384,7 +395,10 @@ function Conversation({ eventId, token, userId }: { eventId: string; token: stri
         >
           <Icon name="send" size={18} color={colors.onSolid} />
         </Pressable>
-      </View>
+      </CoachTarget>
+
+      {/* 1re visite : bulle d'aide */}
+      <CoachMarks screen="chat" steps={chatTips} />
     </Screen>
   );
 }
@@ -413,3 +427,6 @@ const styles = StyleSheet.create({
   thumbnail: { width: 66, height: 54, borderRadius: radius.s },
   empty: { alignItems: 'center', padding: space.m },
 });
+
+// Exportés : l'onboarding reprend l'en-tête et la zone de saisie (OnBoarding3)
+export { styles as chatStyles };

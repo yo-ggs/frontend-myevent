@@ -22,6 +22,7 @@ import PublicationCard from '../publications/PublicationCard';
 import CountdownCard from '../publications/CountdownCard';
 import CreateCountdownModal from '../publications/CreateCountdownModal';
 import CreatePollModal from '../publications/CreatePollModal';
+import CoachMarks, { CoachStep, CoachTarget } from '../CoachMarks';
 import {
   EventDetailResponse,
   ParticipationStatus,
@@ -32,6 +33,44 @@ import { UserState } from '../../reducers/user';
 import { apiRequest } from '../../utils/api';
 import { canManage, formatLongDate, typeLabel } from '../../utils/eventFormat';
 import { colors, neon, radius } from '../../styles/theme';
+
+// Bulles d'aide de la 1re visite d'une page d'event (components/CoachMarks).
+// Les invités et les gestionnaires (organisateur, coorganisateur) n'ont pas les mêmes boutons.
+const chatTip: CoachStep = {
+  target: 'event.chat',
+  title: 'Discute',
+  text: 'La messagerie de l’event, pour parler avec tous les invités.',
+};
+const guestTips: CoachStep[] = [
+  {
+    target: 'event.participation',
+    title: 'Réponds',
+    text: 'Indique si tu participes : l’organisateur est prévenu.',
+  },
+  {
+    target: 'event.guests',
+    title: 'Qui vient ?',
+    text: 'Appuie pour voir la liste des invités.',
+  },
+  {
+    title: 'Publications',
+    text: 'L’organisateur publie ici des posts, des sondages et des comptes à rebours. Vote, like et commente !',
+  },
+  chatTip,
+];
+const managerTips: CoachStep[] = [
+  {
+    target: 'event.edit',
+    title: 'Modifie ton event',
+    text: 'Change les infos, invite des proches et ajoute des coorganisateurs.',
+  },
+  {
+    target: 'event.publish',
+    title: 'Publie',
+    text: 'Un post, un sondage ou un compte à rebours pour tes invités.',
+  },
+  chatTip,
+];
 
 // Bouton "Post +", "Sondage +", "Compte à rebours +"
 function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -365,11 +404,13 @@ export default function EventPage() {
             borderTopColor: colors.divider,
           }}
         >
-          <Button
-            label='Messagerie de l’event'
-            icon='message'
-            onPress={() => navigation.navigate('Chat', { eventId: event._id })}
-          />
+          <CoachTarget id='event.chat'>
+            <Button
+              label='Messagerie de l’event'
+              icon='message'
+              onPress={() => navigation.navigate('Chat', { eventId: event._id })}
+            />
+          </CoachTarget>
         </View>
       }
     >
@@ -397,14 +438,17 @@ export default function EventPage() {
           </MarqueeText>
         </View>
         {isManager ? (
-          <IconButton
-            icon='edit'
-            size={36}
-            iconSize={17}
-            label="Modifier l'event"
-            style={headerButton}
-            onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
-          />
+          // zIndex : le bouton reste au-dessus du titre qui défile
+          <CoachTarget id='event.edit' style={{ zIndex: 1 }}>
+            <IconButton
+              icon='edit'
+              size={36}
+              iconSize={17}
+              label="Modifier l'event"
+              style={headerButton}
+              onPress={() => navigation.navigate('MyEvent', { eventId: event._id })}
+            />
+          </CoachTarget>
         ) : (
           <View style={{ width: 36 }} />
         )}
@@ -525,16 +569,20 @@ export default function EventPage() {
 
       {/* Je participe / Je ne participe pas, Quitter (event privé) : invités seulement */}
       {myStatus && (showToggle || canLeave) && (
-        <ParticipationButtons
-          status={myStatus}
-          onToggle={showToggle ? toggleParticipation : undefined}
-          onLeave={canLeave ? confirmLeave : undefined}
-          busy={participationBusy}
-        />
+        <CoachTarget id='event.participation'>
+          <ParticipationButtons
+            status={myStatus}
+            onToggle={showToggle ? toggleParticipation : undefined}
+            onLeave={canLeave ? confirmLeave : undefined}
+            busy={participationBusy}
+          />
+        </CoachTarget>
       )}
       {/* Event public sans participation : « Je ne participe pas », un appui rejoint l'event */}
       {canJoin && (
-        <ParticipationButtons status='declined' onToggle={joinEvent} busy={participationBusy} />
+        <CoachTarget id='event.participation'>
+          <ParticipationButtons status='declined' onToggle={joinEvent} busy={participationBusy} />
+        </CoachTarget>
       )}
 
       {/* Compte à rebours (le plus récent), entre la description et « Les invités ». Masqué une fois l’event terminé */}
@@ -548,41 +596,43 @@ export default function EventPage() {
       {/* Les invités : le backend renvoie null si la liste est masquée pour cet utilisateur.
           Le compteur ne compte que les participations confirmées. Un appui ouvre la liste par statut. */}
       {participants && (
-        <Pressable
-          onPress={() =>
-            navigation.navigate('Guests', {
-              eventId: event._id,
-              title: event.title,
-              visibility: event.visibility,
-            })
-          }
-          accessibilityRole='button'
-          accessibilityLabel={isFinished ? 'Voir les participants' : 'Voir la liste des invités'}
-          style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
-        >
-          <Glass
-            rounded={radius.l}
-            style={{
-              padding: 16,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
+        <CoachTarget id='event.guests'>
+          <Pressable
+            onPress={() =>
+              navigation.navigate('Guests', {
+                eventId: event._id,
+                title: event.title,
+                visibility: event.visibility,
+              })
+            }
+            accessibilityRole='button'
+            accessibilityLabel={isFinished ? 'Voir les participants' : 'Voir la liste des invités'}
+            style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
           >
-            <View style={{ gap: 2 }}>
-              <AppText variant='label'>{isFinished ? 'Ils ont participé' : 'Les invités'}</AppText>
-              <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
-                {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
-              </AppText>
-            </View>
-            <AvatarStack
-              size={34}
-              names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
-              uris={participants.slice(0, 4).map((p) => p.user.avatar?.url)}
-              extra={Math.max(0, participantsCount - 4)}
-            />
-          </Glass>
-        </Pressable>
+            <Glass
+              rounded={radius.l}
+              style={{
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ gap: 2 }}>
+                <AppText variant='label'>{isFinished ? 'Ils ont participé' : 'Les invités'}</AppText>
+                <AppText variant='cardTitle' style={{ fontSize: 18, lineHeight: 22 }}>
+                  {participantsCount} confirmé{participantsCount > 1 ? 's' : ''}
+                </AppText>
+              </View>
+              <AvatarStack
+                size={34}
+                names={participants.slice(0, 4).map((p) => `${p.user.firstname} ${p.user.lastname}`)}
+                uris={participants.slice(0, 4).map((p) => p.user.avatar?.url)}
+                extra={Math.max(0, participantsCount - 4)}
+              />
+            </Glass>
+          </Pressable>
+        </CoachTarget>
       )}
 
       {/* Publications de l'event (posts et sondages) : l'épinglé d'abord, puis de la plus récente à la plus ancienne.
@@ -621,16 +671,18 @@ export default function EventPage() {
       {/* Ajouter une publication : gestionnaires uniquement.
           Toujours sur une seule ligne, même sur les petits écrans. */}
       {isManager && (
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <AddButton
-            label='Post'
-            onPress={() =>
-              navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
-            }
-          />
-          <AddButton label='Sondage' onPress={() => setShowPollForm(true)} />
-          <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
-        </View>
+        <CoachTarget id='event.publish'>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <AddButton
+              label='Post'
+              onPress={() =>
+                navigation.navigate('CreatePost', { eventId: event._id, eventTitle: event.title })
+              }
+            />
+            <AddButton label='Sondage' onPress={() => setShowPollForm(true)} />
+            <AddButton label='Compte à rebours' onPress={() => setShowCountdownForm(true)} />
+          </View>
+        </CoachTarget>
       )}
 
       {isManager && showCountdownForm && (
@@ -660,6 +712,13 @@ export default function EventPage() {
 
       {/* « Je participe » : le logo explose par-dessus l'écran, sans fond */}
       <Explosion visible={celebrate} onFinish={() => setCelebrate(false)} />
+
+      {/* 1re visite : bulles d'aide, différentes pour les invités et les gestionnaires */}
+      <CoachMarks
+        key={isManager ? 'manager' : 'guest'}
+        screen={isManager ? 'event.manager' : 'event.guest'}
+        steps={isManager ? managerTips : guestTips}
+      />
     </Screen>
   );
 }

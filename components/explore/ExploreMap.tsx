@@ -32,6 +32,18 @@ const PIN = 44;
 // de assets/android-icon-foreground.png (fond transparent), suffisante pour un affichage en 26 px
 const APP_ICON = require('../../assets/images/marker-icon.png');
 
+// Dessin d'un marqueur (goutte) : rose clair, prune si sélectionné, cornet de l'app.
+// Exporté : l'onboarding montre les mêmes gouttes (OnBoarding2).
+export function PinDrop({ selected, onLoad }: { selected: boolean; onLoad?: () => void }) {
+  return (
+    <View style={styles.pinBox}>
+      <View style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.roseLight }]}>
+        <Image source={APP_ICON} onLoad={onLoad} style={styles.pinImage} testID='pin-icon' />
+      </View>
+    </View>
+  );
+}
+
 // Marqueur d'un event : goutte (pointe en bas) rose clair, prune si sélectionnée, bord blanc, cornet de l'app.
 // Un carré à 3 coins arrondis, tourné de 45° ; l'image est tournée dans l'autre sens pour rester droite.
 function EventMarker({
@@ -56,24 +68,13 @@ function EventMarker({
       accessibilityLabel={`Événement : ${event.title}`}
       onPress={onPress}
     >
-      <View style={styles.pinBox}>
-        <View
-          style={[styles.pin, { backgroundColor: selected ? colors.prune : colors.roseLight }]}
-        >
-          <Image
-            source={APP_ICON}
-            onLoad={() => setImageLoaded(true)}
-            style={styles.pinImage}
-            testID='pin-icon'
-          />
-        </View>
-      </View>
+      <PinDrop selected={selected} onLoad={() => setImageLoaded(true)} />
     </Marker>
   );
 }
 
 // Position de l'utilisateur : pilule rose « ➤ Moi » au-dessus d'un petit point rose (la position exacte)
-function MyPosition() {
+export function MyPosition() {
   return (
     <View style={styles.meBox}>
       <View style={styles.meLabel}>
@@ -327,15 +328,18 @@ export default function ExploreMap({
   );
 }
 
+// Fond sombre (prune très foncé, légèrement transparent) : texte lisible sur la carte.
+// Exporté : l'onboarding a la même barre et la même fiche (OnBoarding2).
+export const darkPanel = {
+  backgroundColor: 'rgba(28, 16, 34, 0.9)', // colors.solid (#1C1022) à 90 %
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0.15)',
+};
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.page },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  // Fond sombre (prune très foncé, légèrement transparent) : texte lisible sur la carte
-  dark: {
-    backgroundColor: 'rgba(28, 16, 34, 0.9)', // colors.solid (#1C1022) à 90 %
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-  },
+  dark: darkPanel,
   topBar: {
     position: 'absolute',
     left: space.l,

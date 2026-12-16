@@ -7,6 +7,7 @@ import { IconName } from './ui/Icon';
 import { TabParams } from '../types/navigation';
 import { colors, radius } from '../styles/theme';
 import { useUnreadNotificationCount } from '../utils/NotificationsProvider';
+import { CoachTarget } from './CoachMarks';
 
 const ICONS: Record<string, IconName> = {
   Home: 'home',
@@ -38,30 +39,32 @@ function TabBarView({ items }: { items: Item[] }) {
           const color = item.focused ? colors.rose : colors.onPruneSecondary;
           const showBadge = item.name === 'Notifications' && unreadCount > 0;
           return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: item.focused }}
-              accessibilityLabel={
-                showBadge ? `${item.label}, notifications non lues : ${unreadCount}` : item.label
-              }
-              onPress={item.onPress}
-              style={styles.item}
-            >
-              <View>
-                <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
-                {showBadge && (
-                  <View style={styles.badge}>
-                    <AppText variant="micro" style={styles.badgeText}>
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </AppText>
-                  </View>
-                )}
-              </View>
-              <AppText variant="micro" style={{ color }}>
-                {item.label}
-              </AppText>
-            </Pressable>
+            // CoachTarget : une bulle d'aide peut montrer l'onglet (ex. 'tab.Notifications')
+            <CoachTarget key={item.key} id={'tab.' + item.name}>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: item.focused }}
+                accessibilityLabel={
+                  showBadge ? `${item.label}, notifications non lues : ${unreadCount}` : item.label
+                }
+                onPress={item.onPress}
+                style={styles.item}
+              >
+                <View>
+                  <Icon name={ICONS[item.name] ?? 'home'} size={22} color={color} />
+                  {showBadge && (
+                    <View style={styles.badge}>
+                      <AppText variant="micro" style={styles.badgeText}>
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </AppText>
+                    </View>
+                  )}
+                </View>
+                <AppText variant="micro" style={{ color }}>
+                  {item.label}
+                </AppText>
+              </Pressable>
+            </CoachTarget>
           );
         })}
       </Prune>

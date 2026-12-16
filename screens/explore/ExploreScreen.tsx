@@ -20,6 +20,7 @@ import {
 import CityPicker from '../../components/explore/CityPicker';
 import ExploreMap from '../../components/explore/ExploreMap';
 import EventCardCover from '../../components/ui/EventCardCover';
+import CoachMarks, { CoachStep, CoachTarget } from '../../components/CoachMarks';
 import type { UserState } from '../../reducers/user';
 import { colors, radius, space } from '../../styles/theme';
 import { apiRequest } from '../../utils/api';
@@ -35,6 +36,35 @@ import type { DateRange, ExploreCity, ExploreEvent, ExploreOrigin } from '../../
 
 const EXPLORE_REFRESH_INTERVAL = 1_000;
 const exploreTypes = [...LISTED_TYPES, 'autre'];
+
+// Bulles d'aide de la 1re visite d'Explorer (components/CoachMarks)
+const exploreTips: CoachStep[] = [
+  {
+    target: 'explore.view',
+    title: 'Liste ou carte',
+    text: 'Vois les events publics en liste, ou sur la carte autour de toi.',
+    rounded: radius.pill,
+  },
+  {
+    target: 'explore.search',
+    title: 'Cherche un event',
+    text: 'Tape un nom pour trouver un événement. Le calendrier filtre par date.',
+  },
+  {
+    target: 'explore.filters',
+    title: 'Filtre',
+    text: 'Filtre par type ou par ville. Appuie sur un filtre choisi pour le retirer.',
+  },
+  {
+    title: 'Ouvre un event',
+    text: 'Appuie sur un event pour voir sa page et y participer.',
+  },
+  {
+    target: 'explore.login',
+    title: 'Connecte-toi',
+    text: 'Pour créer tes events, participer et discuter, appuie sur « Se connecter » en bas de l’écran.',
+  },
+];
 
 export default function ExploreScreen() {
   const navigation = useNavigation();
@@ -161,7 +191,9 @@ export default function ExploreScreen() {
       footer={
         !token && (
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
-            <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />
+            <CoachTarget id='explore.login'>
+              <Button label='Se connecter' onPress={() => navigation.navigate('Login')} />
+            </CoachTarget>
           </View>
         )
       }
@@ -172,17 +204,19 @@ export default function ExploreScreen() {
         <AppText variant='titleXL' style={styles.headingTitle}>
           Explorer
         </AppText>
-        <Segmented
-          options={[
-            { value: 'list', label: 'Liste' },
-            { value: 'map', label: 'Carte' },
-          ]}
-          value='list'
-          onChange={(value) => setView(value === 'map' ? 'map' : 'list')}
-        />
+        <CoachTarget id='explore.view'>
+          <Segmented
+            options={[
+              { value: 'list', label: 'Liste' },
+              { value: 'map', label: 'Carte' },
+            ]}
+            value='list'
+            onChange={(value) => setView(value === 'map' ? 'map' : 'list')}
+          />
+        </CoachTarget>
       </View>
 
-      <View style={styles.heading}>
+      <CoachTarget id='explore.search' style={styles.heading}>
         <Glass rounded={radius.l} style={styles.search}>
           <SearchBar
             placeholder='Rechercher un événement'
@@ -198,10 +232,10 @@ export default function ExploreScreen() {
           // chaque appui ajoute une plage de dates
           onPress={() => !filtersFull && setPicker('dateFrom')}
         />
-      </View>
+      </CoachTarget>
 
       {/* Boutons pour ajouter un filtre : toujours neutres, les filtres choisis sont dans les pastilles */}
-      <View style={styles.filters}>
+      <CoachTarget id='explore.filters' style={styles.filters}>
         <Chip
           label='Type'
           style={styles.filter}
@@ -212,7 +246,7 @@ export default function ExploreScreen() {
           style={styles.filter}
           onPress={() => !filtersFull && setPicker('city')}
         />
-      </View>
+      </CoachTarget>
       {/* Filtres actifs : une pastille chacun, un appui la retire */}
       {filterCount > 0 && (
         <View style={styles.activeFilters}>
@@ -411,6 +445,9 @@ export default function ExploreScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* 1re visite : bulles d'aide, une fois la recherche faite */}
+      <CoachMarks screen='explore' steps={exploreTips} ready={!loading} />
     </Screen>
   );
 }
