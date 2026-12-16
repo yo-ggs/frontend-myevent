@@ -81,7 +81,7 @@ export function NotificationsProvider({
     void refresh();
     const interval = setInterval(() => {
       if (AppState.currentState === 'active') void refresh();
-    }, 30_000);
+    }, 5_000);
     const subscription = AppState.addEventListener('change', (status) => {
       if (status === 'active') void refresh();
     });
