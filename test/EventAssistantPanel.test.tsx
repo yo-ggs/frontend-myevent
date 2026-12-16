@@ -401,8 +401,13 @@ const answer = (status: number, body: object) => ({
   status,
   json: async () => body,
 });
+const COVER_READY =
+  'Voilà ta photo ! C’est prêt, appuie sur Créer un événement pour envoyer tes invitations.';
+const ANOTHER = 'Voilà ta photo ! Tu en veux une autre ?';
+const IMAGE = answer(200, { result: true, image: { mimeType: 'image/jpeg', base64: 'QUJD' } });
 // 1er envoi : l'IA demande une photo (cover) ; 2e envoi : POST /ai/cover-image
-const mockCover = (coverAnswer: ReturnType<typeof answer>) =>
+// missing : ce qui manque encore dans le formulaire (rien par défaut)
+const mockCover = (coverAnswer: ReturnType<typeof answer>, missing: string[] | null = null) =>
   mockUploadFetch
     .mockResolvedValueOnce(
       answer(200, {
@@ -410,19 +415,19 @@ const mockCover = (coverAnswer: ReturnType<typeof answer>) =>
         heard: 'Oui, ' + DESCRIPTION,
         reply: DRAWING,
         draft: null,
-        missing: null,
+        missing,
         cover: DESCRIPTION,
       }),
     )
     .mockResolvedValueOnce(coverAnswer);
 
-test('photo demandée → dessinée, enregistrée, mise en couverture ; « Tu en veux une autre ? » et le micro réécoute', async () => {
-  mockCover(answer(200, { result: true, image: { mimeType: 'image/jpeg', base64: 'QUJD' } }));
+test('photo demandée, tout est rempli → dessinée, mise en couverture ; « C’est prêt » avec le carillon, le micro ne réécoute pas', async () => {
+  mockCover(IMAGE);
   await renderPanel({ title: 'Apéro à Lyon', type: 'apero', hasPhoto: false });
 
   await sayThenStop();
 
-  expect(await screen.findByText('Voilà ta photo ! Tu en veux une autre ?')).toBeOnTheScreen();
+  expect(await screen.findByText(COVER_READY)).toBeOnTheScreen();
   // La demande d'image : la description, le titre et le type, en JSON
   const [url, options] = mockUploadFetch.mock.calls[1];
   expect(url).toBe('http://backend.test/ai/cover-image');
@@ -437,18 +442,29 @@ test('photo demandée → dessinée, enregistrée, mise en couverture ; « Tu en
     expect.stringMatching(/^file:\/\/\/cache\/cover-\d+\.jpeg$/),
   );
   expect(onDrawing.mock.calls).toEqual([[true], [false]]);
-  expect(spoken()).toEqual([DRAWING, 'Voilà ta photo ! Tu en veux une autre ?']);
+  // Pas de « Tu en veux une autre ? » : carillon, la voix, et le micro reste fermé
+  expect(mockPlayer.play).toHaveBeenCalledTimes(3); // ding + fin d'écoute + carillon
+  await waitFor(() => expect(spoken()).toEqual([DRAWING, COVER_READY]));
+  expect(mockRecorder.record).toHaveBeenCalledTimes(1);
+});
+
+test('photo dessinée mais il manque encore un champ → « Tu en veux une autre ? » et le micro réécoute', async () => {
+  mockCover(IMAGE, ['date']);
+  await renderPanel({ title: 'Apéro à Lyon', type: 'apero', hasPhoto: false });
+
+  await sayThenStop();
+
+  expect(await screen.findByText(ANOTHER)).toBeOnTheScreen();
+  expect(onCover).toHaveBeenCalled();
+  expect(spoken()).toEqual([DRAWING, ANOTHER]);
   await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
 
   // Le message suivant renvoie la conversation : « Je dessine… » y est remplacé par la question
-  mockReply(READY, null, null, 'Non merci');
+  mockReply(QUESTION, null, ['date'], 'Non merci');
   await micLevel(-20, 1000);
   await micLevel(-60, 3000);
   await waitFor(() => expect(mockUploadFetch).toHaveBeenCalledTimes(3));
-  expect(sent(2).messages.at(-1)).toEqual({
-    role: 'assistant',
-    content: 'Voilà ta photo ! Tu en veux une autre ?',
-  });
+  expect(sent(2).messages.at(-1)).toEqual({ role: 'assistant', content: ANOTHER });
 });
 
 test('photo en panne → message clair, pas de couverture, « Tu veux que je réessaie ? »', async () => {

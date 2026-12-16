@@ -102,6 +102,9 @@ const DRAWING_TEXT = 'Je dessine ta photo…';
 const NOTHING_HEARD = 'Je n’ai rien entendu. Appuie sur le micro pour réessayer.';
 const LOST_REPLY = 'Je me suis un peu perdu. Peux-tu me redire ce que tu veux ?';
 const COVER_DONE = 'Voilà ta photo ! Tu en veux une autre ?';
+// Photo faite et plus rien ne manque : on finit tout de suite, sans proposer une autre photo
+const COVER_READY =
+  'Voilà ta photo ! C’est prêt, appuie sur Créer un événement pour envoyer tes invitations.';
 const COVER_FAILED = 'La photo n’a pas pu être dessinée. Tu veux que je réessaie ?';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -446,8 +449,8 @@ export default function EventAssistantPanel({
     const current = ++turn.current;
     setStatus(choosing ? 'choosing' : 'idle');
 
-    // Photo demandée : « Je dessine ta photo… » est lu pendant le dessin, puis on réécoute
-    if (data.cover) return makeCover(data.cover, current);
+    // Photo demandée : « Je dessine ta photo… » est lu pendant le dessin
+    if (data.cover) return makeCover(data.cover, current, !data.missing?.length);
 
     // Lieu à choisir : après la question, le micro attend le choix dans la liste (ou un appui).
     // L'IA pose une question (un « ? » n'importe où : « Tu veux une photo ? Décris-moi l'image. »)
@@ -464,13 +467,14 @@ export default function EventAssistantPanel({
     else say(reply, next);
   };
 
-  // Dessine la photo décrite, la met en couverture, puis « Tu en veux une autre ? » et on réécoute.
+  // Dessine la photo décrite et la met en couverture. Puis, si tout est rempli (complete) :
+  // « C'est prêt » avec le carillon, on n'écoute plus. Sinon « Tu en veux une autre ? » et on réécoute.
   // La réponse de l'IA (« Je dessine… ») est remplacée dans la conversation par ce qui s'est passé.
-  const makeCover = async (description: string, current: number) => {
+  const makeCover = async (description: string, current: number, complete: boolean) => {
     setStatus('drawing');
     latest.current.onDrawing?.(true);
     say(DRAWING_TEXT, () => {});
-    let next = COVER_DONE;
+    let next = complete ? COVER_READY : COVER_DONE;
     try {
       if (!token) throw new Error('Connecte-toi pour utiliser l’organisateur IA.');
       const uri = await drawCover(token, description, latest.current.form);
@@ -487,6 +491,11 @@ export default function EventAssistantPanel({
     setQuestion(next);
     showAsked('photo');
     setStatus('idle');
+    if (next === COVER_READY) {
+      playSound(doneSound, 'carillon').catch((e) => debug('carillon', e));
+      setTimeout(() => say(next, () => {}), 900); // la voix après le carillon
+      return;
+    }
     say(next, () => {
       if (current === turn.current) listen();
     });
