@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { AppText } from './ui';
 import { colors, radius } from '../styles/theme';
 
@@ -20,7 +20,13 @@ export default function OnboardingSlide({ width, kicker, title, text, visual, ch
   const visualHeight = Math.round((width - 40) * 0.83);
 
   return (
-    <View style={{ width, paddingHorizontal: 20, gap: 14 }}>
+    // La page défile verticalement si elle est plus haute que l'écran (petits téléphones) ;
+    // le glissement gauche / droite reste celui de l'onboarding (pages)
+    <ScrollView
+      style={{ width, flex: 1 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 14 }}
+      showsVerticalScrollIndicator
+    >
       <View style={{ height: visualHeight, borderRadius: radius.xl, overflow: 'hidden' }}>
         {visual}
       </View>
@@ -34,6 +40,6 @@ export default function OnboardingSlide({ width, kicker, title, text, visual, ch
         {text}
       </AppText>
       {children}
-    </View>
+    </ScrollView>
   );
 }

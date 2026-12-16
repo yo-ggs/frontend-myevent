@@ -120,12 +120,21 @@ const TabNavigator = () => {
 // Pour que le bandeau des notifs (hors des écrans) sache où on est et puisse ouvrir l'onglet Notifs
 const navigationRef = createNavigationContainerRef<RootStackParams>();
 
+// Mode test (.env) : l'onboarding s'affiche à chaque ouverture de l'app, connecté ou non
+const ONBOARDING_ALWAYS = process.env.EXPO_PUBLIC_ONBOARDING_ALWAYS === 'true';
+
 export const StackNavigator = () => {
   // L'onboarding ne s'ouvre qu'au tout premier lancement, compte ou pas (sauvegardé par redux-persist)
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
   // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
-  const initialRoute = token ? 'TabNavigator' : onboardingDone ? 'Explore' : 'Onboarding';
+  const initialRoute = ONBOARDING_ALWAYS
+    ? 'Onboarding'
+    : token
+      ? 'TabNavigator'
+      : onboardingDone
+        ? 'Explore'
+        : 'Onboarding';
 
   // Lien d'invitation : event/<token> ouvre Join, par-dessus l'écran de départ habituel
   const linking: LinkingOptions<RootStackParams> = {

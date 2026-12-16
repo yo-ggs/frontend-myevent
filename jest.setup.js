@@ -121,3 +121,11 @@ jest.mock('expo-audio', () => {
 
 // expo-speech (voix de l'assistant IA) : on vérifie seulement ce qui serait dit
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(async () => {}) }));
+
+// Bulles d'aide de la première utilisation (components/CoachMarks) : jamais affichées dans les tests
+// des écrans, sinon elles recouvrent tout. Le vrai composant est testé dans test/CoachMarks.test.tsx.
+jest.mock('./components/CoachMarks', () => ({
+  __esModule: true,
+  default: () => null,
+  CoachTarget: ({ children }) => children,
+}));
