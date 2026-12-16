@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useUserSearch } from '../../utils/useUserSearch';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -14,7 +15,6 @@ import { useLeaveGuard } from '../../utils/useLeaveGuard';
 import { colors, radius } from '../../styles/theme';
 
 // Recherche : 10 résultats au maximum, dont 5 visibles (les autres en faisant défiler)
-const MAX_RESULTS = 10;
 const VISIBLE_RESULTS = 5;
 const LIST_PADDING = 6; // marge en haut et en bas des listes
 
@@ -35,13 +35,14 @@ export default function CoorganisersScreen() {
   const [participants, setParticipants] = useState<GuestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<UserLite[]>([]); // résultats de la recherche en cours
+  const { results, searchError } = useUserSearch(query, token);
   const [toRequest, setToRequest] = useState<UserLite[]>([]); // « Liste de demandes à envoyer »
   const [transferOpen, setTransferOpen] = useState(false); // fenêtre « Transférer le rôle »
   const [transferTo, setTransferTo] = useState<string | null>(null); // coorganisateur choisi
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const error = searchError ? errorText(searchError) : actionError;
 
   const subtitle = `${title} · ${visibility === 'private' ? 'privé' : 'public'}`;
 
@@ -54,9 +55,9 @@ export default function CoorganisersScreen() {
         { token },
       );
       setParticipants(data.participants);
-      setError('');
+      setActionError('');
     } catch (e) {
-      setError(errorText(e));
+      setActionError(errorText(e));
     } finally {
       setLoading(false);
     }
@@ -67,31 +68,6 @@ export default function CoorganisersScreen() {
       load();
     }, [load]),
   );
-
-  // Recherche dès la 1re lettre, 300 ms après la dernière lettre tapée (comme l'écran Inviter)
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults([]);
-      return;
-    }
-    let cancelled = false; // ignore la réponse si l'utilisateur a retapé entre-temps
-    const timer = setTimeout(async () => {
-      try {
-        const data = await apiRequest<{ users: UserLite[] }>(
-          `/users/search?q=${encodeURIComponent(q)}`,
-          { token },
-        );
-        if (!cancelled) setResults(data.users.slice(0, MAX_RESULTS));
-      } catch (e) {
-        if (!cancelled) setError(errorText(e));
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, token]);
 
   // ---------- Qui est qui ----------
 
@@ -215,7 +191,7 @@ export default function CoorganisersScreen() {
   const removeFromList = (id: string) => setToRequest((list) => list.filter((u) => u._id !== id));
 
   const sendRequests = async () => {
-    setError('');
+    setActionError('');
     setMessage('');
     setSending(true);
     try {
@@ -233,7 +209,7 @@ export default function CoorganisersScreen() {
       await load(); // laisse aussi l'écran se mettre à jour (liste vide) avant de partir
       navigation.navigate('MyEvent', { eventId }); // retour sur la page de modif de l'event
     } catch (e) {
-      setError(errorText(e));
+      setActionError(errorText(e));
     } finally {
       setSending(false);
     }

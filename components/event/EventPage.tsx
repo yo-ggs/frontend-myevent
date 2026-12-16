@@ -203,8 +203,11 @@ export default function EventPage() {
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
-  const canVote = !!myRole; // sondages : tout participant qui a accepté l'invitation
   const isParticipating = detail.myStatus === 'accepted'; // liste des invités et messagerie
+
+  const addPublication = (publication: Publication) => {
+    setPublications((list) => [publication, ...list]);
+  };
 
   // Voter à un sondage (PUT /publications/:id/vote). L'écran change tout de suite (mes votes
   // remplacés par les options choisies), puis prend la réponse du backend ; revient en arrière en cas d'erreur.
@@ -275,8 +278,8 @@ export default function EventPage() {
   // « Je participe » ↔ « Je ne participe pas » : invités seulement (pas l'organisateur ni les coorganisateurs).
   // « Quitter l'événement » : invités seulement, pour un event privé (pas l'organisateur ni les coorganisateurs).
   const myStatus = detail.myStatus;
-  const showToggle = !isFinished && !!myStatus && !canManage(myRole);
-  const canLeave = !!myStatus && event.visibility === 'private' && !canManage(myRole);
+  const showToggle = !isFinished && !!myStatus && !isManager;
+  const canLeave = !!myStatus && event.visibility === 'private' && !isManager;
   // Event public dont je ne fais pas encore partie : « Je ne participe pas », un appui me fait rejoindre
   const canJoin = !isFinished && !myStatus && event.visibility === 'public';
 
@@ -674,7 +677,7 @@ export default function EventPage() {
             key={p._id}
             publication={p}
             myId={myId}
-            canVote={canVote}
+            canVote={isParticipating && !!myRole}
             onVote={(optionIds) => votePoll(p, optionIds)}
             canModerate={isManager}
             canPin={isManager}
@@ -719,7 +722,7 @@ export default function EventPage() {
           token={token}
           onClose={() => setShowCountdownForm(false)}
           onPublished={(publication) => {
-            setPublications((list) => [publication, ...list]);
+            addPublication(publication);
             setShowCountdownForm(false);
           }}
         />
@@ -731,7 +734,7 @@ export default function EventPage() {
           token={token}
           onClose={() => setShowPollForm(false)}
           onPublished={(publication) => {
-            setPublications((list) => [publication, ...list]);
+            addPublication(publication);
             setShowPollForm(false);
           }}
         />

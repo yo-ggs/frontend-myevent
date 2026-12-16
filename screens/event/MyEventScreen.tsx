@@ -586,7 +586,7 @@ export default function MyEventScreen() {
       </CoachTarget>
 
       {/* Coorganisateurs : juste sous les invitations (organisateur, coorganisateurs ; pas après l'event) */}
-      {!isFinished && (detail.myRole === 'organiser' || detail.myRole === 'coorganiser') && (
+      {!isFinished && (
         <CoachTarget id='myEvent.coorganisers'>
           <ManageRow
             icon='crown'

@@ -76,7 +76,7 @@ const DRAFT = {
   format: 'inPerson',
   address: '10 Rue de Rivoli 75004 Paris',
 };
-const QUESTION = 'Public ou privé ?';
+const QUESTION = 'Où ça se passe ?';
 const READY = 'C’est prêt ! Ajoute une photo si tu veux, puis appuie sur Créer un événement.';
 
 // ---------- Outils ----------
@@ -178,7 +178,7 @@ test('ouverture → l’accueil (nom, date, heure, lieu) est affiché et lu, pui
 });
 
 test('on parle puis on se tait → un seul envoi (voix + formulaire), champs remplis, question lue', async () => {
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel({ format: 'inPerson' });
 
   await sayThenStop();
@@ -198,7 +198,7 @@ test('on parle puis on se tait → un seul envoi (voix + formulaire), champs rem
     expect.stringMatching(/^file:\/\/\/cache\/voice-\d+\.mp3$/),
   );
   expect(Speech.speak).not.toHaveBeenCalled(); // pas la voix du téléphone
-  expect(onAsk).toHaveBeenCalledWith('visibility'); // l'écran défile jusqu'à Public / Privé
+  expect(onAsk).toHaveBeenCalledWith('place');
 });
 
 test('askedField : le champ dont parle la question de l’IA', () => {
@@ -206,7 +206,7 @@ test('askedField : le champ dont parle la question de l’IA', () => {
   expect(askedField('Quel jour et à quelle heure ?')).toBe('date');
   expect(askedField('Où ça se passe ?')).toBe('place');
   expect(askedField('Choisis ton adresse dans la liste ?')).toBe('place');
-  expect(askedField('Événement public ou privé ?')).toBe('visibility');
+  expect(askedField('Événement public ou privé ?')).toBeNull();
   expect(askedField('Quel type d’event ?')).toBe('type');
   expect(askedField('Quel est le nom de ta soirée ?')).toBe('title');
   expect(askedField('Tu veux une photo de couverture ? Décris-moi l’image.')).toBe('photo');
@@ -254,7 +254,7 @@ test('micro ouvert : rose avec des halos ; éteint (rien entendu) : sans halo', 
 });
 
 test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
 
   await screen.findByText('Je t’écoute…');
@@ -266,19 +266,19 @@ test('bouton micro pendant l’écoute → envoi tout de suite', async () => {
 
 test('la question lue → le micro réécoute, et toute la conversation est renvoyée', async () => {
   // La voix « finit » tout de suite (jest.setup.js) : le micro se relance
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
 
   await sayThenStop();
   await screen.findByText(QUESTION);
   await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2));
 
-  mockReply(READY, DRAFT, [], 'Privé');
+  mockReply(READY, DRAFT, [], 'À Paris');
   await micLevel(-20, 1000);
   await micLevel(-60, 3000);
 
   await waitFor(() => expect(mockUploadFetch).toHaveBeenCalledTimes(2));
-  // La conversation d'avant ; « Privé » est dans l'enregistrement
+  // La conversation d'avant ; « À Paris » est dans l'enregistrement
   expect(sent(1).messages).toEqual([
     { role: 'user', content: HEARD },
     { role: 'assistant', content: QUESTION },
@@ -312,7 +312,7 @@ test('question qui ne finit pas par « ? » (photo) → pas de carillon, le micr
 test('fin de l’écoute → petit son (le micro est fermé)', async () => {
   // L'accueil finit ; la question reste en cours de lecture (le micro ne se relance pas encore)
   mockVoice.play.mockImplementationOnce(ExpoAudio.mockVoiceFinished).mockImplementation(() => {});
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
   await screen.findByText('Je t’écoute…');
   expect(mockPlayer.play).toHaveBeenCalledTimes(1); // le ding
@@ -559,7 +559,7 @@ test('fermer → onClose, et la voix se tait', async () => {
 test('voix de l’IA en panne → la question est lue par la voix du téléphone, puis le micro réécoute', async () => {
   mockVoiceFetch.mockRejectedValue(new TypeError('Network request failed'));
   (Speech.speak as jest.Mock).mockImplementation((_text, options) => options.onDone?.());
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
 
   await sayThenStop();
@@ -579,13 +579,12 @@ test('fin de la phrase jamais signalée → le micro se relance quand même (fil
   mockVoice.play
     .mockImplementationOnce(ExpoAudio.mockVoiceFinished)
     .mockImplementationOnce(() => {});
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
 
   await sayThenStop();
   await screen.findByText(QUESTION);
 
-  // « Public ou privé ? » : 17 caractères → 3 s + 17 × 90 ms ≈ 4,5 s
   await waitFor(() => expect(mockRecorder.record).toHaveBeenCalledTimes(2), { timeout: 6000 });
 }, 10000);
 
@@ -593,7 +592,7 @@ test('voix coupée pendant une phrase → elle se tait, et le micro réécoute t
   mockVoice.play
     .mockImplementationOnce(ExpoAudio.mockVoiceFinished)
     .mockImplementationOnce(() => {}); // la question est en cours de lecture
-  mockReply(QUESTION, DRAFT, ['visibility']);
+  mockReply(QUESTION, DRAFT, ['place']);
   await renderPanel();
   await sayThenStop();
   await waitFor(() => expect(mockVoice.play).toHaveBeenCalledTimes(2));

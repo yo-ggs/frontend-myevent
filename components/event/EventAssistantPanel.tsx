@@ -40,15 +40,13 @@ export type EventDraft = {
 // Le champ du formulaire sur lequel porte la question de l'IA : l'écran défile jusqu'à lui.
 // create : « C'est prêt ! Appuie sur Créer un événement pour envoyer tes invitations. » → le bouton.
 export type AskedField =
-  'photo' | 'title' | 'description' | 'date' | 'place' | 'type' | 'visibility' | 'create';
+  'photo' | 'title' | 'description' | 'date' | 'place' | 'type' | 'create';
 
-// Les mots de la question → le champ (le premier mot trouvé gagne : « Événement public ou privé ? » parle
-// de visibilité, pas de lieu). null : la question ne parle d'aucun champ connu.
+// Le premier mot reconnu détermine le champ à afficher.
 const ASKED_WORDS: [RegExp, AskedField][] = [
   [/c[’']est prêt|appuie sur créer/, 'create'],
   [/description/, 'description'],
   [/photo|image/, 'photo'],
-  [/public|privé/, 'visibility'],
   [/adresse|lieu|où|lien/, 'place'],
   [/type/, 'type'],
   [/jour|date|heure|quand/, 'date'],
