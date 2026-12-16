@@ -59,6 +59,22 @@ test('texte qui tient dans la largeur → il ne bouge pas', async () => {
   expect(translateX()).toBe(0);
 });
 
+test('inset (largeur cachée sous des boutons) → défile dès que le texte dépasse la partie visible', async () => {
+  const loop = jest.spyOn(require('react-native').Animated, 'loop');
+  const { rerender } = await render(<MarqueeText inset={26}>Soirée électro</MarqueeText>);
+  // boîte de 200 px, 26 px cachés de chaque côté → 148 px visibles : un texte de 140 px tient
+  await measure(200, 140);
+  await wait(10000);
+  expect(loop).not.toHaveBeenCalled();
+  expect(translateX()).toBe(0);
+
+  // texte de 160 px : il tient dans la boîte, mais pas dans la partie visible → il défile
+  await rerender(<MarqueeText inset={26}>Soirée électro</MarqueeText>);
+  await measure(200, 160);
+  await wait(10000);
+  expect(loop).toHaveBeenCalled();
+});
+
 // Avec useNativeDriver, la position n'est pas visible dans les tests :
 // on vérifie les étapes de l'animation demandée à Animated.
 test('texte trop long → il part du centre, puis défile en continu vers la gauche (en boucle)', async () => {

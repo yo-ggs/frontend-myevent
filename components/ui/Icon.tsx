@@ -77,10 +77,12 @@ export default function Icon({
   name,
   size = 20,
   color = colors.text,
+  duotoneColor,
 }: {
   name: IconName;
   size?: number;
   color?: string;
+  duotoneColor?: string; // couleur de la partie remplie, si on veut la choisir (ex. rose sur du gris)
 }) {
   const Glyph: PhosphorIcon = ICONS[name];
   return (
@@ -89,7 +91,7 @@ export default function Icon({
       color={color}
       weight={FILL.includes(name) ? 'fill' : BOLD.includes(name) ? 'bold' : 'duotone'}
       // partie remplie : rose sur les icônes sombres, sinon la couleur du trait (ex. blanc sur rose)
-      duotoneColor={color === colors.text ? colors.rose : color}
+      duotoneColor={duotoneColor ?? (color === colors.text ? colors.rose : color)}
       duotoneOpacity={0.25}
     />
   );

@@ -200,6 +200,8 @@ export default function EventPage() {
   // Event terminé : icônes de la description en gris (sinon couleur par défaut, avec le rose)
   // Date, lieu, organisateur : gris secondaire, pour laisser le titre et la description ressortir
   const infoColor = isFinished ? colors.textMuted : colors.textSecondary;
+  // … avec la partie remplie en rose (bicolore), sauf pour un event terminé (tout gris)
+  const infoDuotone = isFinished ? undefined : colors.rose;
   const isManager = canManage(myRole); // organiser, coorganiser → Modifier, Ajouter une publication, épingler
   const canEdit = (p: Publication) => p.author?._id === myId; // seul l'auteur modifie son post
   const canDelete = (p: Publication) => p.author?._id === myId || myRole === 'organiser'; // auteur ou organisateur
@@ -442,8 +444,11 @@ export default function EventPage() {
         {/* Titre : une ligne, il défile s'il est trop long.
             Doto place ses lettres en haut de la ligne : paddingTop les redescend au milieu des boutons */}
         <View style={{ flex: 1, marginHorizontal: -18 }}>
+          {/* inset : 18 px cachés sous chaque bouton + 8 px d'espace. Un titre plus large que
+              ce qui reste visible défile, au lieu de commencer sous le bouton retour */}
           <MarqueeText
             variant='titleXL'
+            inset={26}
             style={[
               // Event terminé : titre gris, sans halo néon
               isFinished ? { color: colors.textMuted } : neon,
@@ -538,7 +543,7 @@ export default function EventPage() {
         <View style={{ padding: 16, gap: 10 }}>
           <View style={infoRow}>
             <View style={infoIcon}>
-              <Icon name='clock' size={18} color={infoColor} />
+              <Icon name='clock' size={18} color={infoColor} duotoneColor={infoDuotone} />
             </View>
             <AppText variant='body' style={infoText}>
               {formatLongDate(event.date)}
@@ -550,6 +555,7 @@ export default function EventPage() {
                 name={event.format === 'virtual' ? 'link' : 'pin'}
                 size={18}
                 color={infoColor}
+                duotoneColor={infoDuotone}
               />
             </View>
             <AppText variant='body' style={[infoText, { flex: 1 }]}>
@@ -560,7 +566,7 @@ export default function EventPage() {
           {!!event.organiser && (
             <View style={infoRow}>
               <View style={infoIcon}>
-                <Icon name='user' size={18} color={infoColor} />
+                <Icon name='user' size={18} color={infoColor} duotoneColor={infoDuotone} />
               </View>
               <AppText variant='body' style={[infoText, { flex: 1 }]}>
                 {/* Si c'est moi l'organisateur : « Organisé par moi » au lieu de mon nom */}

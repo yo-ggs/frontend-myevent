@@ -8,6 +8,9 @@ type Props = {
   variant?: keyof typeof type;
   style?: StyleProp<TextStyle>;
   align?: 'center' | 'left'; // position du texte quand il tient dans la largeur (centré par défaut)
+  // Largeur cachée de chaque côté (ex. sous des boutons, + un espace) : le texte défile
+  // dès qu'il ne tient pas dans ce qui reste visible
+  inset?: number;
 };
 
 const GAP = 48; // espace entre la fin du texte et son retour (px)
@@ -17,11 +20,17 @@ const MS_PER_PX = 20; // vitesse constante : 50 px par seconde
 // (bandeau). Au départ, le texte commence au centre puis glisse vers la gauche. Il est affiché
 // deux fois : quand la 1re copie est sortie, la 2e est à sa place et la boucle repart de 0
 // sans à-coup. Animated de React Native, useNativeDriver.
-export default function MarqueeText({ children, variant, style, align = 'center' }: Props) {
+export default function MarqueeText({
+  children,
+  variant,
+  style,
+  align = 'center',
+  inset = 0,
+}: Props) {
   const [boxWidth, setBoxWidth] = useState(0); // largeur disponible (onLayout)
   const [textWidth, setTextWidth] = useState(0); // largeur réelle du texte (onLayout de la 1re copie)
   const offset = useRef(new Animated.Value(0)).current;
-  const scrolling = boxWidth > 0 && textWidth > boxWidth; // le texte dépasse → il défile
+  const scrolling = boxWidth > 0 && textWidth > boxWidth - 2 * inset; // le texte dépasse → il défile
 
   useEffect(() => {
     if (!scrolling) {
