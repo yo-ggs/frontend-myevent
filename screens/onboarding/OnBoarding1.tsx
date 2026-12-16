@@ -179,7 +179,8 @@ export default function OnBoarding1({ width }: { width: number }) {
   const [contentHeight, setContentHeight] = useState(0);
   const scrollY = useRef(new Animated.Value(0)).current;
   const [events, setEvents] = useState(EVENTS);
-  const [eventIndex, setEventIndex] = useState(0);
+  const [eventIndex, setEventIndex] = useState(0); // event de l'image et du titre
+  const [body, setBody] = useState(EVENTS[0]); // event du reste de la page (sous l'image)
   const pendingEvents = useRef<DemoEvent[] | null>(null); // vrais events arrivés pendant le défilement
   const scrolled = useRef(false); // la page a déjà commencé à descendre
 
@@ -197,6 +198,7 @@ export default function OnBoarding1({ width }: { width: number }) {
           } else {
             setEvents(loaded);
             setEventIndex(0);
+            setBody(loaded[0]);
           }
         }
       })
@@ -206,13 +208,15 @@ export default function OnBoarding1({ width }: { width: number }) {
     };
   }, []);
 
-  const event = events[eventIndex % events.length];
-  const shownDate = event.date ?? date;
+  const event = events[eventIndex % events.length]; // image, titre, pastilles
+  const head = useRef(event);
+  head.current = event;
+  const shownDate = body.date ?? date;
   const publications = useMemo(
-    () => event.publications ?? demoPublications(shownDate),
-    [event.publications, shownDate],
+    () => body.publications ?? demoPublications(shownDate),
+    [body.publications, shownDate],
   );
-  const guests = event.guests ?? DEMO_GUESTS;
+  const guests = body.guests ?? DEMO_GUESTS;
 
   // Comme sur la page d'un event : le compte à rebours le plus récent à part,
   // puis le fil (l'épinglé d'abord, puis du plus récent au plus ancien)
@@ -248,7 +252,7 @@ export default function OnBoarding1({ width }: { width: number }) {
       });
     };
     const atBottom = () => {
-      // En bas : l'image n'est plus visible, on passe à l'event suivant
+      // En bas : l'image et le titre ne sont plus visibles, ils passent à l'event suivant
       if (pendingEvents.current) {
         setEvents(pendingEvents.current);
         setEventIndex(0);
@@ -256,7 +260,12 @@ export default function OnBoarding1({ width }: { width: number }) {
       } else {
         setEventIndex((i) => i + 1); // le modulo est fait à l'affichage
       }
-      run(Animated.sequence([Animated.delay(PAUSE), move(0)]), cycle);
+      run(Animated.sequence([Animated.delay(PAUSE), move(0)]), atTop);
+    };
+    const atTop = () => {
+      // En haut : seuls l'image et le titre sont visibles, le reste de la page suit l'event
+      setBody(head.current);
+      cycle();
     };
     const cycle = () => {
       run(Animated.delay(PAUSE), () => {
@@ -344,9 +353,9 @@ export default function OnBoarding1({ width }: { width: number }) {
                       </View>
                       <View style={{ padding: 16, gap: 10 }}>
                         <InfoRow icon="clock" text={formatLongDate(shownDate)} />
-                        <InfoRow icon="pin" text={event.place} />
-                        {event.organiser && (
-                          <InfoRow icon="user" text={'Organisé par ' + event.organiser} />
+                        <InfoRow icon="pin" text={body.place} />
+                        {body.organiser && (
+                          <InfoRow icon="user" text={'Organisé par ' + body.organiser} />
                         )}
                         <View
                           style={{
@@ -357,7 +366,7 @@ export default function OnBoarding1({ width }: { width: number }) {
                           }}
                         >
                           <AppText variant="body" style={{ lineHeight: 22 }}>
-                            {event.text}
+                            {body.text}
                           </AppText>
                         </View>
                       </View>
