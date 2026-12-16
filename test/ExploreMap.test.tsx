@@ -16,6 +16,7 @@ let mockParams: Partial<React.ComponentProps<typeof ExploreMap>> = {};
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
   requestForegroundPermissionsAsync: jest.fn(),
+  getLastKnownPositionAsync: jest.fn(),
   getCurrentPositionAsync: jest.fn(),
 }));
 
@@ -73,12 +74,14 @@ const renderScreen = async () => {
 
 const allowLocation = (granted: boolean) => {
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue({ granted } as never);
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue({ coords: ME } as never);
   jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ coords: ME } as never);
 };
 
 beforeEach(() => {
   mockParams = {};
   jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+  jest.mocked(Location.getCurrentPositionAsync).mockClear();
   allowLocation(true);
 });
 afterEach(() => {
@@ -293,4 +296,38 @@ test('un événement passé avec des coordonnées n’a pas de marqueur', async 
   await renderScreen();
   expect(await screen.findByTestId('marker-e1')).toBeOnTheScreen();
   expect(screen.queryByTestId('marker-past')).toBeNull();
+});
+
+test('position déjà connue → carte centrée tout de suite, sans relevé GPS', async () => {
+  mockBackend();
+  await renderScreen();
+  expect(await screen.findByTestId('my-position')).toBeOnTheScreen();
+  expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+});
+
+test('tout premier accord (aucune position connue) → la carte s’ouvre sans attendre le GPS, puis se centre sur l’utilisateur', async () => {
+  const MapView = require('react-native-maps').default;
+  MapView.animateToRegion.mockClear();
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+  // Premier relevé GPS : il n'arrive que quand le test le décide
+  let gpsFix: (value: unknown) => void = () => {};
+  jest
+    .mocked(Location.getCurrentPositionAsync)
+    .mockReturnValue(new Promise((resolve) => (gpsFix = resolve)) as never);
+  mockBackend();
+  await renderScreen();
+
+  // La carte est là (plus de spinner), sans point « Moi » pour l'instant
+  expect(await screen.findByTestId('explore-map')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Recherche de ta position')).toBeNull();
+  expect(screen.queryByTestId('my-position')).toBeNull();
+
+  // La position arrive : point « Moi » et carte recentrée sur l'utilisateur
+  gpsFix({ coords: ME });
+  expect(await screen.findByTestId('my-position')).toBeOnTheScreen();
+  expect(MapView.animateToRegion).toHaveBeenCalledWith({
+    ...ME,
+    latitudeDelta: 0.08,
+    longitudeDelta: 0.08,
+  });
 });

@@ -78,7 +78,9 @@ export default function ExploreScreen() {
     });
   }, [isTab, navigation]);
 
+  // Position lue à l'ouverture et au retour de la carte (l'autorisation a pu y être donnée)
   useEffect(() => {
+    if (view !== 'list') return;
     let cancelled = false;
     async function readLocation() {
       const { granted } = await Location.getForegroundPermissionsAsync();
@@ -92,7 +94,7 @@ export default function ExploreScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     if (!isFocused || view !== 'list') return;
