@@ -1,5 +1,5 @@
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import user from '../reducers/user';
@@ -21,6 +21,7 @@ const renderWithState = async (token: string | null, onboardingDone: boolean) =>
       <StackNavigator />
     </Provider>,
   );
+  return store;
 };
 
 test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
@@ -31,6 +32,44 @@ test("token sauvegardé → reste connecté et ouvre l'Accueil", async () => {
   try {
     await renderWithState('abc123', true);
     expect(await screen.findByText('Salut !')).toBeOnTheScreen();
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('token refusé par le back (expiré) → déconnecté, retour sur Explorer avec un message', async () => {
+  // Le token sauvegardé a plus de 30 jours : le back répond 401 à toutes les routes protégées
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const expired = String(url).includes('/notifications') || String(url).includes('/users/');
+    const body = expired ? { result: false, error: 'Non connecté.' } : { result: true, events: [] };
+    return { ok: !expired, status: expired ? 401 : 200, json: async () => body } as Response;
+  });
+  const alertMock = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const store = await renderWithState('ancien-token', true);
+
+    // Explorer en visiteur : le bouton « Se connecter » est affiché
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeOnTheScreen();
+    expect(store.getState().user.value.token).toBeNull();
+    expect(alertMock).toHaveBeenCalledWith('Session expirée', expect.any(String));
+  } finally {
+    fetchMock.mockRestore();
+    alertMock.mockRestore();
+  }
+});
+
+test('une autre erreur du back (500) ne déconnecte pas', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: false,
+    status: 500,
+    json: async () => ({ result: false, error: 'Erreur serveur.' }),
+  } as Response);
+  try {
+    const store = await renderWithState('abc123', true);
+
+    expect(await screen.findByText('Salut !')).toBeOnTheScreen();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(store.getState().user.value.token).toBe('abc123');
   } finally {
     fetchMock.mockRestore();
   }

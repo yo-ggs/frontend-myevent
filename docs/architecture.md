@@ -321,6 +321,8 @@ L'action `updateProfile` de `reducers/user.ts` fusionne les champs reçus dans `
 
 Le store est créé dans [App.tsx](../App.tsx) avec Redux Toolkit, puis sauvegardé dans le téléphone avec **redux-persist** (stockage `AsyncStorage`). L'utilisateur reste donc connecté quand il ferme et rouvre l'app.
 
+Le token sauvegardé est un JWT valable **30 jours** (voir `docs/decisions.md` du backend). Quand le back le refuse (401 sur le polling des notifications : token expiré, ou déconnecté depuis un autre appareil), `NotificationsProvider` appelle `onSessionExpired`. `StackNavigator` vide alors la session (`logout`), revient sur Explorer et affiche l'alerte « Session expirée ».
+
 | Slice | Fichier | Contenu |
 |---|---|---|
 | `user` | `reducers/user.ts` | Infos de l'utilisateur connecté |

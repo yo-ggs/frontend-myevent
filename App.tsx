@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -48,12 +49,12 @@ import JoinScreen from './screens/event/JoinScreen';
 // redux
 
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import { Provider, useSelector } from 'react-redux';
+import { Provider, useDispatch, useSelector } from 'react-redux';
 import { persistStore, persistReducer } from 'redux-persist';
 import { PersistGate } from 'redux-persist/integration/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from './reducers/app';
-import { UserState } from './reducers/user';
+import { logout, UserState } from './reducers/user';
 
 const reducers = combineReducers({
   user: require('./reducers/user').default,
@@ -128,6 +129,7 @@ export const StackNavigator = () => {
   const onboardingDone = useSelector((state: { app: AppState }) => state.app.value.onboardingDone);
   // Token sauvegardé par redux-persist : l'utilisateur reste connecté au redémarrage
   const token = useSelector((state: { user: UserState }) => state.user.value.token);
+  const dispatch = useDispatch();
   const initialRoute = ONBOARDING_ALWAYS
     ? 'Onboarding'
     : token
@@ -145,8 +147,17 @@ export const StackNavigator = () => {
     },
   };
 
+  // Token refusé par le back (expiré au bout de 30 jours) : on déconnecte l'appareil, comme « Se déconnecter »
+  const handleSessionExpired = useCallback(() => {
+    dispatch(logout());
+    if (navigationRef.isReady()) {
+      navigationRef.reset({ index: 0, routes: [{ name: 'Explore' }] });
+    }
+    Alert.alert('Session expirée', 'Reconnecte-toi pour retrouver tes événements.');
+  }, [dispatch]);
+
   return (
-    <NotificationsProvider token={token}>
+    <NotificationsProvider token={token} onSessionExpired={handleSessionExpired}>
       <NavigationContainer ref={navigationRef} theme={theme} linking={linking}>
         <Stack.Navigator
           initialRouteName={initialRoute}
