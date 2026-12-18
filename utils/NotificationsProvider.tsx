@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
+import { ApiError } from './api';
 import { request } from './notifications';
 import type { Notification } from './notifications';
 
@@ -25,10 +26,12 @@ const NotificationsContext = createContext<{
   dismissFresh: () => void;
 } | null>(null);
 
+// onSessionExpired : appelé quand le back refuse le token (401), par exemple expiré au bout de 30 jours
 export function NotificationsProvider({
   token,
+  onSessionExpired,
   children,
-}: PropsWithChildren<{ token: string | null }>) {
+}: PropsWithChildren<{ token: string | null; onSessionExpired?: () => void }>) {
   const [state, setState] = useState<NotificationsState>({
     token,
     items: [],
@@ -62,17 +65,19 @@ export function NotificationsProvider({
       }
     } catch (error) {
       if (!controller.signal.aborted) {
+        if (error instanceof ApiError && error.status === 401) onSessionExpired?.();
         setState((current) => ({
           token,
           items: current.token === token ? current.items : [],
           loading: false,
-          error: error instanceof Error ? error.message : 'Impossible de charger les notifications.',
+          error:
+            error instanceof Error ? error.message : 'Impossible de charger les notifications.',
         }));
       }
     } finally {
       if (pending.current?.controller === controller) pending.current = null;
     }
-  }, [token]);
+  }, [token, onSessionExpired]);
 
   useEffect(() => {
     setFresh(null);
